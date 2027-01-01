@@ -57,6 +57,66 @@
       {{ reportError }}
     </p>
 
+    <section
+      v-if="pendingRefunds.length > 0"
+      class="ui-panel p-4"
+      data-testid="cashier-pending-refunds"
+    >
+      <div class="mb-3 flex items-center justify-between">
+        <h2 class="text-base font-semibold">
+          {{ t("cashier.pendingRefundApprovals") }} ({{
+            pendingRefunds.length
+          }})
+        </h2>
+      </div>
+      <p v-if="pendingRefundError" role="alert" class="ui-field-error mb-3">
+        {{ pendingRefundError }}
+      </p>
+      <ul class="divide-y divide-ios-separator">
+        <li
+          v-for="refund in pendingRefunds"
+          :key="refund.id"
+          data-testid="cashier-pending-refund-row"
+          class="flex flex-wrap items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+        >
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2 text-sm font-medium">
+              <span>{{ refund.refundNumber }}</span>
+              <span class="tabular-nums font-semibold">
+                {{ formatPrice(refund.refundAmount) }}
+              </span>
+              <span class="text-xs text-ios-secondary">
+                {{ refund.refundMethod }}
+              </span>
+            </div>
+            <p class="text-xs text-ios-secondary">
+              {{ refund.reasonDescription || refund.reasonCode }}
+            </p>
+          </div>
+          <div v-if="canManageRegisters" class="flex items-center gap-2">
+            <button
+              type="button"
+              data-testid="cashier-reject-refund-btn"
+              class="btn-secondary"
+              :disabled="pendingRefundActionId === refund.id"
+              @click="rejectPendingRefund(refund.id)"
+            >
+              {{ t("cashier.rejectRefund") }}
+            </button>
+            <button
+              type="button"
+              data-testid="cashier-approve-refund-btn"
+              class="btn-primary"
+              :disabled="pendingRefundActionId === refund.id"
+              @click="approvePendingRefund(refund.id)"
+            >
+              {{ t("cashier.approveRefund") }}
+            </button>
+          </div>
+        </li>
+      </ul>
+    </section>
+
     <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_23rem] lg:items-start">
       <section class="ui-panel" data-testid="cashier-pending-orders">
         <div class="ui-toolbar justify-between p-4">
@@ -933,7 +993,7 @@
 
 <script setup lang="ts">
 import { loadShiftReport } from "@/services/shiftReport";
-import { ref, computed, onBeforeUnmount, onMounted } from "vue";
+import { ref, computed, watch, onBeforeUnmount, onMounted } from "vue";
 import {
   MagnifyingGlassIcon,
   ArrowPathIcon,
@@ -1043,8 +1103,20 @@ interface ShiftPayload {
 interface DailyReportPayload {
   summary?: {
     totalSales?: number;
+    netSales?: number;
   };
   totalSales?: number;
+  netSales?: number;
+}
+
+interface PendingRefundItem {
+  id: string;
+  refundNumber: string;
+  originalOrderId: string;
+  refundAmount: number;
+  refundMethod: string;
+  reasonCode: string;
+  reasonDescription?: string;
 }
 
 // 響應式數據
@@ -1062,6 +1134,10 @@ const completedChange = ref<number | null>(null);
 const showShiftReport = ref(false);
 const showRefundDialog = ref(false);
 const refundNotice = ref<string | null>(null);
+const refundIdempotencyKey = ref<string | null>(null);
+const pendingRefunds = ref<PendingRefundItem[]>([]);
+const pendingRefundActionId = ref<string | null>(null);
+const pendingRefundError = ref<string | null>(null);
 // A count has to be entered by the cashier; 0 is a valid count, but it must
 // never be the implicit default used to close a shift.
 const actualCashAmount = ref<number | null>(null);
@@ -1370,6 +1446,7 @@ const loadCurrentShift = async () => {
             registerName: activeRegister.name ?? "",
           };
         }
+        await loadPendingRefunds();
       }
     }
   } catch (error) {
@@ -1391,7 +1468,12 @@ const loadTodayRevenue = async () => {
     });
     if (response.data.success && response.data.data) {
       const report = unwrapApiPayload<DailyReportPayload>(response.data.data);
-      todayRevenue.value = report.summary?.totalSales ?? report.totalSales ?? 0;
+      todayRevenue.value =
+        report.summary?.netSales ??
+        report.netSales ??
+        report.summary?.totalSales ??
+        report.totalSales ??
+        0;
     } else {
       todayRevenue.value = null;
     }
@@ -1806,9 +1888,87 @@ const confirmEndShift = () =>
     : Promise.resolve(undefined);
 
 // 退款相關方法
+const generateRefundIdempotencyKey = () =>
+  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `refund-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
+const loadPendingRefunds = async () => {
+  const registerId = currentShift.value.registerId;
+  if (!registerId) {
+    pendingRefunds.value = [];
+    return;
+  }
+  try {
+    const response = await api.get(`/pos/registers/${registerId}/refunds`, {
+      status: "processing",
+      limit: 20,
+    });
+    if (response.data.success && response.data.data) {
+      const payload = unwrapApiPayload<{
+        refunds?: Array<{
+          id: string;
+          refundNumber?: string;
+          originalOrderId: string;
+          refundAmountCents?: number;
+          refundAmount?: number;
+          refundMethod?: string;
+          reasonCode?: string;
+          reasonDescription?: string;
+        }>;
+      }>(response.data.data);
+      pendingRefunds.value = (payload.refunds ?? []).map((item) => ({
+        id: item.id,
+        refundNumber: item.refundNumber ?? item.id,
+        originalOrderId: item.originalOrderId,
+        refundAmount:
+          typeof item.refundAmountCents === "number"
+            ? item.refundAmountCents / 100
+            : Number(item.refundAmount ?? 0),
+        refundMethod: item.refundMethod ?? "cash",
+        reasonCode: item.reasonCode ?? "",
+        reasonDescription: item.reasonDescription,
+      }));
+    }
+  } catch {
+    // Non-blocking: keep existing list if fetch fails.
+  }
+};
+
+const approvePendingRefund = async (refundId: string) => {
+  pendingRefundActionId.value = refundId;
+  pendingRefundError.value = null;
+  try {
+    await api.post(`/pos/refunds/${refundId}/approve`, {});
+    toast.success(t("cashier.refundApproved"));
+    await Promise.all([loadPendingRefunds(), loadTodayRevenue()]);
+  } catch (error) {
+    pendingRefundError.value =
+      apiErrorMessage(error) ?? t("cashier.alerts.refundFailed");
+  } finally {
+    pendingRefundActionId.value = null;
+  }
+};
+
+const rejectPendingRefund = async (refundId: string) => {
+  pendingRefundActionId.value = refundId;
+  pendingRefundError.value = null;
+  try {
+    await api.post(`/pos/refunds/${refundId}/reject`, {});
+    toast.success(t("cashier.refundRejected"));
+    await loadPendingRefunds();
+  } catch (error) {
+    pendingRefundError.value =
+      apiErrorMessage(error) ?? t("cashier.alerts.refundFailed");
+  } finally {
+    pendingRefundActionId.value = null;
+  }
+};
+
 const openRefundDialog = () => {
   refundError.value = null;
   refundNotice.value = null;
+  refundIdempotencyKey.value = generateRefundIdempotencyKey();
   showRefundDialog.value = true;
   refundData.value = {
     orderNumber: "",
@@ -1820,8 +1980,17 @@ const openRefundDialog = () => {
   };
 };
 
+watch(
+  refundData,
+  () => {
+    refundIdempotencyKey.value = generateRefundIdempotencyKey();
+  },
+  { deep: true },
+);
+
 const closeRefundDialog = () => {
   showRefundDialog.value = false;
+  refundIdempotencyKey.value = null;
 };
 
 const REFUND_ERROR_CODES = [
@@ -1836,6 +2005,9 @@ const REFUND_ERROR_CODES = [
 const refundAction = useAsyncAction(async () => {
   isProcessing.value = true;
   try {
+    if (!refundIdempotencyKey.value) {
+      refundIdempotencyKey.value = generateRefundIdempotencyKey();
+    }
     const response = await api.post(
       "/pos/refunds/create",
       {
@@ -1850,6 +2022,7 @@ const refundAction = useAsyncAction(async () => {
         headers: {
           "X-Register-Id": currentShift.value.registerId,
           "X-Shift-Id": currentShift.value.id,
+          "Idempotency-Key": refundIdempotencyKey.value,
         },
       },
     );
@@ -1861,6 +2034,7 @@ const refundAction = useAsyncAction(async () => {
       // The cashier's record is deliberately not a completed refund. Do not
       // make the local totals look settled before an Admin/Owner approves it.
       refundNotice.value = t("cashier.refundPendingApproval");
+      await loadPendingRefunds();
       return;
     }
 

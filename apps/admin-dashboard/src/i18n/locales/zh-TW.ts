@@ -3431,6 +3431,11 @@ const zhTWCore = {
       SHIFT_REQUIRED: "請先到「收銀櫃管理」開班，才能退款。",
     },
     refundPendingApproval: "退款已送交管理者審核，尚未完成。",
+    pendingRefundApprovals: "待審核退款",
+    approveRefund: "核准",
+    rejectRefund: "拒絕",
+    refundApproved: "退款已審核通過",
+    refundRejected: "退款已拒絕",
     endShift: "結束班次",
     alerts: {
       paymentSuccess: "付款處理成功",

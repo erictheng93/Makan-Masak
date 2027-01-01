@@ -1034,7 +1034,11 @@ describe("CashierView", () => {
       "/pos/refunds/create",
       expect.any(Object),
       expect.objectContaining({
-        headers: { "X-Register-Id": "register-1", "X-Shift-Id": "shift-1" },
+        headers: {
+          "X-Register-Id": "register-1",
+          "X-Shift-Id": "shift-1",
+          "Idempotency-Key": expect.any(String),
+        },
       }),
     );
     expect(wrapper.get('[data-testid="cashier-today-revenue"]').text()).toBe(

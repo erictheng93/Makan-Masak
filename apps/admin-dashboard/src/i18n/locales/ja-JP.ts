@@ -3384,6 +3384,11 @@ const jaJP: Messages = {
       SHIFT_REQUIRED: "返金する前に、レジ管理でシフトを開始してください。",
     },
     refundPendingApproval: "返金は管理者の承認待ちです。まだ完了していません。",
+    pendingRefundApprovals: "承認待ちの返金",
+    approveRefund: "承認",
+    rejectRefund: "却下",
+    refundApproved: "返金を承認しました",
+    refundRejected: "返金を却下しました",
     paymentFailed: "支払いに失敗しました",
     amountMismatch:
       "サーバー上の注文合計と金額が一致しません。注文を再読み込みしてからもう一度お試しください。",

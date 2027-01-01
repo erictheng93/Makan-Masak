@@ -3386,6 +3386,11 @@ const viVN: Messages = {
     },
     refundPendingApproval:
       "Yêu cầu hoàn tiền đã gửi quản lý duyệt, chưa hoàn tất.",
+    pendingRefundApprovals: "Hoàn tiền chờ duyệt",
+    approveRefund: "Duyệt",
+    rejectRefund: "Từ chối",
+    refundApproved: "Đã duyệt hoàn tiền",
+    refundRejected: "Đã từ chối hoàn tiền",
     printReport: "In báo cáo",
     noPendingOrders: "Không có lệnh chờ xử lý",
     received: "Đã nhận",

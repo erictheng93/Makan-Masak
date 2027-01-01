@@ -29,6 +29,24 @@ export function dateFromUnixMs(
   return sql<string>`DATE(${column} / 1000, 'unixepoch', ${businessOffsetModifier(offsetMinutes)})`;
 }
 
+/**
+ * Half-open UTC millisecond range `[startMs, endMs)` for a `YYYY-MM-DD`
+ * business calendar day at `offsetMinutes`.
+ *
+ * Comparing `col >= start AND col < end` keeps timestamp predicates sargable
+ * so SQLite can range-scan `(restaurant_id, created_at_ms)` instead of calling
+ * `DATE(...)` on every historical row.
+ */
+export function businessDateRangeMs(
+  date: string,
+  offsetMinutes: number,
+): { startMs: number; endMs: number } {
+  const [year, month, day] = date.split("-").map(Number);
+  const utcMidnightMs = Date.UTC(year, month - 1, day);
+  const startMs = utcMidnightMs - Math.round(offsetMinutes) * 60_000;
+  return { startMs, endMs: startMs + 86_400_000 };
+}
+
 export function strftimeFromUnixMs(
   format: string,
   column: SQLWrapper,

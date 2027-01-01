@@ -794,6 +794,49 @@ export class RefundService {
         };
       }
       const completedAt = new Date();
+
+      let targetShiftId = refund.shiftId;
+      let shouldRecordCashMovement = false;
+      if (
+        metadata.approvalRequired === true &&
+        metadata.postCloseAdjustment !== true &&
+        refund.refundMethod === "cash"
+      ) {
+        let activeShiftId: string | null = null;
+        if (refund.shiftId) {
+          const [shift] = await this.db
+            .select({ id: cashShifts.id, status: cashShifts.status })
+            .from(cashShifts)
+            .where(eq(cashShifts.id, refund.shiftId))
+            .limit(1);
+          if (shift?.status === "active") {
+            activeShiftId = refund.shiftId;
+          }
+        }
+        if (!activeShiftId) {
+          const [currentShift] = await this.db
+            .select({ id: cashShifts.id })
+            .from(cashShifts)
+            .where(
+              and(
+                eq(cashShifts.registerId, refund.registerId),
+                eq(cashShifts.status, "active"),
+              ),
+            )
+            .limit(1);
+          activeShiftId = currentShift?.id ?? null;
+        }
+        if (!activeShiftId) {
+          return {
+            success: false,
+            error: "目前沒有開啟中的班次，無法核准現金退款，請先開班後再核准",
+            code: "SHIFT_REQUIRED",
+          };
+        }
+        targetShiftId = activeShiftId;
+        shouldRecordCashMovement = true;
+      }
+
       const statements: BatchItem<"sqlite">[] = [
         this.buildOrderRefundUpdate(
           refundAmountCents,
@@ -813,41 +856,37 @@ export class RefundService {
         ) as BatchItem<"sqlite">,
         this.db
           .update(refunds)
-          .set({ status: "completed", completedAt, approvedBy })
+          .set({
+            status: "completed",
+            completedAt,
+            approvedBy,
+            ...(targetShiftId && targetShiftId !== refund.shiftId
+              ? { shiftId: targetShiftId }
+              : {}),
+          })
           .where(
             and(eq(refunds.id, refundId), eq(refunds.status, "processing")),
           ),
       ];
 
-      if (refund.shiftId) {
+      if (targetShiftId) {
         statements.push(
-          this.buildShiftRefundUpdate(refund.shiftId, refundAmountCents),
+          this.buildShiftRefundUpdate(targetShiftId, refundAmountCents),
         );
         // A cashier has not handed out cash while the record awaits approval,
         // so the drawer movement is posted now. Legacy processing rows do not
         // carry `approvalRequired` and already have theirs.
-        if (
-          metadata.approvalRequired === true &&
-          metadata.postCloseAdjustment !== true &&
-          refund.refundMethod === "cash"
-        ) {
-          const [shift] = await this.db
-            .select({ status: cashShifts.status })
-            .from(cashShifts)
-            .where(eq(cashShifts.id, refund.shiftId))
-            .limit(1);
-          if (shift?.status === "active") {
-            statements.push(
-              this.buildCashMovementInsert(refund.shiftId, refund.registerId, {
-                type: "refund",
-                amountCents: -refundAmountCents,
-                description: `退款 - 待審核 ${refundId}`,
-                recordedBy: approvedBy,
-                referenceId: undefined,
-                referenceType: "refund",
-              }),
-            );
-          }
+        if (shouldRecordCashMovement) {
+          statements.push(
+            this.buildCashMovementInsert(targetShiftId, refund.registerId, {
+              type: "refund",
+              amountCents: -refundAmountCents,
+              description: `退款 - 待審核 ${refundId}`,
+              recordedBy: approvedBy,
+              referenceId: undefined,
+              referenceType: "refund",
+            }),
+          );
         }
       }
 

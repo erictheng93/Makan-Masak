@@ -3387,6 +3387,11 @@ const enUS: Messages = {
     },
     refundPendingApproval:
       "Refund sent to a manager for approval. It is not complete yet.",
+    pendingRefundApprovals: "Pending Refund Approvals",
+    approveRefund: "Approve",
+    rejectRefund: "Reject",
+    refundApproved: "Refund approved",
+    refundRejected: "Refund rejected",
     endShift: "End Shift",
     alerts: {
       paymentSuccess: "Payment processed successfully",

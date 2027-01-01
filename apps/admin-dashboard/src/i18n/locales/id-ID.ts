@@ -3387,6 +3387,11 @@ const idID: Messages = {
     },
     refundPendingApproval:
       "Pengembalian dana dikirim ke manajer untuk disetujui. Belum selesai.",
+    pendingRefundApprovals: "Persetujuan Pengembalian Dana",
+    approveRefund: "Setujui",
+    rejectRefund: "Tolak",
+    refundApproved: "Pengembalian dana disetujui",
+    refundRejected: "Pengembalian dana ditolak",
     customer: "Pelanggan",
     discount: "Diskon",
     confirmPayment: "Konfirmasi Pembayaran",
