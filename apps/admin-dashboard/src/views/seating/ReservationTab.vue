@@ -108,8 +108,8 @@
           <p class="mt-1 text-sm tabular-nums">
             {{ r.reservationDate }} {{ r.reservationTime }} · {{ r.partySize }}
             {{ t("reservation.people") }}
-            <template v-if="tableNumber(r)">
-              · {{ t("reservation.tableNumber") }} {{ tableNumber(r) }}
+            <template v-if="formatAssignedTable(r)">
+              · {{ t("reservation.table") }} {{ formatAssignedTable(r) }}
             </template>
           </p>
           <p class="text-sm text-ios-secondary">
@@ -175,8 +175,11 @@
             <tr v-for="r in reservations" :key="r.id">
               <td class="whitespace-nowrap font-medium">
                 <p>{{ r.reservationDate }} {{ r.reservationTime }}</p>
-                <p v-if="tableNumber(r)" class="font-normal text-ios-secondary">
-                  {{ t("reservation.tableNumber") }} {{ tableNumber(r) }}
+                <p
+                  v-if="formatAssignedTable(r)"
+                  class="font-normal text-ios-secondary"
+                >
+                  {{ t("reservation.table") }} {{ formatAssignedTable(r) }}
                 </p>
               </td>
               <td>
@@ -411,9 +414,11 @@ import { ReservationService } from "@/services/reservationService";
 import { useRowWrites } from "@/composables/useRowWrites";
 import { useDiscardGuard } from "@/components/menu/discardGuard";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
+import { markErrorHandled } from "@/utils/errorHandler";
 import {
   ReservationStatus,
   type Reservation,
+  type ReservationResponse,
   type CreateReservationRequest,
 } from "@makanmasak/shared-types";
 
@@ -448,8 +453,8 @@ const loading = ref(false);
 const loadFailed = ref(false);
 const submitting = ref(false);
 const showCreateDialog = ref(false);
-const reservations = ref<Reservation[]>([]);
-const selectedReservation = ref<Reservation | null>(null);
+const reservations = ref<ReservationResponse[]>([]);
+const selectedReservation = ref<ReservationResponse | null>(null);
 
 // Filters
 const filters = reactive<ReservationFiltersState>({
@@ -555,14 +560,14 @@ async function createReservation() {
   try {
     const request: CreateReservationRequest = {
       restaurantId: restaurantId.value,
-      customerName: form.customerName,
-      customerPhone: form.customerPhone,
-      customerEmail: form.customerEmail || undefined,
+      customerName: form.customerName.trim(),
+      customerPhone: form.customerPhone.trim(),
+      customerEmail: form.customerEmail?.trim() || undefined,
       partySize: form.partySize,
       reservationDate: formDate.value,
       reservationTime: formTime.value,
       durationMinutes: form.durationMinutes || 90,
-      specialRequests: form.specialRequests,
+      specialRequests: form.specialRequests?.trim() || undefined,
     };
 
     await ReservationService.createReservation(request);
@@ -571,14 +576,15 @@ async function createReservation() {
     resetForm();
     await loadReservations();
   } catch (error: unknown) {
+    markErrorHandled(error);
     console.error("Create reservation error:", error);
     toast.error(
       resolveUserFacingError(error, t, {
         codeKeys: {
-          RESERVATION_TIME_PAST: "reservation.reason.timePast",
-          SLOT_CLOSED: "reservation.reason.slotClosed",
-          SLOT_FULL: "reservation.reason.slotFull",
-          NO_TABLE_AVAILABLE: "reservation.reason.noTable",
+          RESERVATION_SLOT_NOT_FOUND: "reservation.errors.slotNotFound",
+          RESERVATION_SLOT_UNAVAILABLE: "reservation.errors.slotUnavailable",
+          NO_AVAILABLE_TABLE: "reservation.errors.noAvailableTable",
+          RESERVATION_TIME_IN_PAST: "reservation.errors.timeInPast",
         },
         fallbackKey: "reservation.createError",
       }).message,
@@ -635,7 +641,8 @@ async function transition(
 ) {
   try {
     const response = await track(request);
-    const table = tableNumber(response?.data as Reservation | undefined);
+    const table = (response?.data as ReservationResponse | undefined)?.table
+      ?.number;
     patchRow(id, { status, ...(response?.data as Partial<Reservation>) });
     toast.success(
       status === ReservationStatus.SEATED && table
@@ -644,6 +651,7 @@ async function transition(
     );
     notifySeatingChanged();
   } catch (error: unknown) {
+    markErrorHandled(error);
     console.error("Reservation action error:", error);
     toast.error(
       resolveUserFacingError(error, t, { fallbackKey: errorKey }).message,
@@ -770,12 +778,13 @@ function completeReservation(id: string) {
   );
 }
 
-/** The list and write replies join the table; the shared type omits it. */
-const tableNumber = (r?: Reservation | null) =>
-  (r as { table?: { number?: string | null } } | null | undefined)?.table
-    ?.number ?? "";
+function formatAssignedTable(r: ReservationResponse): string {
+  if (r.table?.number) return r.table.number;
+  if (r.tableId) return `#${r.tableId}`;
+  return "";
+}
 
-function viewDetail(reservation: Reservation) {
+function viewDetail(reservation: ReservationResponse) {
   selectedReservation.value = reservation;
 }
 
@@ -803,7 +812,7 @@ const detailRows = computed(() => {
     [t("reservation.customerPhone"), r.customerPhone],
     [t("reservation.datetime"), `${r.reservationDate} ${r.reservationTime}`],
     [t("reservation.partySize"), `${r.partySize} ${t("reservation.people")}`],
-    [t("reservation.tableNumber"), tableNumber(r) || "–"],
+    [t("reservation.table"), formatAssignedTable(r) || "–"],
     [
       t("reservation.duration"),
       `${r.durationMinutes} ${t("reservation.minutes")}`,

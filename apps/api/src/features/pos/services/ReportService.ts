@@ -3,7 +3,18 @@
  */
 
 import { drizzle } from "drizzle-orm/d1";
-import { eq, and, gte, inArray, lte, sql, type SQL } from "drizzle-orm";
+import {
+  eq,
+  and,
+  gte,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import {
   BusinessTimezoneResolver,
   cashShifts,
@@ -21,6 +32,7 @@ import {
   amountFromCents,
   avgAbsMoneyAmount,
   avgMoneyAmount,
+  businessDateRangeMs,
   dateFromUnixMs,
   netOrderRevenueCents,
   revenueRecognisedOrder,
@@ -358,7 +370,14 @@ export class ReportService {
         and(
           scope,
           eq(refundTransactions.status, "completed"),
-          sql`${dateFromUnixMs(refundTransactions.completedAt, offset)} = ${date}`,
+          gte(
+            refundTransactions.completedAt,
+            new Date(businessDateRangeMs(date, offset).startMs),
+          ),
+          lt(
+            refundTransactions.completedAt,
+            new Date(businessDateRangeMs(date, offset).endMs),
+          ),
         ),
       );
     return stats;
@@ -386,6 +405,10 @@ export class ReportService {
         .toISOString()
         .slice(0, 10);
 
+      const { startMs, endMs } = businessDateRangeMs(date, offsetMinutes);
+      const dayStart = new Date(startMs);
+      const dayEnd = new Date(endMs);
+
       // 獲取當日班次
       const shifts = await this.db
         .select()
@@ -396,8 +419,17 @@ export class ReportService {
             eq(cashRegisters.restaurantId, restaurantId),
             registerId ? eq(cashShifts.registerId, registerId) : undefined,
             registerId
-              ? sql`${dateFromUnixMs(cashShifts.startedAt, offsetMinutes)} <= ${date} AND (${cashShifts.endedAt} IS NULL OR ${dateFromUnixMs(cashShifts.endedAt, offsetMinutes)} >= ${date})`
-              : sql`${dateFromUnixMs(cashShifts.startedAt, offsetMinutes)} = ${date}`,
+              ? and(
+                  lt(cashShifts.startedAt, dayEnd),
+                  or(
+                    isNull(cashShifts.endedAt),
+                    gte(cashShifts.endedAt, dayStart),
+                  ),
+                )
+              : and(
+                  gte(cashShifts.startedAt, dayStart),
+                  lt(cashShifts.startedAt, dayEnd),
+                ),
           ),
         )
         .orderBy(cashShifts.startedAt);
@@ -415,7 +447,8 @@ export class ReportService {
             and(
               eq(paymentTransactions.restaurantId, restaurantId),
               sql`json_extract(${paymentTransactions.metadata}, '$.pos.registerId') = ${registerId}`,
-              sql`${dateFromUnixMs(paymentTransactions.completedAt, offsetMinutes)} = ${date}`,
+              gte(paymentTransactions.completedAt, dayStart),
+              lt(paymentTransactions.completedAt, dayEnd),
               inArray(paymentTransactions.status, [
                 "paid",
                 "refunded",
@@ -437,7 +470,8 @@ export class ReportService {
             and(
               eq(cashRegisters.restaurantId, restaurantId),
               eq(cashRegisters.id, registerId),
-              sql`${dateFromUnixMs(marketCheckoutPayments.completedAt, offsetMinutes)} = ${date}`,
+              gte(marketCheckoutPayments.completedAt, dayStart),
+              lt(marketCheckoutPayments.completedAt, dayEnd),
               inArray(marketCheckoutPayments.status, [
                 "paid",
                 "refunded",
@@ -455,7 +489,8 @@ export class ReportService {
             and(
               eq(refunds.registerId, registerId),
               eq(refunds.status, "completed"),
-              sql`${dateFromUnixMs(refunds.processedAt, offsetMinutes)} = ${date}`,
+              gte(refunds.processedAt, dayStart),
+              lt(refunds.processedAt, dayEnd),
             ),
           );
         // 退款算在實際出錢的收銀機；沒有記錄時才退回原收款的收銀機。
@@ -510,7 +545,8 @@ export class ReportService {
         .where(
           and(
             eq(orders.restaurantId, restaurantId),
-            sql`${dateFromUnixMs(orders.createdAt, offsetMinutes)} = ${date}`,
+            gte(orders.createdAt, dayStart),
+            lt(orders.createdAt, dayEnd),
             // 收銀台的「今日業績」讀這裡。只算真的收到錢的單 (#354)：
             // 已出餐未結帳、已取消的單都不是業績。
             revenueReportableOrder(),
@@ -528,7 +564,8 @@ export class ReportService {
         .where(
           and(
             eq(cashRegisters.restaurantId, restaurantId),
-            sql`${dateFromUnixMs(refunds.processedAt, offsetMinutes)} = ${date}`,
+            gte(refunds.processedAt, dayStart),
+            lt(refunds.processedAt, dayEnd),
             eq(refunds.status, "completed"),
           ),
         );
@@ -551,7 +588,8 @@ export class ReportService {
         .where(
           and(
             eq(orders.restaurantId, restaurantId),
-            sql`${dateFromUnixMs(orders.createdAt, offsetMinutes)} = ${date}`,
+            gte(orders.createdAt, dayStart),
+            lt(orders.createdAt, dayEnd),
             revenueRecognisedOrder(),
           ),
         )

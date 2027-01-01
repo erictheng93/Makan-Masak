@@ -749,5 +749,27 @@ describe("useMenuManagement", () => {
       expect(menuItems.value.map((i) => i.id)).toEqual([11]);
       expect(toastMocks.error).toHaveBeenCalled();
     });
+
+    it("localizes price-higher-than-originalPrice validation errors", async () => {
+      apiMocks.post.mockRejectedValueOnce(
+        buildApiError({
+          code: "VALIDATION_ERROR",
+          message: "Validation failed",
+          details: [
+            {
+              field: "price",
+              message:
+                "price cannot be higher than originalPrice — the discounted price must not exceed the price it is discounted from",
+            },
+          ],
+        }),
+      );
+      const { saveMenuItem } = useMenuManagement();
+
+      await expect(saveMenuItem(buildItemForm())).resolves.toBe("failed");
+      expect(toastMocks.error).toHaveBeenCalledWith(
+        "menu.errors.priceExceedsOriginal",
+      );
+    });
   });
 });

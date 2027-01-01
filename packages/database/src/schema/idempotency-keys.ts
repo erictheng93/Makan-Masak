@@ -3,6 +3,7 @@ import { sqliteTable, text, integer, index } from "drizzle-orm/sqlite-core";
 export const IDEMPOTENCY_SCOPES = {
   CREDIT: "credit",
   PAYMENT: "payment",
+  POS_REFUND: "pos-refund",
   WEBHOOK: "webhook",
   PUBLIC_RESERVATION_CREATE: "public-reservation-create",
   PUBLIC_RESERVATION_CANCEL: "public-reservation-cancel",

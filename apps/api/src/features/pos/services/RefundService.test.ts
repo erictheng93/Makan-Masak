@@ -265,7 +265,7 @@ describe("RefundService", () => {
         [refundRow({ metadata: pendingMetadata, refundMethod: "cash" })],
         [refundRow({ metadata: pendingMetadata, refundMethod: "cash" })],
       ],
-      cashShifts: [[{ status: "active" }], [{ id: "shift-1" }]],
+      cashShifts: [[{ status: "active" }], [{ status: "active" }]],
     });
 
     const pending = await createService().processRefund(

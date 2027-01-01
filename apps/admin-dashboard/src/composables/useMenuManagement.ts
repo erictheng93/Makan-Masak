@@ -19,6 +19,7 @@ import type { ImageMenuCategoryDraft } from "@/utils/imageAssistedMenuImport";
 import type { ImageVariants } from "@/composables/useImageUpload";
 import { getApiErrorCode, isRecord } from "@makanmasak/shared/utils/unknown";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
+import { markErrorHandled } from "@/utils/errorHandler";
 
 export interface CategoryData {
   id: number;
@@ -524,6 +525,7 @@ export function useMenuManagement() {
       if (!upsertItem(saved)) await fetchMenu();
       return "saved";
     } catch (error: unknown) {
+      markErrorHandled(error);
       console.error("Failed to save menu item:", error);
       if (getApiErrorCode(error) === "MENU_ITEM_MODIFIED") {
         return "conflict";
@@ -531,6 +533,36 @@ export function useMenuManagement() {
       toast.error(describeSaveFailure(error));
       return "failed";
     }
+  };
+
+  const MENU_FIELD_LABEL_KEYS: Record<string, string> = {
+    name: "menu.form.name",
+    categoryId: "menu.form.category",
+    price: "menu.form.price",
+    originalPrice: "menu.form.originalPrice",
+    description: "menu.form.description",
+    preparationTime: "menu.form.preparationTime",
+    inventoryCount: "menu.form.inventoryCount",
+    options: "menu.form.options",
+  };
+
+  const localizeValidationMessage = (rawMessage: string): string => {
+    if (
+      rawMessage.includes("price cannot be higher than originalPrice") ||
+      rawMessage.includes("originalPrice")
+    ) {
+      return t("menu.errors.priceExceedsOriginal");
+    }
+    if (rawMessage === "Validation failed") {
+      return t("menu.errors.validationFailed");
+    }
+    if (/^Required$/i.test(rawMessage)) {
+      return t("common.fillRequired");
+    }
+    if (/^Too small/i.test(rawMessage) || /^Invalid input/i.test(rawMessage)) {
+      return t("menu.errors.invalidFieldValue");
+    }
+    return rawMessage;
   };
 
   /**
@@ -547,9 +579,22 @@ export function useMenuManagement() {
     const issue = details.find((detail) => detail.message);
 
     if (issue?.message) {
-      return issue.field ? `${issue.field}: ${issue.message}` : issue.message;
+      if (issue.message.includes("price cannot be higher than originalPrice")) {
+        return t("menu.errors.priceExceedsOriginal");
+      }
+      const localizedMessage = localizeValidationMessage(issue.message);
+      if (issue.field) {
+        const rootField = issue.field.split(".")[0];
+        const fieldKey = MENU_FIELD_LABEL_KEYS[rootField];
+        const fieldLabel = fieldKey ? t(fieldKey) : issue.field;
+        return `${fieldLabel}: ${localizedMessage}`;
+      }
+      return localizedMessage;
     }
-    return apiError?.message || t("menu.errors.saveFailed");
+    if (apiError?.message) {
+      return localizeValidationMessage(apiError.message);
+    }
+    return t("menu.errors.saveFailed");
   };
 
   /**

@@ -168,12 +168,11 @@ export class ReservationService extends BaseService {
    */
   async createReservation(
     data: CreateReservationRequest,
-    // Staff bookings: a time with no slot row has no capacity limit. An
-    // existing row (closed or full) is still enforced.
-    { allowMissingSlot = false } = {},
+    options?: { bypassSlotCheck?: boolean },
   ): Promise<ReservationResponse> {
     try {
       const now = Date.now();
+      const bypassSlotCheck = options?.bypassSlotCheck === true;
       data = {
         ...data,
         customerPhone: normalizeE164Phone(data.customerPhone),
@@ -186,19 +185,23 @@ export class ReservationService extends BaseService {
       );
 
       // 2. 檢查時段容量（僅為了給出具體的失敗原因；真正的保證在步驟 4 的原子扣位）
-      const slotAvailable = await this.checkSlotAvailability(
-        data.restaurantId,
-        data.reservationDate,
-        data.reservationTime,
-        data.partySize,
-      );
-
-      const unlimited = allowMissingSlot && slotAvailable.missing === true;
-      if (!slotAvailable.available && !unlimited) {
-        throw conflict(
-          `該時段不可用: ${slotAvailable.reason}`,
-          slotAvailable.code,
+      //    店員於後台手動建立訂位時可不受時段表限制（bypassSlotCheck），避免店主未先建時段即無法啟用訂位。
+      if (!bypassSlotCheck) {
+        const slotAvailable = await this.checkSlotAvailability(
+          data.restaurantId,
+          data.reservationDate,
+          data.reservationTime,
+          data.partySize,
         );
+
+        if (!slotAvailable.available) {
+          throw conflict(
+            `該時段不可用: ${slotAvailable.reason}`,
+            slotAvailable.reason === "時段不存在"
+              ? "RESERVATION_SLOT_NOT_FOUND"
+              : "RESERVATION_SLOT_UNAVAILABLE",
+          );
+        }
       }
 
       // 3. 智能桌位分配
@@ -213,22 +216,24 @@ export class ReservationService extends BaseService {
       });
 
       if (candidates.length === 0) {
-        throw conflict("無法分配合適的桌位", "NO_TABLE_AVAILABLE");
+        throw conflict("無法分配合適的桌位", "NO_AVAILABLE_TABLE");
       }
 
       // 4. 原子扣減時段容量。上限檢查寫在 UPDATE 的 WHERE 裡，所以同時
       //    通過步驟 2 讀取的併發請求，只有容量真的還夠的那些會成功。
-      const claimed =
-        !unlimited &&
-        (await this.claimSlotCapacity(
-          data.restaurantId,
-          data.reservationDate,
-          data.reservationTime,
-          data.partySize,
-        ));
+      //    bypassSlotCheck 時若對應時段存在則順便扣減，不存在或額滿也不阻擋店員建單。
+      const claimed = await this.claimSlotCapacity(
+        data.restaurantId,
+        data.reservationDate,
+        data.reservationTime,
+        data.partySize,
+      );
 
-      if (!unlimited && !claimed) {
-        throw conflict("該時段不可用: 容量不足", "SLOT_FULL");
+      if (!claimed && !bypassSlotCheck) {
+        throw conflict(
+          "該時段不可用: 容量不足",
+          "RESERVATION_SLOT_UNAVAILABLE",
+        );
       }
 
       // 5. 生成確認碼
@@ -286,7 +291,7 @@ export class ReservationService extends BaseService {
           }
         }
         if (!inserted) {
-          throw conflict("無法分配合適的桌位", "NO_TABLE_AVAILABLE");
+          throw conflict("無法分配合適的桌位", "NO_AVAILABLE_TABLE");
         }
       } catch (error) {
         // 容量已經扣掉了，插入失敗就得還回去，否則這個時段會永久少一個位子。
@@ -580,7 +585,7 @@ export class ReservationService extends BaseService {
         await this.businessTimezone.offsetMinutes(restaurantId),
       ) < Date.now()
     ) {
-      throw badRequest("無法訂位過去的時間", "RESERVATION_TIME_PAST");
+      throw badRequest("無法訂位過去的時間", "RESERVATION_TIME_IN_PAST");
     }
 
     let tableId = data.tableId ?? existing.tableId;
@@ -1385,28 +1390,31 @@ export class ReservationService extends BaseService {
     offsetMinutes: number,
   ): void {
     if (!data.customerName || data.customerName.trim().length === 0) {
-      throw badRequest("顧客姓名為必填", "CUSTOMER_NAME_REQUIRED");
+      throw badRequest("顧客姓名為必填", "INVALID_RESERVATION_DATA");
     }
 
     if (!data.customerPhone || !/^\+[1-9]\d{6,14}$/.test(data.customerPhone)) {
-      throw badRequest("請提供有效的手機號碼", "INVALID_PHONE_FORMAT");
+      throw badRequest("請提供有效的手機號碼", "INVALID_RESERVATION_DATA");
     }
 
     if (data.partySize < 1 || data.partySize > 20) {
-      throw badRequest("用餐人數必須在 1-20 人之間", "INVALID_PARTY_SIZE");
+      throw badRequest(
+        "用餐人數必須在 1-20 人之間",
+        "INVALID_RESERVATION_DATA",
+      );
     }
 
     const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
     if (!dateRegex.test(data.reservationDate)) {
       throw badRequest(
         "日期格式錯誤，應為 YYYY-MM-DD",
-        "INVALID_RESERVATION_DATE",
+        "INVALID_RESERVATION_DATA",
       );
     }
 
     const timeRegex = /^([01]\d|2[0-3]):([0-5]\d)$/;
     if (!timeRegex.test(data.reservationTime)) {
-      throw badRequest("時間格式錯誤，應為 HH:MM", "INVALID_RESERVATION_TIME");
+      throw badRequest("時間格式錯誤，應為 HH:MM", "INVALID_RESERVATION_DATA");
     }
 
     // 檢查是否訂位過去的時間
@@ -1414,7 +1422,7 @@ export class ReservationService extends BaseService {
       localToMs(data.reservationDate, data.reservationTime, offsetMinutes) <
       Date.now()
     ) {
-      throw badRequest("無法訂位過去的時間", "RESERVATION_TIME_PAST");
+      throw badRequest("無法訂位過去的時間", "RESERVATION_TIME_IN_PAST");
     }
   }
 
@@ -1451,12 +1459,7 @@ export class ReservationService extends BaseService {
     date: string,
     timeSlot: string,
     partySize: number,
-  ): Promise<{
-    available: boolean;
-    reason?: string;
-    code?: string;
-    missing?: boolean;
-  }> {
+  ): Promise<{ available: boolean; reason?: string }> {
     try {
       const slot = (await this.db.get(sql`
         SELECT * FROM reservation_slots
@@ -1475,31 +1478,22 @@ export class ReservationService extends BaseService {
         | undefined;
 
       if (!slot) {
-        return {
-          available: false,
-          reason: "時段不存在",
-          code: "SLOT_NOT_FOUND",
-          missing: true,
-        };
+        return { available: false, reason: "時段不存在" };
       }
 
       if (!slot.is_available) {
-        return {
-          available: false,
-          reason: slot.block_reason || "時段已關閉",
-          code: "SLOT_CLOSED",
-        };
+        return { available: false, reason: slot.block_reason || "時段已關閉" };
       }
 
       const remainingCapacity = slot.max_capacity - slot.current_capacity;
       const remainingTables = slot.max_tables - slot.current_reservations;
 
       if (remainingTables === 0) {
-        return { available: false, reason: "桌位已滿", code: "SLOT_FULL" };
+        return { available: false, reason: "桌位已滿" };
       }
 
       if (remainingCapacity < partySize) {
-        return { available: false, reason: "容量不足", code: "SLOT_FULL" };
+        return { available: false, reason: "容量不足" };
       }
 
       return { available: true };

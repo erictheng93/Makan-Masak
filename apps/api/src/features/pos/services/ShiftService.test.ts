@@ -57,12 +57,24 @@ function mockMutations() {
   });
 
   mocks.db.update.mockImplementation(() => {
+    let lastSet: Record<string, unknown> = {};
     const builder = {
-      set: vi.fn((payload: unknown) => {
+      set: vi.fn((payload: Record<string, unknown>) => {
+        lastSet = payload;
         updated.push(payload);
         return builder;
       }),
       where: vi.fn(() => builder),
+      returning: vi.fn(() =>
+        Promise.resolve([
+          {
+            ...shiftRow(),
+            ...lastSet,
+            expectedAmountCents: null,
+            differenceAmountCents: null,
+          },
+        ]),
+      ),
       then: (
         resolve: (value: unknown) => void,
         reject?: (reason: unknown) => void,
@@ -256,8 +268,6 @@ describe("ShiftService", () => {
       expect.objectContaining({
         endAmountCents: 56000,
         actualAmountCents: 56000,
-        expectedAmountCents: 55000,
-        differenceAmountCents: 1000,
         endedAt: new Date("2026-06-07T12:00:00.000Z"),
         status: "closed",
         closingNotes: "balanced",
@@ -310,8 +320,8 @@ describe("ShiftService", () => {
       data: { shift: { expectedAmount: 1130, differenceAmount: 0 } },
     });
     expect(mutations.updated[0]).toMatchObject({
-      expectedAmountCents: 113000,
-      differenceAmountCents: 0,
+      actualAmountCents: 113000,
+      status: "closed",
     });
   });
 
@@ -352,8 +362,7 @@ describe("ShiftService", () => {
     });
     expect(mutations.updated[0]).toMatchObject({
       actualAmountCents: 4174277,
-      expectedAmountCents: 4174277,
-      differenceAmountCents: 0,
+      status: "closed",
     });
     expect(mutations.inserted[0]).toMatchObject({
       amountCents: 4174277,

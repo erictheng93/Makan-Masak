@@ -485,6 +485,7 @@ export class ReceiptService {
       }),
       subtotal: amountFromCents(order.subtotalCents) ?? 0,
       taxAmount: amountFromCents(order.taxAmountCents) ?? 0,
+      serviceCharge: amountFromCents(order.serviceChargeCents) ?? 0,
       discountAmount: amountFromCents(order.discountAmountCents) ?? 0,
       totalAmount: amountFromCents(order.totalAmountCents) ?? 0,
       // 現金進位調整（#405）。馬幣現金實收會進位到 5 sen，收據上要看得到

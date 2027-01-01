@@ -33,7 +33,7 @@ async function setup(agent: { registerId?: string | null } = {}) {
       printers_total INTEGER, printers_online INTEGER
     );
     CREATE TABLE orders (id TEXT, restaurant_id TEXT, status TEXT);
-    CREATE TABLE restaurants (id TEXT, name TEXT, address TEXT, phone TEXT);
+    CREATE TABLE restaurants (id TEXT, name TEXT, address TEXT, phone TEXT, settings TEXT);
     CREATE TABLE receipts (
       id TEXT, order_id TEXT, register_id TEXT, receipt_type TEXT,
       print_status TEXT, print_attempts INTEGER, claimed_at_ms INTEGER,
@@ -49,11 +49,12 @@ async function setup(agent: { registerId?: string | null } = {}) {
     agent.registerId ?? null,
     await hashPrintAgentKey(KEY),
   );
-  db.prepare("INSERT INTO restaurants VALUES (?, ?, ?, ?)").run(
+  db.prepare("INSERT INTO restaurants VALUES (?, ?, ?, ?, ?)").run(
     "shop-1",
     "Noodle House",
     "1 Main St",
     "555-0100",
+    null,
   );
   db.prepare("INSERT INTO orders VALUES (?, ?, ?)").run(
     "order-1",

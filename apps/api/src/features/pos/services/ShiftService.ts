@@ -200,26 +200,64 @@ export class ShiftService {
       }
 
       const actualAmountCents = toRequiredCents(validatedData.actualAmount);
-      const expectedAmountCents = await this.getExpectedCashCents(shift);
-      const differenceAmountCents = actualAmountCents - expectedAmountCents;
-      const actualAmount = fromCents(actualAmountCents);
-      const expectedAmount = fromCents(expectedAmountCents);
-      const differenceAmount = fromCents(differenceAmountCents);
-
-      // 更新班次狀態
       const endedAt = new Date();
-      await this.db
+
+      // Compute expected cash inside the atomic UPDATE so any cash sale,
+      // refund, or drawer movement that commits before this statement closes
+      // the shift is included, and any concurrent writer arriving after sees
+      // status = 'closed'.
+      const expectedCashSql = sql<number>`(
+        COALESCE(${cashShifts.startAmountCents}, 0)
+        + COALESCE(${cashShifts.cashSalesCents}, 0)
+        - COALESCE((
+            SELECT SUM(CASE WHEN ${cashMovements.type} = 'refund' THEN ABS(COALESCE(${cashMovements.amountCents}, 0)) ELSE 0 END)
+            FROM ${cashMovements}
+            WHERE ${cashMovements.shiftId} = ${cashShifts.id}
+              AND ${cashMovements.approvalStatus} = 'approved'
+          ), 0)
+        + COALESCE((
+            SELECT SUM(CASE
+              WHEN ${cashMovements.type} = 'cash_in' THEN ABS(COALESCE(${cashMovements.amountCents}, 0))
+              WHEN ${cashMovements.type} IN ('cash_out', 'payout', 'deposit') THEN -ABS(COALESCE(${cashMovements.amountCents}, 0))
+              WHEN ${cashMovements.type} = 'adjustment' THEN COALESCE(${cashMovements.amountCents}, 0)
+              ELSE 0
+            END)
+            FROM ${cashMovements}
+            WHERE ${cashMovements.shiftId} = ${cashShifts.id}
+              AND ${cashMovements.approvalStatus} = 'approved'
+          ), 0)
+      )`;
+
+      const [closedShift] = await this.db
         .update(cashShifts)
         .set({
           endAmountCents: actualAmountCents,
           actualAmountCents,
-          expectedAmountCents,
-          differenceAmountCents,
+          expectedAmountCents: expectedCashSql,
+          differenceAmountCents: sql`${actualAmountCents} - ${expectedCashSql}`,
           endedAt,
           status: "closed",
           closingNotes: validatedData.closingNotes || null,
         })
-        .where(eq(cashShifts.id, shiftId));
+        .where(and(eq(cashShifts.id, shiftId), eq(cashShifts.status, "active")))
+        .returning();
+
+      if (!closedShift) {
+        return {
+          success: false,
+          error: "找不到活躍班次",
+        };
+      }
+
+      const expectedAmountCents =
+        closedShift.expectedAmountCents ??
+        (await this.getExpectedCashCents(shift));
+      const differenceAmountCents =
+        closedShift.differenceAmountCents ??
+        actualAmountCents - expectedAmountCents;
+      const actualAmount = fromCents(actualAmountCents);
+      const expectedAmount = fromCents(expectedAmountCents);
+      const differenceAmount = fromCents(differenceAmountCents);
 
       // 記錄結班現金操作
       await this.recordCashMovement(shiftId, {
@@ -239,7 +277,7 @@ export class ShiftService {
         success: true,
         data: {
           shift: {
-            ...this.mapShift(shift),
+            ...this.mapShift(closedShift),
             endAmount: actualAmount,
             actualAmount,
             expectedAmount,

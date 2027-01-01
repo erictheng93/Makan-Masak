@@ -21,6 +21,11 @@ import {
 import { z } from "zod";
 import type { Env } from "../../types/env";
 import { hashPrintAgentKey } from "../../shared/utils/print-agent-key";
+import {
+  countryForCurrency,
+  currencyFromRestaurantSettings,
+  type CurrencyCountryCode,
+} from "../../shared/utils/restaurant-currency";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -120,6 +125,7 @@ function requestForReceipt(
   },
   restaurantId: string,
   shop?: { name: string; address: string; phone: string },
+  country: CurrencyCountryCode = "TW",
 ) {
   let content: Record<string, unknown> = {};
   try {
@@ -128,8 +134,9 @@ function requestForReceipt(
     // A malformed historic payload should be acknowledged as failed by the
     // agent rather than leaving a claimed row behind after an API exception.
   }
+  const roundingAdjustment = Number(content.roundingAdjustment ?? 0);
   return {
-    country: "TW",
+    country,
     type: receipt.receiptType === "kitchen" ? "kitchen" : "receipt",
     restaurantId,
     data: {
@@ -185,6 +192,8 @@ function requestForReceipt(
           : [],
         subtotal: Number(content.subtotal ?? 0),
         tax: Number(content.taxAmount ?? 0),
+        serviceCharge: Number(content.serviceCharge ?? 0),
+        discount: Number(content.discountAmount ?? 0),
         total: Number(content.totalAmount ?? 0),
         createdAt: (receipt.createdAt ?? new Date(0)).toISOString(),
       },
@@ -194,8 +203,9 @@ function requestForReceipt(
       payment: content.paymentMethod
         ? {
             method: String(content.paymentMethod),
-            amount: Number(content.totalAmount ?? 0),
+            amount: Number(content.amountCollected ?? content.totalAmount ?? 0),
             transactionId: receipt.id,
+            ...(roundingAdjustment !== 0 ? { roundingAdjustment } : {}),
           }
         : undefined,
     },
@@ -342,15 +352,32 @@ app.get("/jobs", async (c) => {
       name: restaurants.name,
       address: restaurants.address,
       phone: restaurants.phone,
+      settings: restaurants.settings,
     })
     .from(restaurants)
     .where(eq(restaurants.id, agent.restaurantId))
     .limit(1);
+  let country: CurrencyCountryCode = "TW";
+  try {
+    country = countryForCurrency(
+      currencyFromRestaurantSettings(shop?.settings, agent.restaurantId),
+    );
+  } catch {
+    // Fall back to default country if restaurant currency config is malformed.
+  }
+  const shopInfo = shop
+    ? { name: shop.name, address: shop.address, phone: shop.phone }
+    : undefined;
   return c.json({
     success: true,
     data: {
       receiptId: claimed.id,
-      request: requestForReceipt(claimed, agent.restaurantId, shop),
+      request: requestForReceipt(
+        claimed,
+        agent.restaurantId,
+        shopInfo,
+        country,
+      ),
     },
   });
 });

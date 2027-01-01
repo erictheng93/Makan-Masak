@@ -25,6 +25,7 @@ import {
   marketCheckoutSessions,
   orders,
 } from "@makanmasak/database";
+import { resolveCouponCustomerIdentity } from "../../guest-orders/services/guest-coupon-identity";
 import {
   allocateCents,
   currencyStepCents,
@@ -315,14 +316,15 @@ export class MarketCheckoutVoucherService {
           "VOUCHER_REQUIRES_IDENTITY",
         );
       }
-      usageIdentity = `customer:${input.customerId}`;
+      usageIdentity = await resolveCouponCustomerIdentity(input.customerId);
+      const legacyIdentity = `customer:${input.customerId}`;
       const [used] = await this.db
         .select({ count: sql<number>`count(*)` })
         .from(couponUsage)
         .where(
           and(
             eq(couponUsage.couponId, coupon.id),
-            eq(couponUsage.guestIdentity, usageIdentity),
+            inArray(couponUsage.guestIdentity, [usageIdentity, legacyIdentity]),
             inArray(couponUsage.status, ["active", "reserved"]),
           ),
         )

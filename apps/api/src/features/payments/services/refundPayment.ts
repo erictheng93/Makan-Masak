@@ -162,14 +162,20 @@ export async function refundPaymentTransaction(
   const timestamp = new Date(now);
 
   // Money taken at a till comes back out of the drawer, as it does when a paid
-  // order is cancelled.
-  const { pos } = (paymentRow?.metadata ?? {}) as PaymentMetadata;
-  const drawerWrites = pos?.shiftId
+  // order is cancelled. Market POS child payments store shiftId at the top
+  // level (and in `pos.shiftId` for newer rows).
+  const rawMetadata = (paymentRow?.metadata ?? {}) as PaymentMetadata & {
+    shiftId?: string;
+    marketCheckoutId?: string;
+  };
+  const posShiftId = rawMetadata.pos?.shiftId ?? rawMetadata.shiftId;
+  const drawerWrites = posShiftId
     ? await prepareDrawerRefundWrites(db, {
-        shiftId: pos.shiftId,
+        shiftId: posShiftId,
         restaurantId: row.restaurantId,
         orderId: row.id,
         transactionId: input.transactionId,
+        marketCheckoutId: rawMetadata.marketCheckoutId,
         refundId,
         refundAmountCents,
         description: "Order refund",
@@ -383,6 +389,37 @@ async function findRefundShift(
   db: ReturnType<typeof drizzle>,
   input: { shiftId: string; restaurantId: string; recordedBy: string | null },
 ): Promise<string | undefined> {
+  // Check the originating shift directly first: for multi-vendor market POS
+  // checkouts, the paying register can belong to a different stall than the
+  // refunded child order.
+  const [paidIn] = await db
+    .select({
+      id: cashShifts.id,
+      registerId: cashShifts.registerId,
+      status: cashShifts.status,
+    })
+    .from(cashShifts)
+    .where(eq(cashShifts.id, input.shiftId))
+    .limit(1);
+  if (paidIn?.status === "active") return paidIn.id;
+
+  // A platform cancelled on its own: no one here is handing over cash now.
+  if (input.recordedBy === null) return undefined;
+
+  if (paidIn?.registerId) {
+    const [sameRegisterOpen] = await db
+      .select({ id: cashShifts.id })
+      .from(cashShifts)
+      .where(
+        and(
+          eq(cashShifts.registerId, paidIn.registerId),
+          eq(cashShifts.status, "active"),
+        ),
+      )
+      .limit(1);
+    if (sameRegisterOpen) return sameRegisterOpen.id;
+  }
+
   const open = await db
     .select({ id: cashShifts.id, registerId: cashShifts.registerId })
     .from(cashShifts)
@@ -393,15 +430,7 @@ async function findRefundShift(
         eq(cashShifts.status, "active"),
       ),
     );
-  if (open.some((shift) => shift.id === input.shiftId)) return input.shiftId;
-  // A platform cancelled on its own: no one here is handing over cash now.
-  if (input.recordedBy === null || open.length === 0) return undefined;
-
-  const [paidIn] = await db
-    .select({ registerId: cashShifts.registerId })
-    .from(cashShifts)
-    .where(eq(cashShifts.id, input.shiftId))
-    .limit(1);
+  if (open.length === 0) return undefined;
   return (
     open.find((shift) => shift.registerId === paidIn?.registerId) ??
     (open.length === 1 ? open[0] : undefined)
@@ -421,6 +450,7 @@ async function prepareDrawerRefundWrites(
     restaurantId: string;
     orderId: string;
     transactionId: string;
+    marketCheckoutId?: string;
     refundId: string;
     refundAmountCents: number;
     description: string;
@@ -432,6 +462,10 @@ async function prepareDrawerRefundWrites(
   const refundShiftId = await findRefundShift(db, input);
   if (!refundShiftId) return [];
 
+  const saleMatch = input.marketCheckoutId
+    ? sql`(json_extract(${cashMovements.metadata}, '$.paymentId') = ${input.transactionId} OR json_extract(${cashMovements.metadata}, '$.marketCheckoutId') = ${input.marketCheckoutId})`
+    : sql`json_extract(${cashMovements.metadata}, '$.paymentId') = ${input.transactionId}`;
+
   const [[sale], [returned], [reversed]] = await Promise.all([
     db
       .select({ amountCents: cashMovements.amountCents })
@@ -440,7 +474,7 @@ async function prepareDrawerRefundWrites(
         and(
           eq(cashMovements.shiftId, input.shiftId),
           eq(cashMovements.type, "sale"),
-          sql`json_extract(${cashMovements.metadata}, '$.paymentId') = ${input.transactionId}`,
+          saleMatch,
         ),
       )
       .limit(1),

@@ -175,6 +175,33 @@ describe("TablesService.updateTable conflict mapping", () => {
     });
   });
 
+  it("maps duplicate table numbers to a 409 TABLE_NUMBER_TAKEN ApiError on create and update", async () => {
+    const service = createService();
+    methods.createTable.mockRejectedValue(
+      new Error("Table number already exists in this restaurant"),
+    );
+    await expect(
+      service.createTable({
+        restaurantId: "rest-1",
+        number: "A1",
+        capacity: 4,
+      }),
+    ).rejects.toMatchObject({
+      code: "TABLE_NUMBER_TAKEN",
+      status: 409,
+    });
+
+    methods.updateTable.mockRejectedValue(
+      new Error("Table number already exists in this restaurant"),
+    );
+    await expect(
+      service.updateTable(1, { number: "A1" }),
+    ).rejects.toMatchObject({
+      code: "TABLE_NUMBER_TAKEN",
+      status: 409,
+    });
+  });
+
   it("wraps any other failure as a generic error", async () => {
     const service = createService();
     methods.updateTable.mockRejectedValue(new Error("constraint"));

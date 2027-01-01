@@ -367,6 +367,9 @@ const jaJP: Messages = {
     errors: {
       fetchFailed: "Failed to load menu",
       saveFailed: "Operation failed",
+      priceExceedsOriginal: "販売価格は元の価格より高く設定できません",
+      validationFailed: "入力内容に誤りがあります。確認して再試行してください",
+      invalidFieldValue: "無効な値です",
       deleteFailed: "Delete failed",
       reorderFailed: "Reorder failed",
       toggleFailed: "Status update failed",
@@ -1086,6 +1089,13 @@ const jaJP: Messages = {
     customerPhone: "電話番号",
     customerPhoneRequired: "電話番号 *",
     customerEmail: "メールアドレス",
+    table: "テーブル",
+    errors: {
+      slotNotFound: "この時間帯の予約枠が設定されていません",
+      slotUnavailable: "この時間帯は満席または受付停止中です",
+      noAvailableTable: "この時間帯に利用可能なテーブルがありません",
+      timeInPast: "過去の日時は予約できません",
+    },
     datetime: "予約時刻",
     selectDatetime: "予約時刻を選択",
     partySize: "人数",
@@ -1150,7 +1160,6 @@ const jaJP: Messages = {
     cancelTitle: "予約をキャンセルする",
     confirmAction: "確認する",
     confirmTitle: "予約を確認する",
-    tableNumber: "テーブル番号",
     noShow: "来店なし",
     complete: "完了",
     noShowTitle: "来店なしにする",
@@ -1160,12 +1169,6 @@ const jaJP: Messages = {
     noShowError: "来店なしにできませんでした",
     completeSuccess: "予約を完了しました",
     completeError: "予約を完了できませんでした",
-    reason: {
-      timePast: "その時刻は過ぎています。後の時刻を選んでください。",
-      slotClosed: "その時間帯は予約を停止しています。",
-      slotFull: "その時間帯は満席です。",
-      noTable: "その時刻にこの人数が座れる空席はありません。",
-    },
   },
   waitingList: {
     emptyHint:
@@ -3346,6 +3349,8 @@ const jaJP: Messages = {
       updateSuccess: "テーブルを更新しました",
       saveFailed:
         "テーブルの保存に失敗しました。しばらくしてからお試しください",
+      numberTaken: "このテーブル番号はすでに使用されています",
+      numberRequired: "有効なテーブル番号を入力してください",
       loadFailed: "テーブル一覧を読み込めませんでした",
       statusChangeFailed: "テーブルの状態変更に失敗しました",
       saving: "保存中...",
@@ -3353,7 +3358,6 @@ const jaJP: Messages = {
         "QRコードの生成に失敗しました。しばらくしてからお試しください",
       deleteSuccess: "テーブルを削除しました",
       deleteFailed: "テーブルの削除に失敗しました",
-      numberTaken: "このテーブル番号はすでに使われています。",
       statusChanged: "テーブル{number}の状態を更新しました",
     },
   },

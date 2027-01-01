@@ -371,6 +371,11 @@ const idID: Messages = {
     errors: {
       fetchFailed: "Failed to load menu",
       saveFailed: "Operation failed",
+      priceExceedsOriginal:
+        "Harga jual tidak boleh lebih tinggi dari harga asli",
+      validationFailed:
+        "Beberapa kolom tidak valid. Periksa kembali dan coba lagi.",
+      invalidFieldValue: "Nilai tidak valid",
       deleteFailed: "Delete failed",
       reorderFailed: "Reorder failed",
       toggleFailed: "Status update failed",
@@ -646,13 +651,14 @@ const idID: Messages = {
       createSuccess: "Meja berhasil dibuat",
       updateSuccess: "Meja berhasil diperbarui",
       saveFailed: "Gagal menyimpan meja, silakan coba lagi",
+      numberTaken: "Nomor meja sudah digunakan",
+      numberRequired: "Masukkan nomor meja yang valid",
       loadFailed: "Tidak dapat memuat daftar meja",
       statusChangeFailed: "Gagal mengubah status meja",
       saving: "Menyimpan...",
       qrGenerateFailed: "Gagal membuat kode QR, silakan coba lagi",
       deleteSuccess: "Meja berhasil dihapus",
       deleteFailed: "Gagal menghapus meja",
-      numberTaken: "Nomor meja ini sudah dipakai.",
       statusChanged: "Status meja {number} diperbarui",
     },
   },
@@ -1199,6 +1205,13 @@ const idID: Messages = {
     customerPhone: "Nomor Telepon",
     customerPhoneRequired: "Nomor Telepon *",
     customerEmail: "Email",
+    table: "Meja",
+    errors: {
+      slotNotFound: "Slot reservasi belum diatur untuk waktu ini",
+      slotUnavailable: "Slot waktu ini tidak tersedia atau sudah penuh",
+      noAvailableTable: "Tidak ada meja yang tersedia untuk waktu ini",
+      timeInPast: "Tidak dapat memesan waktu yang sudah lewat",
+    },
     datetime: "Waktu Reservasi",
     reservationDate: "Tanggal Reservasi *",
     reservationTime: "Waktu Reservasi *",
@@ -1265,7 +1278,6 @@ const idID: Messages = {
     cancelTitle: "Batalkan Reservasi",
     seatedSuccess: "Ditandai sebagai berhasil duduk",
     confirmTitle: "Konfirmasi Reservasi",
-    tableNumber: "Meja",
     noShow: "Tidak datang",
     complete: "Selesai",
     noShowTitle: "Tandai tidak datang",
@@ -1275,12 +1287,6 @@ const idID: Messages = {
     noShowError: "Gagal menandai tidak datang",
     completeSuccess: "Reservasi selesai",
     completeError: "Gagal menyelesaikan reservasi",
-    reason: {
-      timePast: "Waktu itu sudah lewat. Pilih waktu setelahnya.",
-      slotClosed: "Slot waktu itu ditutup.",
-      slotFull: "Slot waktu itu sudah penuh.",
-      noTable: "Tidak ada meja kosong untuk rombongan itu pada waktu tersebut.",
-    },
   },
   waitingList: {
     emptyHint:

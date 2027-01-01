@@ -1149,8 +1149,10 @@ interface ShiftPayload {
 interface DailyReportPayload {
   summary?: {
     totalSales?: number;
+    netSales?: number;
   };
   totalSales?: number;
+  netSales?: number;
 }
 
 // 響應式數據
@@ -1168,6 +1170,7 @@ const completedChange = ref<number | null>(null);
 const showShiftReport = ref(false);
 const showRefundDialog = ref(false);
 const refundNotice = ref<string | null>(null);
+const refundIdempotencyKey = ref<string | null>(null);
 // A count has to be entered by the cashier; 0 is a valid count, but it must
 // never be the implicit default used to close a shift.
 const actualCashAmount = ref<number | null>(null);
@@ -1636,7 +1639,12 @@ const loadTodayRevenue = async () => {
     });
     if (response.data.success && response.data.data) {
       const report = unwrapApiPayload<DailyReportPayload>(response.data.data);
-      todayRevenue.value = report.summary?.totalSales ?? report.totalSales ?? 0;
+      todayRevenue.value =
+        report.summary?.netSales ??
+        report.netSales ??
+        report.summary?.totalSales ??
+        report.totalSales ??
+        0;
     } else {
       todayRevenue.value = null;
     }
@@ -1856,19 +1864,30 @@ const sendDiscount = async (percent: number) => {
     const updated = unwrapApiPayload<{
       discountAmount?: number;
       totalAmount?: number;
+      taxAmount?: number;
+      serviceCharge?: number;
     }>(response.data.data);
 
     selectedOrder.value.discountAmount = updated.discountAmount ?? 0;
     selectedOrder.value.totalAmount =
       updated.totalAmount ?? selectedOrder.value.totalAmount;
+    selectedOrder.value.taxAmount =
+      updated.taxAmount ?? selectedOrder.value.taxAmount;
+    selectedOrder.value.serviceCharge =
+      updated.serviceCharge ?? selectedOrder.value.serviceCharge;
 
     const orderIndex = orders.value.findIndex(
       (o) => o.id === selectedOrder.value!.id,
     );
     if (orderIndex > -1) {
-      orders.value[orderIndex].discountAmount =
-        selectedOrder.value.discountAmount;
-      orders.value[orderIndex].totalAmount = selectedOrder.value.totalAmount;
+      const { discountAmount, totalAmount, taxAmount, serviceCharge } =
+        selectedOrder.value;
+      Object.assign(orders.value[orderIndex], {
+        discountAmount,
+        totalAmount,
+        taxAmount,
+        serviceCharge,
+      });
     }
 
     showDiscountModal.value = false;
@@ -2066,10 +2085,16 @@ const confirmEndShift = () =>
     : Promise.resolve(undefined);
 
 // 退款相關方法
+const generateRefundIdempotencyKey = () =>
+  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `refund-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
 const openRefundDialog = () => {
   refundError.value = null;
   refundNotice.value = null;
   refundTarget.value = null;
+  refundIdempotencyKey.value = generateRefundIdempotencyKey();
   showRefundDialog.value = true;
   refundData.value = {
     orderNumber: "",
@@ -2081,8 +2106,17 @@ const openRefundDialog = () => {
   };
 };
 
+watch(
+  refundData,
+  () => {
+    refundIdempotencyKey.value = generateRefundIdempotencyKey();
+  },
+  { deep: true },
+);
+
 const closeRefundDialog = () => {
   showRefundDialog.value = false;
+  refundIdempotencyKey.value = null;
 };
 
 const refundTarget = ref<{
@@ -2131,6 +2165,9 @@ const REFUND_ERROR_CODES = [
 const refundAction = useAsyncAction(async () => {
   isProcessing.value = true;
   try {
+    if (!refundIdempotencyKey.value) {
+      refundIdempotencyKey.value = generateRefundIdempotencyKey();
+    }
     const response = await api.post(
       "/pos/refunds/create",
       {
@@ -2148,6 +2185,7 @@ const refundAction = useAsyncAction(async () => {
         headers: {
           "X-Register-Id": currentShift.value.registerId,
           "X-Shift-Id": currentShift.value.id,
+          "Idempotency-Key": refundIdempotencyKey.value,
         },
       },
     );

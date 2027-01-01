@@ -2301,7 +2301,9 @@ const hasIncompleteOptionRows = (): boolean =>
   menuItemForm.value.addOns.some((addOn) => !addOn.name.trim()) ||
   menuItemForm.value.customizations.some(
     (group) =>
-      !group.name.trim() || !group.choices.some((choice) => choice.name.trim()),
+      !group.name.trim() ||
+      group.choices.length === 0 ||
+      group.choices.some((choice) => !choice.name.trim()),
   );
 
 const buildStructuredOptions = (): Record<string, unknown> | null => {

@@ -5,6 +5,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { authMiddleware, requireRole } from "../../../middleware/auth";
+import { idempotencyMiddleware } from "../../../middleware/idempotency";
 import {
   validateBody,
   validateQuery,
@@ -85,6 +86,11 @@ app.post(
   "/create",
   authMiddleware,
   requireRole([0, 1, 4]), // Admin, Owner, or Cashier
+  idempotencyMiddleware({
+    scope: "pos-refund",
+    requireKey: false,
+    releaseOnServerError: true,
+  }),
   validateBody(processRefundRouteSchema),
   async (c) => {
     const data = c.get("validatedBody");

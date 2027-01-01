@@ -1565,42 +1565,39 @@ describe("staff bookings, call-next and duplicate numbers — real D1", () => {
 
     await expect(service.createReservation(booking)).rejects.toMatchObject({
       status: 409,
-      code: "SLOT_NOT_FOUND",
+      code: "RESERVATION_SLOT_NOT_FOUND",
     });
     const created = await service.createReservation(booking, {
-      allowMissingSlot: true,
+      bypassSlotCheck: true,
     });
     expect(created).toMatchObject({ tableId: 1 });
     // The table is still claimed atomically, and releasing is harmless.
     await expect(
-      service.createReservation(booking, { allowMissingSlot: true }),
-    ).rejects.toMatchObject({ code: "NO_TABLE_AVAILABLE" });
+      service.createReservation(booking, { bypassSlotCheck: true }),
+    ).rejects.toMatchObject({ code: "NO_AVAILABLE_TABLE" });
     await expect(service.cancelReservation(created.id)).resolves.toMatchObject({
       status: ReservationStatus.CANCELLED,
     });
   });
 
-  it("still enforces a closed or full slot on a staff booking", async () => {
+  it("lets staff book over a closed slot, but never in the past", async () => {
     await seedTable(testDb, 1);
     await seedSlot(testDb, "closed", { isAvailable: 0 });
-    await seedSlot(testDb, "full", { timeSlot: "20:00", maxCapacity: 1 });
-    const staff = { allowMissingSlot: true };
+    const staff = { bypassSlotCheck: true };
 
+    await expect(service.createReservation(booking)).rejects.toMatchObject({
+      status: 409,
+      code: "RESERVATION_SLOT_UNAVAILABLE",
+    });
     await expect(
       service.createReservation(booking, staff),
-    ).rejects.toMatchObject({ status: 409, code: "SLOT_CLOSED" });
-    await expect(
-      service.createReservation(
-        { ...booking, reservationTime: "20:00" },
-        staff,
-      ),
-    ).rejects.toMatchObject({ status: 409, code: "SLOT_FULL" });
+    ).resolves.toMatchObject({ tableId: 1 });
     await expect(
       service.createReservation(
         { ...booking, reservationDate: "2020-01-01" },
         staff,
       ),
-    ).rejects.toMatchObject({ status: 400, code: "RESERVATION_TIME_PAST" });
+    ).rejects.toMatchObject({ status: 400, code: "RESERVATION_TIME_IN_PAST" });
   });
 
   it("finds a booking by the phone as typed, whole or in part", async () => {
@@ -1660,14 +1657,14 @@ describe("staff bookings, call-next and duplicate numbers — real D1", () => {
     ).rejects.toMatchObject({ status: 400, code: "INVALID_PHONE_FORMAT" });
   });
 
-  it("rejects a duplicate table or seat number with a code", async () => {
+  it("rejects a duplicate table or seat number", async () => {
     const env = { JWT_SECRET: "test", NODE_ENV: "test" } as CloudflareEnv;
     await seedTable(testDb, 1, { number: "A1" });
     await seedTable(testDb, 2, { number: "A2" });
     const tableService = new TableService(testDb.db as D1Database, env);
-    await expect(
-      tableService.updateTable(2, { number: "A1" }),
-    ).rejects.toMatchObject({ status: 409, code: "TABLE_NUMBER_TAKEN" });
+    await expect(tableService.updateTable(2, { number: "A1" })).rejects.toThrow(
+      "Table number already exists",
+    );
 
     for (const [id, seatNumber] of [
       [1, "01"],

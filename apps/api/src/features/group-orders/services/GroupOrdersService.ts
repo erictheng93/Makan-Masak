@@ -2382,7 +2382,14 @@ export class GroupOrdersService implements IGroupOrderService {
           })
           .onConflictDoUpdate({
             target: [splitBills.groupOrderId, splitBills.memberId],
-            set: billPayload,
+            set: {
+              ...billPayload,
+              paymentStatus: "pending",
+              settledBy: null,
+              paymentMethod: null,
+              paymentReference: null,
+              paidAt: null,
+            },
           });
       }
 
@@ -3458,7 +3465,14 @@ export class GroupOrdersService implements IGroupOrderService {
       })
       .onConflictDoUpdate({
         target: [splitBills.groupOrderId, splitBills.memberId],
-        set: figures,
+        set: {
+          ...figures,
+          paymentStatus: "pending",
+          settledBy: null,
+          paymentMethod: null,
+          paymentReference: null,
+          paidAt: null,
+        },
       });
   }
 

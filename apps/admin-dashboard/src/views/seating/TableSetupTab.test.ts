@@ -261,30 +261,161 @@ describe("TableSetupTab", () => {
     });
   });
 
-  it("requests up to 100 tables and retains pagination metadata", async () => {
+  it("fetches all pages when there are more than 100 tables", async () => {
     const wrapper = await mountTab();
-    vi.mocked(api.get).mockResolvedValue({
-      data: {
-        success: true,
-        data: [buildTable()],
-        pagination: { page: 1, limit: 100, total: 101, totalPages: 2 },
-      },
-    } as never);
+    vi.mocked(api.get)
+      .mockResolvedValueOnce({
+        data: {
+          success: true,
+          data: [buildTable({ id: 1, number: "T1" })],
+          pagination: { page: 1, limit: 100, total: 101, totalPages: 2 },
+        },
+      } as never)
+      .mockResolvedValueOnce({
+        data: {
+          success: true,
+          data: [buildTable({ id: 101, number: "T101" })],
+          pagination: { page: 2, limit: 100, total: 101, totalPages: 2 },
+        },
+      } as never);
 
     await (
       wrapper.vm as unknown as { fetchTables: () => Promise<void> }
     ).fetchTables();
     await flushPromises();
 
-    expect(api.get).toHaveBeenLastCalledWith("/tables", {
+    expect(api.get).toHaveBeenCalledWith("/tables", {
       restaurantId: RESTAURANT_ID,
+      page: 1,
       limit: 100,
     });
+    expect(api.get).toHaveBeenLastCalledWith("/tables", {
+      restaurantId: RESTAURANT_ID,
+      page: 2,
+      limit: 100,
+    });
+    const vm = wrapper.vm as unknown as {
+      tables: Array<{ tableNumber: string }>;
+      tablePagination: { total: number };
+    };
+    expect(vm.tables.map((t) => t.tableNumber)).toEqual(["T1", "T101"]);
+    expect(vm.tablePagination.total).toBe(101);
+  });
+
+  it("sends status fields on create/edit, allows clearing name and location, and updates total count", async () => {
+    const wrapper = await mountTab([
+      buildTable({ id: 1, number: "T1", name: "窗邊", location: "1F" }),
+    ]);
+    vi.mocked(api.post).mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: buildTable({
+          id: 2,
+          number: "T2",
+          isActive: false,
+          isOccupied: false,
+        }),
+      },
+    } as never);
+    vi.mocked(api.put).mockResolvedValueOnce({
+      data: { success: true },
+    } as never);
+
+    const vm = wrapper.vm as unknown as {
+      tables: Array<Record<string, unknown>>;
+      tablePagination: { total: number };
+      tableForm: {
+        tableNumber: string;
+        tableName: string;
+        location: string;
+        capacity: number;
+        status: string;
+        seatConfig: { count: number; numberingStyle: string };
+      };
+      editTable: (table: Record<string, unknown>) => void;
+      saveTable: () => Promise<void>;
+    };
+
+    // Whitespace-only table number is rejected before API call
+    vm.tableForm.tableNumber = "   ";
+    await vm.saveTable();
+    expect(api.post).not.toHaveBeenCalled();
+
+    // Growing capacity from 4 to 6 updates seatConfig.count to 6
+    vm.tableForm.capacity = 6;
+    await flushPromises();
+    expect(vm.tableForm.seatConfig.count).toBe(6);
+
+    // Create with maintenance status updates total count immediately
+    vm.tableForm.tableNumber = " T2 ";
+    vm.tableForm.status = "maintenance";
+    await vm.saveTable();
+    expect(api.post).toHaveBeenCalledWith(
+      "/tables",
+      expect.objectContaining({
+        number: "T2",
+        isActive: false,
+        isOccupied: false,
+      }),
+    );
+    expect(vm.tablePagination.total).toBe(2);
+
+    // Edit: clear name & location and switch to occupied
+    vm.editTable(vm.tables[0]);
+    vm.tableForm.tableName = "";
+    vm.tableForm.location = "   ";
+    vm.tableForm.status = "occupied";
+    await vm.saveTable();
+    expect(api.put).toHaveBeenCalledWith(
+      "/tables/1",
+      expect.objectContaining({
+        name: null,
+        location: null,
+        isActive: true,
+        isOccupied: true,
+      }),
+    );
+  });
+
+  it("leaves the status alone when an edit did not touch it", async () => {
+    vi.mocked(api.put).mockResolvedValue({ data: { success: true } } as never);
+    const wrapper = await mountTab([buildTable()]);
+    const vm = wrapper.vm as unknown as {
+      tables: Array<Record<string, unknown>>;
+      tableForm: { tableName: string };
+      editTable: (table: Record<string, unknown>) => void;
+      saveTable: () => Promise<void>;
+    };
+    vm.editTable(vm.tables[0]);
+    vm.tableForm.tableName = "Window";
+    await vm.saveTable();
+
+    const payload = vi.mocked(api.put).mock.lastCall?.[1];
+    expect(payload).toMatchObject({ name: "Window" });
+    expect(payload).not.toHaveProperty("isOccupied");
+    expect(payload).not.toHaveProperty("isActive");
+    wrapper.unmount();
+  });
+
+  it("chunks bulk QR regeneration into batches of 50", async () => {
+    const manyTables = Array.from({ length: 55 }, (_, index) =>
+      buildTable({ id: index + 1, number: `T${index + 1}` }),
+    );
+    const wrapper = await mountTab(manyTables);
+    vi.mocked(api.post).mockResolvedValue({ data: { success: true } } as never);
+
+    await (
+      wrapper.vm as unknown as { generateAllQRCodes: () => Promise<void> }
+    ).generateAllQRCodes();
+    await flushPromises();
+
+    expect(api.post).toHaveBeenCalledTimes(2);
     expect(
-      (wrapper.vm as unknown as { tablePagination: { total: number } })
-        .tablePagination.total,
-    ).toBe(101);
-    expect(wrapper.text()).toContain("tables.listTruncated");
+      (vi.mocked(api.post).mock.calls[0][1] as { tableIds: number[] }).tableIds,
+    ).toHaveLength(50);
+    expect(
+      (vi.mocked(api.post).mock.calls[1][1] as { tableIds: number[] }).tableIds,
+    ).toHaveLength(5);
   });
 
   it("does not send seatCount when editing an existing seat-mode table", async () => {
@@ -453,8 +584,10 @@ describe("TableSetupTab", () => {
       tablePagination: { total: number };
       saveTable: () => Promise<void>;
       showTableModal: boolean;
+      tableForm: { tableNumber: string };
     };
     vm.showTableModal = true;
+    vm.tableForm.tableNumber = "A1";
     vi.mocked(api.post).mockRejectedValueOnce({
       response: {
         status: 409,

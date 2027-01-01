@@ -43,11 +43,11 @@ type TableSeatList = Awaited<
 export interface CreateTableData {
   restaurantId: string;
   number: string;
-  name?: string;
+  name?: string | null;
   capacity: number;
-  location?: string;
+  location?: string | null;
   floor?: number;
-  section?: string;
+  section?: string | null;
   features?: {
     hasChargingPort?: boolean;
     hasWifi?: boolean;
@@ -56,6 +56,8 @@ export interface CreateTableData {
     isQuietZone?: boolean;
     smokingAllowed?: boolean;
   };
+  isActive?: boolean;
+  isOccupied?: boolean;
   isReservable?: boolean;
   // 座位模式支持（新增）
   qrMode?: "table" | "seat";
@@ -70,15 +72,16 @@ export interface CreateTableWarning {
 
 export interface UpdateTableData {
   number?: string;
-  name?: string;
+  name?: string | null;
   capacity?: number;
-  location?: string;
+  location?: string | null;
   floor?: number;
-  section?: string;
+  section?: string | null;
   features?: typeof tables.$inferInsert.features;
   isActive?: boolean;
+  isOccupied?: boolean;
   isReservable?: boolean;
-  maintenanceNotes?: string;
+  maintenanceNotes?: string | null;
   qrMode?: "table" | "seat";
   seatCount?: number;
   seatNumberingStyle?: "numeric" | "alphabetic";
@@ -122,6 +125,11 @@ export class TableService extends BaseService {
   // 創建新桌子
   async createTable(data: CreateTableData) {
     try {
+      const normalizedNumber = data.number.trim();
+      if (!normalizedNumber) {
+        throw new Error("Table number is required");
+      }
+
       // 檢查桌號是否已存在於同一餐廳
       const existingTable = await this.db
         .select({ id: tables.id })
@@ -129,17 +137,14 @@ export class TableService extends BaseService {
         .where(
           and(
             eq(tables.restaurantId, data.restaurantId),
-            eq(tables.number, data.number),
+            eq(tables.number, normalizedNumber),
             isNull(tables.deletedAt),
           ),
         )
         .get();
 
       if (existingTable) {
-        throw conflict(
-          "Table number already exists in this restaurant",
-          "TABLE_NUMBER_TAKEN",
-        );
+        throw new Error("Table number already exists in this restaurant");
       }
 
       // The v2 signature binds the auto-incremented table id, which does not
@@ -166,16 +171,19 @@ export class TableService extends BaseService {
       // leaving a duplicate table number with an unusable pending QR code.
       this.getQRCodeSigningKey();
 
+      const isActive = data.isActive ?? true;
+      const isOccupied = isActive ? (data.isOccupied ?? false) : false;
+
       const [newTable] = await this.db
         .insert(tables)
         .values({
           restaurantId: data.restaurantId,
-          number: data.number,
-          name: data.name,
+          number: normalizedNumber,
+          name: data.name?.trim() || null,
           capacity: data.capacity,
-          location: data.location,
+          location: data.location?.trim() || null,
           floor: data.floor || 1,
-          section: data.section,
+          section: data.section?.trim() || null,
           qrCode: placeholderQRCode,
           qrCodeVersion: 1,
           qrMode,
@@ -183,8 +191,10 @@ export class TableService extends BaseService {
           seatNumberingStyle,
           features: data.features,
           isReservable: data.isReservable ?? true,
-          isActive: true,
-          isOccupied: false,
+          isActive,
+          isOccupied,
+          occupiedAt: isOccupied ? new Date() : null,
+          occupiedBy: isOccupied ? "manual" : null,
         })
         .returning();
 
@@ -193,7 +203,7 @@ export class TableService extends BaseService {
         const signedQRCode = await this.generateQRCodeData(
           data.restaurantId,
           newTable.id,
-          data.number,
+          normalizedNumber,
         );
         await this.db
           .update(tables)
@@ -346,6 +356,8 @@ export class TableService extends BaseService {
           capacity: tables.capacity,
           qrMode: tables.qrMode,
           seatCount: tables.seatCount,
+          occupiedAt: tables.occupiedAt,
+          occupiedBy: tables.occupiedBy,
         })
         .from(tables)
         .where(and(eq(tables.id, id), isNull(tables.deletedAt)))
@@ -395,25 +407,59 @@ export class TableService extends BaseService {
       }
 
       // 如果更新桌號，檢查是否重複
-      if (data.number) {
+      const normalizedNumber =
+        data.number !== undefined ? data.number.trim() : undefined;
+      if (normalizedNumber !== undefined && !normalizedNumber) {
+        throw new Error("Table number is required");
+      }
+
+      if (normalizedNumber) {
         const existingTable = await this.db
           .select({ id: tables.id })
           .from(tables)
           .where(
             and(
               eq(tables.restaurantId, currentTable.restaurantId),
-              eq(tables.number, data.number),
+              eq(tables.number, normalizedNumber),
               isNull(tables.deletedAt),
             ),
           )
           .get();
 
         if (existingTable && existingTable.id !== id) {
-          throw conflict(
-            "Table number already exists in this restaurant",
-            "TABLE_NUMBER_TAKEN",
-          );
+          throw new Error("Table number already exists in this restaurant");
         }
+      }
+
+      const normalizedPatch: Partial<typeof tables.$inferInsert> = {
+        ...data,
+        ...(normalizedNumber !== undefined && { number: normalizedNumber }),
+        ...(data.name !== undefined && { name: data.name?.trim() || null }),
+        ...(data.location !== undefined && {
+          location: data.location?.trim() || null,
+        }),
+        ...(data.section !== undefined && {
+          section: data.section?.trim() || null,
+        }),
+        ...(data.maintenanceNotes !== undefined && {
+          maintenanceNotes: data.maintenanceNotes?.trim() || null,
+        }),
+      };
+
+      if (data.isActive === false) {
+        normalizedPatch.isOccupied = false;
+        normalizedPatch.occupiedAt = null;
+        normalizedPatch.occupiedBy = null;
+        normalizedPatch.currentOrderId = null;
+      } else if (data.isOccupied === true) {
+        normalizedPatch.isOccupied = true;
+        normalizedPatch.occupiedAt = currentTable.occupiedAt ?? new Date();
+        normalizedPatch.occupiedBy = currentTable.occupiedBy ?? "manual";
+      } else if (data.isOccupied === false) {
+        normalizedPatch.isOccupied = false;
+        normalizedPatch.occupiedAt = null;
+        normalizedPatch.occupiedBy = null;
+        normalizedPatch.currentOrderId = null;
       }
 
       // A rename re-signs the stored code at the SAME version: verification
@@ -423,7 +469,7 @@ export class TableService extends BaseService {
       // between our read and this write would otherwise be overwritten by a
       // code signed at the version it just retired.
       const isRename = Boolean(
-        data.number && data.number !== currentTable.number,
+        normalizedNumber && normalizedNumber !== currentTable.number,
       );
       let signedVersion = currentTable.qrCodeVersion;
 
@@ -433,7 +479,7 @@ export class TableService extends BaseService {
               qrCode: await this.generateQRCodeData(
                 currentTable.restaurantId,
                 id,
-                data.number as string,
+                normalizedNumber as string,
                 signedVersion,
               ),
             }
@@ -442,7 +488,7 @@ export class TableService extends BaseService {
         const [updatedTable] = await this.db
           .update(tables)
           .set({
-            ...data,
+            ...normalizedPatch,
             ...renamedQr,
             seatCount: nextMode === "table" ? 0 : nextSeatCount,
             updatedAt: new Date(),

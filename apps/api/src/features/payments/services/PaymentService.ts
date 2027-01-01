@@ -363,6 +363,7 @@ export class PaymentService {
           method,
           shouldCloseOrder,
           now,
+          existing.totalAmountCents ?? 0,
         ),
         this.prepareOrderPaymentAssert(input.orderId, paymentId),
         this.preparePaymentTransactionInsert(
@@ -485,6 +486,16 @@ export class PaymentService {
         throw new ApiError(
           "ORDER_NOT_PAYABLE",
           "Order is not in a payable state",
+          409,
+        );
+      }
+      if (
+        current &&
+        (current.totalAmountCents ?? 0) !== (existing.totalAmountCents ?? 0)
+      ) {
+        throw new ApiError(
+          "PAYMENT_AMOUNT_MISMATCH",
+          "Order total changed while payment was in progress",
           409,
         );
       }
@@ -741,11 +752,13 @@ export class PaymentService {
     paymentMethod: string,
     shouldCloseOrder: boolean,
     now: number,
+    expectedTotalAmountCents: number,
   ) {
     const paidAt = new Date(now);
     const updatedAt = new Date(now);
     const payableGuard = and(
       eq(orders.id, orderId),
+      eq(orders.totalAmountCents, expectedTotalAmountCents),
       sql`COALESCE(${orders.paymentStatus}, 'pending') NOT IN ('paid', 'completed', 'refunded', 'partial_refunded')`,
       notInArray(orders.status, ["paid", "cancelled", "refunded"]),
     );
