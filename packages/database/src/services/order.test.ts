@@ -881,12 +881,10 @@ describe("OrderService applyOrderDiscount", () => {
     const order = await seedOrder();
     const discounted = await service().applyOrderDiscount(order.id, 10);
 
-    const base =
-      (order.subtotal ?? 0) +
-      (order.taxAmount ?? 0) +
-      (order.serviceCharge ?? 0);
-
-    expect(discounted.discountAmount).toBeCloseTo(base * 0.1, 2);
+    expect(discounted.discountAmount).toBeCloseTo(
+      (order.subtotal ?? 0) * 0.1,
+      2,
+    );
     expect(discounted.totalAmount).toBeCloseTo(
       (order.totalAmount ?? 0) - (discounted.discountAmount ?? 0),
       2,
@@ -917,8 +915,8 @@ describe("OrderService applyOrderDiscount", () => {
   it("never lets the total go negative at 100%", async () => {
     const order = await seedOrder();
     const discounted = await service().applyOrderDiscount(order.id, 100);
-    // 100% discounts the whole pre-discount total: exactly zero, never below.
-    expect(discounted.discountAmount).toBe(order.totalAmount);
+    // 100% takes off all the food, and with it what is charged on the food.
+    expect(discounted.discountAmount).toBe(order.subtotal);
     expect(discounted.totalAmount).toBe(0);
   });
 
@@ -3115,13 +3113,104 @@ describe("OrderService currency precision", () => {
       items: [{ menuItemId, quantity: 1 }],
     });
 
-    // 15% of NT$171 = NT$25.65 → NT$26.
+    // 15% of NT$155 = NT$23.25 → NT$23; 10% service on NT$132 → NT$13.
     await service().applyOrderDiscount(order.id, 15);
 
     expect(await storedOrder(order.id)).toMatchObject({
-      serviceChargeCents: 1600,
-      discountAmountCents: 2600,
+      serviceChargeCents: 1300,
+      discountAmountCents: 2300,
       totalAmountCents: 14500,
+    });
+  });
+
+  it("charges tax and service after a coupon, so a free order is free", async () => {
+    await configure(
+      { currency: "TWD", taxRate: 0.05, serviceChargeRate: 0.1 },
+      100000,
+    );
+    await testDb.drizzle.insert(coupons).values({
+      restaurantId,
+      code: "FREE",
+      name: "All of it",
+      discountType: "percentage",
+      discountPercentageBps: 10000,
+      validFrom: new Date("2020-01-01T00:00:00.000Z"),
+      validTo: new Date("2099-12-31T00:00:00.000Z"),
+      isActive: true,
+      isVisible: true,
+    });
+
+    const order = await service().createOrder({
+      restaurantId,
+      items: [{ menuItemId, quantity: 1 }],
+      couponCode: "FREE",
+    });
+
+    // Used to be NT$150: 15% of a meal that cost nothing.
+    expect(await storedOrder(order.id)).toMatchObject({
+      discountAmountCents: 100000,
+      taxAmountCents: 0,
+      serviceChargeCents: 0,
+      totalAmountCents: 0,
+    });
+  });
+
+  it("recalculates tax and service when a staff discount changes or goes", async () => {
+    await configure(
+      { currency: "TWD", taxRate: 0.05, serviceChargeRate: 0.1 },
+      100000,
+    );
+    const order = await service().createOrder({
+      restaurantId,
+      items: [{ menuItemId, quantity: 1 }],
+    });
+    const after = async (percent: number) => {
+      await service().applyOrderDiscount(order.id, percent);
+      const { taxAmountCents, serviceChargeCents, totalAmountCents } =
+        (await storedOrder(order.id))!;
+      return [taxAmountCents, serviceChargeCents, totalAmountCents];
+    };
+
+    expect(await after(20)).toEqual([4000, 8000, 92000]);
+    expect(await after(100)).toEqual([0, 0, 0]);
+    expect(await after(0)).toEqual([5000, 10000, 115000]);
+  });
+
+  it("keeps the lines adding up when items worth less than the discount are left", async () => {
+    await configure({ currency: "TWD", taxRate: 0.05 }, 10000);
+    const order = await service().createOrder({
+      restaurantId,
+      items: [{ menuItemId, quantity: 3 }],
+    });
+    await service().applyOrderDiscount(order.id, 50);
+
+    await service().changeOrderItemQuantity(order.id, order.items![0]!.id, 1);
+    expect(await storedOrder(order.id)).toMatchObject({
+      subtotalCents: 10000,
+      discountAmountCents: 10000,
+      taxAmountCents: 0,
+      totalAmountCents: 0,
+    });
+  });
+
+  it("taxes the discounted amount when a discounted order changes", async () => {
+    await configure(
+      { currency: "TWD", taxRate: 0.05, serviceChargeRate: 0.1 },
+      100000,
+    );
+    const order = await service().createOrder({
+      restaurantId,
+      items: [{ menuItemId, quantity: 1 }],
+    });
+    await service().applyOrderDiscount(order.id, 50);
+
+    await service().addItemsToOrder(order.id, [{ menuItemId, quantity: 1 }]);
+    // NT$2,000 - NT$500 = NT$1,500.
+    expect(await storedOrder(order.id)).toMatchObject({
+      discountAmountCents: 50000,
+      taxAmountCents: 7500,
+      serviceChargeCents: 15000,
+      totalAmountCents: 172500,
     });
   });
 
