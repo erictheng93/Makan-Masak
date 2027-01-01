@@ -3120,6 +3120,11 @@ const zhTWCore = {
         description:
           "訂單 {orderNumber} 已經 {minutesLate} 分鐘未完成，目前狀態為 {status}。",
       },
+      market_cancelled_order_paid: {
+        title: "訂單 {orderNumber} 已取消但已收款",
+        description:
+          "訂單 {orderNumber} 在顧客付款途中被取消，款項仍已收取（{transactionId}）。請聯絡平台管理員退還這一攤的款項。",
+      },
       market_double_collection: {
         title: "訂單 {orderNumber} 可能重複收款",
         description:
@@ -3332,6 +3337,7 @@ const zhTWCore = {
     processPayment: "處理付款",
     confirmPayment: "確認付款",
     paymentFailed: "付款失敗，請重試",
+    shiftClosed: "班次已結束，這筆款項沒有入帳。請先開班再收款。",
     amountMismatch:
       "金額與伺服器記錄的訂單總額不符。請重新載入訂單後再試一次。",
     discountReason: "收銀台折扣 {percent}%",
@@ -3431,11 +3437,6 @@ const zhTWCore = {
       SHIFT_REQUIRED: "請先到「收銀櫃管理」開班，才能退款。",
     },
     refundPendingApproval: "退款已送交管理者審核，尚未完成。",
-    pendingRefundApprovals: "待審核退款",
-    approveRefund: "核准",
-    rejectRefund: "拒絕",
-    refundApproved: "退款已審核通過",
-    refundRejected: "退款已拒絕",
     endShift: "結束班次",
     alerts: {
       paymentSuccess: "付款處理成功",

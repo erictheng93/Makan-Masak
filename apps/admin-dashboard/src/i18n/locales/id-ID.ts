@@ -3100,6 +3100,11 @@ const idID: Messages = {
         description:
           "Pesanan {orderNumber} belum selesai selama {minutesLate} menit dan masih berstatus {status}.",
       },
+      market_cancelled_order_paid: {
+        title: "Pesanan {orderNumber} yang dibatalkan telah dibayar",
+        description:
+          "Pesanan {orderNumber} dibatalkan saat pelanggan sedang membayar, tetapi uangnya tetap tertagih ({transactionId}). Minta administrator platform mengembalikan bagian kios ini.",
+      },
       market_double_collection: {
         title: "Pesanan {orderNumber} mungkin dibayar dua kali",
         description:
@@ -3387,11 +3392,6 @@ const idID: Messages = {
     },
     refundPendingApproval:
       "Pengembalian dana dikirim ke manajer untuk disetujui. Belum selesai.",
-    pendingRefundApprovals: "Persetujuan Pengembalian Dana",
-    approveRefund: "Setujui",
-    rejectRefund: "Tolak",
-    refundApproved: "Pengembalian dana disetujui",
-    refundRejected: "Pengembalian dana ditolak",
     customer: "Pelanggan",
     discount: "Diskon",
     confirmPayment: "Konfirmasi Pembayaran",
@@ -3405,6 +3405,8 @@ const idID: Messages = {
     itemCount: "{count} item",
     orderDetails: "Detail Pesanan",
     paymentFailed: "Pembayaran gagal",
+    shiftClosed:
+      "Shift sudah ditutup, jadi pembayaran ini tidak dicatat. Buka shift lalu terima kembali pembayarannya.",
     amountMismatch:
       "Jumlah tidak cocok dengan total pesanan di server. Muat ulang pesanan lalu coba lagi.",
     discountReason: "Diskon kasir {percent}%",

@@ -3082,6 +3082,11 @@ const enUS: Messages = {
         description:
           "Order {orderNumber} has been unfinished for {minutesLate} minutes and is still {status}.",
       },
+      market_cancelled_order_paid: {
+        title: "Cancelled order {orderNumber} was paid",
+        description:
+          "Order {orderNumber} was cancelled while the customer was paying, and the money was still collected ({transactionId}). Ask a platform administrator to refund this stall's share.",
+      },
       market_double_collection: {
         title: "Order {orderNumber} may have been paid twice",
         description:
@@ -3387,11 +3392,6 @@ const enUS: Messages = {
     },
     refundPendingApproval:
       "Refund sent to a manager for approval. It is not complete yet.",
-    pendingRefundApprovals: "Pending Refund Approvals",
-    approveRefund: "Approve",
-    rejectRefund: "Reject",
-    refundApproved: "Refund approved",
-    refundRejected: "Refund rejected",
     endShift: "End Shift",
     alerts: {
       paymentSuccess: "Payment processed successfully",
@@ -3405,6 +3405,8 @@ const enUS: Messages = {
       refundRecorded: "Refund recorded",
     },
     paymentFailed: "Payment failed",
+    shiftClosed:
+      "The shift has closed, so this payment was not recorded. Open a shift and take it again.",
     amountMismatch:
       "Amount does not match the order total on record. Reload the order and try again.",
     discountReason: "Counter discount {percent}%",
