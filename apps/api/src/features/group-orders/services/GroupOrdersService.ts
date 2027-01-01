@@ -22,6 +22,7 @@ import {
   notExists,
   getTableColumns,
   type SQL,
+  type SQLWrapper,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
@@ -250,6 +251,20 @@ type WithLegacyTimestamps<TRow, TKeys extends keyof TRow> = Omit<
   TKeys
 > & {
   [K in TKeys]: null extends TRow[K] ? Date | number | null : Date | number;
+};
+
+/**
+ * For upserting a share: a settlement is for an amount, so it stands while the
+ * amount does and is cleared when the share has changed.
+ */
+const unchangedShare = <T>(column: SQLWrapper, otherwise: T) =>
+  sql<T>`CASE WHEN ${splitBills.totalAmountCents} = excluded.total_amount_cents THEN ${column} ELSE ${otherwise} END`;
+const settlementOfUnchangedShare = {
+  paymentStatus: unchangedShare(splitBills.paymentStatus, "pending"),
+  settledBy: unchangedShare(splitBills.settledBy, null),
+  paymentMethod: unchangedShare(splitBills.paymentMethod, null),
+  paymentReference: unchangedShare(splitBills.paymentReference, null),
+  paidAt: unchangedShare(splitBills.paidAt, null),
 };
 
 export class GroupOrdersService implements IGroupOrderService {
@@ -2384,11 +2399,7 @@ export class GroupOrdersService implements IGroupOrderService {
             target: [splitBills.groupOrderId, splitBills.memberId],
             set: {
               ...billPayload,
-              paymentStatus: "pending",
-              settledBy: null,
-              paymentMethod: null,
-              paymentReference: null,
-              paidAt: null,
+              ...settlementOfUnchangedShare,
             },
           });
       }
@@ -3467,11 +3478,7 @@ export class GroupOrdersService implements IGroupOrderService {
         target: [splitBills.groupOrderId, splitBills.memberId],
         set: {
           ...figures,
-          paymentStatus: "pending",
-          settledBy: null,
-          paymentMethod: null,
-          paymentReference: null,
-          paidAt: null,
+          ...settlementOfUnchangedShare,
         },
       });
   }
