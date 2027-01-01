@@ -44,6 +44,8 @@ export interface ReceiptData {
     items?: ReceiptOrderItem[];
     subtotal?: number;
     tax?: number;
+    serviceCharge?: number;
+    discount?: number;
     total?: number;
   };
   restaurant?: {
@@ -302,9 +304,28 @@ export class TWReceiptFormatter extends BaseReceiptFormatter {
             name: "營業稅",
             rate: 0.05,
             amount: taxAmount,
-            taxableAmount: subtotal,
+            taxableAmount: subtotal - (order?.discount ?? 0),
           },
         ],
+        ...(order?.serviceCharge && order.serviceCharge > 0
+          ? {
+              serviceCharge: {
+                name: "服務費",
+                rate: 0,
+                amount: order.serviceCharge,
+              },
+            }
+          : {}),
+        ...(order?.discount && order.discount > 0
+          ? {
+              discount: {
+                name: "折扣",
+                type: "fixed" as const,
+                value: order.discount,
+                amount: order.discount,
+              },
+            }
+          : {}),
         deliveryFee: order?.deliveryFee,
         total: order?.total || 0,
         ...this.cashRoundingSummary(payment, order?.total || 0),
@@ -422,9 +443,28 @@ export class MYReceiptFormatter extends BaseReceiptFormatter {
             name: "SST",
             rate: 0.06,
             amount: taxAmount,
-            taxableAmount: subtotal,
+            taxableAmount: subtotal - (order?.discount ?? 0),
           },
         ],
+        ...(order?.serviceCharge && order.serviceCharge > 0
+          ? {
+              serviceCharge: {
+                name: "Service Charge",
+                rate: 0,
+                amount: order.serviceCharge,
+              },
+            }
+          : {}),
+        ...(order?.discount && order.discount > 0
+          ? {
+              discount: {
+                name: "Discount",
+                type: "fixed" as const,
+                value: order.discount,
+                amount: order.discount,
+              },
+            }
+          : {}),
         deliveryFee: order?.deliveryFee,
         total: order?.total || 0,
         ...this.cashRoundingSummary(payment, order?.total || 0),
@@ -545,9 +585,28 @@ export class VNReceiptFormatter extends BaseReceiptFormatter {
             name: "VAT",
             rate: 0.1,
             amount: taxAmount,
-            taxableAmount: subtotal,
+            taxableAmount: subtotal - (order?.discount ?? 0),
           },
         ],
+        ...(order?.serviceCharge && order.serviceCharge > 0
+          ? {
+              serviceCharge: {
+                name: "Phí phục vụ",
+                rate: 0,
+                amount: order.serviceCharge,
+              },
+            }
+          : {}),
+        ...(order?.discount && order.discount > 0
+          ? {
+              discount: {
+                name: "Giảm giá",
+                type: "fixed" as const,
+                value: order.discount,
+                amount: order.discount,
+              },
+            }
+          : {}),
         deliveryFee: order?.deliveryFee,
         total,
         ...this.cashRoundingSummary(payment, total),

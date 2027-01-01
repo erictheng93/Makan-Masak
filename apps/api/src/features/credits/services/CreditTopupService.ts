@@ -224,7 +224,12 @@ export class CreditTopupService {
     if (intent.status === "paid") {
       return { intent, credited: false, alreadyProcessed: true };
     }
-    if (intent.status === "failed" || intent.status === "expired") {
+    // A failed payment attempt may succeed on a provider retry; allow
+    // failed -> paid so verified money collected on retry is credited.
+    if (
+      intent.status === "expired" ||
+      (intent.status === "failed" && input.status !== "paid")
+    ) {
       return { intent, credited: false, alreadyProcessed: true };
     }
 

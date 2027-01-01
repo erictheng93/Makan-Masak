@@ -890,14 +890,16 @@ describe("MarketCheckoutVoucherService.validateAndPrice restrictions", () => {
     });
   });
 
-  it("returns the usage identity when under the per-user limit", async () => {
+  it("returns the canonical hashed usage identity when under the per-user limit", async () => {
     const service = makeValidateUnitService(null, {
       coupons: [[{ ...baseCoupon, usageLimitPerUser: 1 }]],
       couponUsage: [[{ count: 0 }]],
     });
-    await expect(
-      service.validateAndPrice({ ...input, customerId: "cust-x" }),
-    ).resolves.toMatchObject({ usageIdentity: "customer:cust-x" });
+    const result = await service.validateAndPrice({
+      ...input,
+      customerId: "cust-x",
+    });
+    expect(result.usageIdentity).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it.each([

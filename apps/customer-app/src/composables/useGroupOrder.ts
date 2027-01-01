@@ -1106,6 +1106,14 @@ export function useGroupOrder(options: {
     return status === 401 || status === 403;
   }
 
+  function clearMemberSettlement(memberId?: string): void {
+    if (!groupOrder.value || !memberId) return;
+    const bill = groupOrder.value.splitBills.find(
+      (b) => b.memberId === memberId,
+    );
+    if (bill) bill.isSettled = false;
+  }
+
   function handleCartItemAdded(item: GroupCartItem): void {
     if (!groupOrder.value) return;
     if (
@@ -1115,6 +1123,7 @@ export function useGroupOrder(options: {
       return;
     }
     groupOrder.value.cartItems.push(item);
+    clearMemberSettlement(item.addedBy);
     groupOrder.value.updatedAt = Date.now();
   }
 
@@ -1140,6 +1149,7 @@ export function useGroupOrder(options: {
         menuItemName: updatedItem.menuItemName || existingItem.menuItemName,
         addedByName: updatedItem.addedByName || existingItem.addedByName,
       };
+      clearMemberSettlement(updatedItem.addedBy || existingItem.addedBy);
       groupOrder.value.updatedAt = Date.now();
     }
   }
@@ -1148,9 +1158,13 @@ export function useGroupOrder(options: {
     if (!groupOrder.value) return;
     const write = writes.get(`${groupOrder.value.id}:item:${data.itemId}`);
     if (write) write.dropped = true;
+    const removed = groupOrder.value.cartItems.find(
+      (i) => i.id === data.itemId,
+    );
     groupOrder.value.cartItems = groupOrder.value.cartItems.filter(
       (i) => i.id !== data.itemId,
     );
+    clearMemberSettlement(removed?.addedBy);
     groupOrder.value.updatedAt = Date.now();
   }
 

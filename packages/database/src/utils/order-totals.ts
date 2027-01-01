@@ -94,13 +94,15 @@ export interface OrderTotals {
 /**
  * The order's money lines on the currency's real precision.
  *
- * - Tax and service charge are `subtotal x rate`, each rounded to the
- *   currency step as it is computed (TWD/VND: whole units, MYR: the sen), so
- *   the printed lines add up to the total.
+ * - Tax and service charge are `(subtotal - discount) x rate`: nothing is
+ *   charged on food that was given away. Each is rounded to the currency step
+ *   as it is computed (TWD/VND: whole units, MYR: the sen), so the printed
+ *   lines add up to the total.
  * - The delivery fee does not attract tax or service charge: it is carriage,
  *   not consumption (#295). Callers must pass the server's figure.
  * - Discount and delivery fee are configured amounts; they are floored to the
- *   step, so a legacy NT$12.50 is never charged or given away as NT$13.
+ *   step, so a legacy NT$12.50 is never charged or given away as NT$13. The
+ *   discount stops at the subtotal; it never pays for the courier.
  * - The subtotal is the one line kept as stored, because it has to equal the
  *   sum of the item lines. For a menu priced before precision was enforced
  *   (a TWD item at NT$12.50) it can be fractional, so the grand total is
@@ -110,19 +112,20 @@ export interface OrderTotals {
  */
 export function computeOrderTotals(input: OrderTotalsInput): OrderTotals {
   const { currency, subtotalCents } = input;
+  const discountAmountCents = floorToCurrencyCents(
+    Math.min(input.discountCents ?? 0, subtotalCents),
+    currency,
+  );
+  const chargeableCents = subtotalCents - discountAmountCents;
   const taxAmountCents =
     input.taxAmountCents ??
-    roundToCurrencyCents(subtotalCents * (input.taxRate ?? 0), currency);
+    roundToCurrencyCents(chargeableCents * (input.taxRate ?? 0), currency);
   const serviceChargeCents =
     input.serviceChargeCents ??
     roundToCurrencyCents(
-      subtotalCents * (input.serviceChargeRate ?? 0),
+      chargeableCents * (input.serviceChargeRate ?? 0),
       currency,
     );
-  const discountAmountCents = floorToCurrencyCents(
-    input.discountCents ?? 0,
-    currency,
-  );
   const deliveryFeeCents = floorToCurrencyCents(
     input.deliveryFeeCents ?? 0,
     currency,
@@ -164,26 +167,34 @@ export function computeOrderTotals(input: OrderTotalsInput): OrderTotals {
  * the best evidence of what the order was charged. Either way the caller
  * rounds the result, so drift can shift an amount by a unit but can never
  * make it unaligned.
+ *
+ * Charges are taken on the subtotal less `discountCents`. Orders discounted
+ * before that rule were charged on the whole subtotal, so the configured rate
+ * is tried against both. A full discount leaves no charge to read a rate from;
+ * the configured rate is then all there is.
  */
 export function recoverChargeRate(
   configuredRate: number | undefined,
   subtotalCents: number,
   storedCents: number,
   currency: CurrencyCode,
+  discountCents = 0,
 ): number {
   if (subtotalCents <= 0) return 0;
+  const chargeableCents = Math.max(0, subtotalCents - discountCents);
   if (
     configuredRate !== undefined &&
     Number.isFinite(configuredRate) &&
     configuredRate > 0
   ) {
-    const exact = subtotalCents * configuredRate;
-    if (
-      roundToCurrencyCents(exact, currency) === storedCents ||
-      Math.round(exact) === storedCents
-    ) {
-      return configuredRate;
-    }
+    const reproducesStored = [chargeableCents, subtotalCents].some((base) => {
+      const exact = base * configuredRate;
+      return (
+        roundToCurrencyCents(exact, currency) === storedCents ||
+        Math.round(exact) === storedCents
+      );
+    });
+    if (reproducesStored) return configuredRate;
   }
-  return storedCents / subtotalCents;
+  return storedCents / (chargeableCents || subtotalCents);
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import {
   businessDateNow,
+  businessDateRangeMs,
   businessOffsetModifier,
   dateFromUnixMs,
   juliandayFromUnixMs,
@@ -44,6 +45,17 @@ describe("SQL time helpers", () => {
     expect(
       render(dateFromUnixMs(sql.raw("created_at_ms"), TOKYO)).params,
     ).toEqual(["+540 minutes"]);
+  });
+
+  it("covers one business day in UTC milliseconds at the given offset", () => {
+    expect(businessDateRangeMs("2026-03-01", TAIPEI)).toEqual({
+      startMs: Date.parse("2026-02-28T16:00:00.000Z"),
+      endMs: Date.parse("2026-03-01T16:00:00.000Z"),
+    });
+    expect(businessDateRangeMs("2026-03-01", -5 * 60)).toEqual({
+      startMs: Date.parse("2026-03-01T05:00:00.000Z"),
+      endMs: Date.parse("2026-03-02T05:00:00.000Z"),
+    });
   });
 
   it("builds strftime buckets from Unix millisecond columns", () => {

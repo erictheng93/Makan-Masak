@@ -2980,6 +2980,11 @@ const viVN: Messages = {
         description:
           "Đơn hàng {orderNumber} chưa hoàn tất trong {minutesLate} phút và vẫn ở trạng thái {status}.",
       },
+      market_cancelled_order_paid: {
+        title: "Đơn đã hủy {orderNumber} vẫn được thanh toán",
+        description:
+          "Đơn hàng {orderNumber} bị hủy trong lúc khách đang thanh toán, nhưng tiền vẫn đã được thu ({transactionId}). Hãy nhờ quản trị viên nền tảng hoàn lại phần của quầy này.",
+      },
       market_double_collection: {
         title: "Đơn hàng {orderNumber} có thể đã được thanh toán hai lần",
         description:
@@ -3361,6 +3366,8 @@ const viVN: Messages = {
     orderDetails: "Chi tiết đặt hàng",
     orderTime: "Thời gian đặt hàng",
     paymentFailed: "Thanh toán không thành công",
+    shiftClosed:
+      "Ca đã đóng nên khoản thanh toán này chưa được ghi nhận. Hãy mở ca rồi thu lại.",
     amountMismatch:
       "Số tiền không khớp với tổng đơn hàng trên máy chủ. Hãy tải lại đơn hàng và thử lại.",
     discountReason: "Giảm giá tại quầy {percent}%",

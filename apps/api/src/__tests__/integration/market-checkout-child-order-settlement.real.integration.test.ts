@@ -19,6 +19,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { asc, eq, inArray } from "drizzle-orm";
 import {
+  coupons,
   marketCheckoutPayments,
   marketCheckoutSessions,
   markets,
@@ -708,6 +709,177 @@ describe("market checkout child order settlement - real integration", () => {
       },
     });
     expect(adapter.requests).toHaveLength(0);
+  }, 60000);
+
+  it("records a cancelled vendor's share and alerts it, so it alone can be refunded", async () => {
+    const checkout = await createCheckout();
+    expect((await pay(checkout)).status).toBe(202);
+    const cancelledId = checkout.orderIds[0]!;
+    await testApp.testDb.drizzle
+      .update(orders)
+      .set({ status: "cancelled" })
+      .where(eq(orders.id, cancelledId))
+      .run();
+
+    const event = paymentIntentSucceeded(checkout, "evt_cancelled_vendor");
+    await stripeWebhook(event);
+    await stripeWebhook(event);
+
+    const rows = await childOrderRows(checkout.orderIds);
+    expect(rows.find((row) => row.id === cancelledId)).toMatchObject({
+      status: "cancelled",
+      paymentStatus: "pending",
+    });
+    expect(rows.find((row) => row.id !== cancelledId)).toMatchObject({
+      paymentStatus: "completed",
+    });
+    // The customer did pay for it, so the books must say so.
+    const shares = await childPaymentRows(checkout.checkoutId);
+    expect(
+      shares.reduce((sum, share) => sum + (share.amountCents ?? 0), 0),
+    ).toBe(TOTAL_CENTS);
+    const cancelledShare = shares.find((row) => row.orderId === cancelledId)!;
+    const alerts = await testApp.testDb.drizzle
+      .select()
+      .from(restaurantAlerts)
+      .all();
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toMatchObject({
+      restaurantId: cancelledShare.restaurantId,
+      alertType: "market_cancelled_order_paid",
+      details: expect.objectContaining({
+        amountCents: cancelledShare.amountCents,
+      }),
+    });
+
+    // The provider gave back that share alone; an admin can put it there.
+    await stripeWebhook(
+      webhookEvent(checkout, "evt_cancelled_refund", "partial_refunded", {
+        refunded_amount_cents: cancelledShare.amountCents,
+      }),
+    );
+    const adminToken = await testApp.authHelper.adminToken();
+    const assigned = await testApp.app.fetch(
+      new Request(
+        `https://test/api/v1/market-checkouts/${checkout.checkoutId}/refund-assignments`,
+        {
+          method: "POST",
+          headers: {
+            ...CSRF_HEADERS,
+            authorization: `Bearer ${adminToken}`,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            assignments: [
+              { orderId: cancelledId, amountCents: cancelledShare.amountCents },
+            ],
+          }),
+        },
+      ),
+    );
+    expect(assigned.status).toBe(200);
+    expect(
+      (await childOrderRows(checkout.orderIds)).find(
+        (row) => row.id !== cancelledId,
+      ),
+    ).toMatchObject({ paymentStatus: "completed" });
+  }, 60000);
+
+  it("refuses a voucher change from a stale session while an online payment is open", async () => {
+    const checkout = await createCheckout();
+    const key = `market_checkout:${checkout.checkoutId}`;
+    const beforePaying = (await testApp.env.CACHE_KV.get(key))!;
+    expect((await pay(checkout)).status).toBe(202);
+    // KV is eventually consistent: this reader still sees no payment.
+    await testApp.env.CACHE_KV.put(key, beforePaying);
+    const [coupon] = await testApp.testDb.drizzle
+      .insert(coupons)
+      .values({
+        code: "LATE10",
+        name: "LATE10",
+        restaurantId: null,
+        discountType: "percentage",
+        discountPercentageBps: 1000,
+        minOrderAmountCents: 0,
+        validFrom: new Date("2020-01-01T00:00:00.000Z"),
+        validTo: new Date("2099-12-31T00:00:00.000Z"),
+        isActive: true,
+        isVisible: true,
+        usedCount: 0,
+      })
+      .returning();
+
+    const response = await testApp.app.fetch(
+      new Request(
+        `https://test/api/v1/market-checkouts/${checkout.checkoutId}/voucher`,
+        {
+          method: "POST",
+          headers: {
+            ...CUSTOMER_HEADERS,
+            "x-guest-token": checkout.guestToken,
+          },
+          body: JSON.stringify({ code: "LATE10" }),
+        },
+      ),
+    );
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      error: { code: "MARKET_CHECKOUT_PAYMENT_PENDING" },
+    });
+    expect(await testApp.env.CACHE_KV.get(key)).toBe(beforePaying);
+    expect(
+      await testApp.testDb.drizzle
+        .select({ reservedCount: coupons.reservedCount })
+        .from(coupons)
+        .where(eq(coupons.id, coupon!.id))
+        .get(),
+    ).toEqual({ reservedCount: 0 });
+  }, 60000);
+
+  it("collects nothing at the stall when its shift closes mid-payment", async () => {
+    const checkout = await createCheckout();
+    const operator = await seed.user({ role: 0 });
+    const now = Date.now();
+    await testApp.env.DB.batch([
+      testApp.env.DB.prepare(
+        `INSERT INTO cash_registers (id, name, restaurant_id, created_at_ms, updated_at_ms)
+         VALUES ('reg-1', 'Stall', ?, ?, ?)`,
+      ).bind(checkout.vendorId, now, now),
+      testApp.env.DB.prepare(
+        `INSERT INTO cash_shifts (id, register_id, operator_id, started_at_ms, status)
+         VALUES ('shift-1', 'reg-1', ?, ?, 'active')`,
+      ).bind(operator.id, now),
+    ]);
+    const DB = new Proxy(testApp.env.DB, {
+      get(db, key) {
+        if (key === "batch") {
+          return async (statements: D1PreparedStatement[]) => {
+            await db.prepare("UPDATE cash_shifts SET status = 'closed'").run();
+            return db.batch(statements);
+          };
+        }
+        const value = Reflect.get(db, key, db);
+        return typeof value === "function" ? value.bind(db) : value;
+      },
+    });
+
+    await expect(
+      new MarketCheckoutPOSPaymentService({ ...testApp.env, DB }).process({
+        checkoutId: checkout.checkoutId,
+        registerId: "reg-1",
+        operatorId: operator.id,
+        operatorRole: 0,
+        paymentMethod: "cash",
+      } as never),
+    ).rejects.toMatchObject({ code: "SHIFT_NOT_ACTIVE" });
+
+    expect(
+      await testApp.testDb.drizzle.select().from(paymentTransactions).all(),
+    ).toHaveLength(0);
+    expect(
+      (await childOrderRows(checkout.orderIds)).map((row) => row.paymentStatus),
+    ).toEqual(["pending", "pending"]);
   }, 60000);
 
   it("collects nothing at the stall when a vendor cancels mid-payment", async () => {

@@ -35,6 +35,7 @@
  * an order that has since been refunded is excluded rather than flipped back to
  * `completed`.
  */
+import { raiseCancelledOrderPaidAlert } from "../../alerts/producers";
 import { drizzle } from "drizzle-orm/d1";
 import { and, eq, inArray, ne, not, notInArray, or, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
@@ -212,6 +213,9 @@ export async function settleMarketCheckoutChildOrdersPaid(
         .where(
           and(
             eq(orders.id, allocation.orderId),
+            // Cancelled mid-payment: its share stays on the books so it can be
+            // refunded, but the order is not marked paid.
+            ne(orders.status, "cancelled"),
             // A redelivered webhook must not resurrect an order that has since
             // been refunded.
             notInArray(
@@ -230,7 +234,8 @@ export async function settleMarketCheckoutChildOrdersPaid(
 
   await db.batch(statements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
 
-  for (const { orderId, amountCents } of allocations) {
+  let cancelled = 0;
+  for (const { orderId, restaurantId, amountCents } of allocations) {
     const transactionId = marketCheckoutChildPaymentId(
       input.checkoutId,
       orderId,
@@ -256,9 +261,33 @@ export async function settleMarketCheckoutChildOrdersPaid(
         amountCents,
         currency: input.currency,
       });
+      continue;
+    }
+    const unpaidCancelled = await db
+      .select({ orderNumber: orders.orderNumber })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.id, orderId),
+          eq(orders.status, "cancelled"),
+          ne(sql`COALESCE(${orders.paymentTransactionId}, '')`, transactionId),
+        ),
+      )
+      .get();
+    if (unpaidCancelled) {
+      cancelled += 1;
+      await raiseCancelledOrderPaidAlert(env, {
+        restaurantId,
+        checkoutId: input.checkoutId,
+        orderId,
+        orderNumber: unpaidCancelled.orderNumber,
+        transactionId,
+        amountCents,
+        currency: input.currency,
+      });
     }
   }
-  return { settled: allocations.length };
+  return { settled: allocations.length - cancelled };
 }
 
 export interface SettleMarketCheckoutChildOrdersRefundedInput {

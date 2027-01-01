@@ -36,6 +36,10 @@ import {
   resolveRestaurantCurrency,
   type CurrencyCode,
 } from "../../../shared/utils/restaurant-currency";
+import {
+  assertShiftActive,
+  prepareShiftStillActive,
+} from "../../pos/services/shift-guard";
 
 export type PaymentActor =
   | { kind: "staff"; user: AuthUser }
@@ -363,6 +367,7 @@ export class PaymentService {
           method,
           shouldCloseOrder,
           now,
+          existing.totalAmountCents ?? 0,
         ),
         this.prepareOrderPaymentAssert(input.orderId, paymentId),
         this.preparePaymentTransactionInsert(
@@ -488,6 +493,17 @@ export class PaymentService {
           409,
         );
       }
+      if (
+        current &&
+        (current.totalAmountCents ?? 0) !== (existing.totalAmountCents ?? 0)
+      ) {
+        throw new ApiError(
+          "PAYMENT_AMOUNT_MISMATCH",
+          "Order total changed while payment was in progress",
+          409,
+        );
+      }
+      if (options.pos) await assertShiftActive(this.db, options.pos.shiftId);
       throw error;
     }
 
@@ -696,9 +712,6 @@ export class PaymentService {
           digitalSalesCents: sql`COALESCE(${cashShifts.digitalSalesCents}, 0) + ${input.sales.digitalCents}`,
           totalTransactions: sql`${cashShifts.totalTransactions} + 1`,
         })
-        // The route verifies it immediately before the payment. Repeating
-        // the active guard prevents a stale counter request from posting into
-        // a shift that was closed while the request was in flight.
         .where(
           and(
             eq(cashShifts.id, input.shiftId),
@@ -706,6 +719,9 @@ export class PaymentService {
             eq(cashShifts.status, "active"),
           ),
         ),
+      // The route checked the shift, but it may have closed since. Its count is
+      // final, so the sale must not be taken at all.
+      prepareShiftStillActive(this.db, input.shiftId),
     ];
 
     if (input.sales.cashCents > 0) {
@@ -741,11 +757,13 @@ export class PaymentService {
     paymentMethod: string,
     shouldCloseOrder: boolean,
     now: number,
+    expectedTotalAmountCents: number,
   ) {
     const paidAt = new Date(now);
     const updatedAt = new Date(now);
     const payableGuard = and(
       eq(orders.id, orderId),
+      eq(orders.totalAmountCents, expectedTotalAmountCents),
       sql`COALESCE(${orders.paymentStatus}, 'pending') NOT IN ('paid', 'completed', 'refunded', 'partial_refunded')`,
       notInArray(orders.status, ["paid", "cancelled", "refunded"]),
     );

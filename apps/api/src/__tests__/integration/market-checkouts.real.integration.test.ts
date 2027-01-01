@@ -22,6 +22,8 @@ import {
 } from "./helpers/real-test-app";
 import { buildSeedHelpers, type SeedHelpers } from "./helpers/seed-helper";
 import { CreditService } from "../../features/credits/services/CreditService";
+import { ReportService } from "../../features/pos/services/ReportService";
+import { refundPaymentTransaction } from "../../features/payments/services/refundPayment";
 import { readData } from "../helpers/read-json";
 import type {
   MarketCheckoutSummaryItem,
@@ -1302,6 +1304,17 @@ describe("Market checkouts API - real integration", () => {
       totalTransactions: 1,
     });
 
+    // The vendor's own share is part of the parent sale, not a second one.
+    expect(
+      await new ReportService(testApp.env.DB).getDailyReport(
+        String(vendorA.id),
+        undefined,
+        registerId,
+      ),
+    ).toMatchObject({
+      data: { summary: { totalSales: 200, totalOrders: 1 } },
+    });
+
     const saleMovement = await testApp.testDb.drizzle
       .select()
       .from(cashMovements)
@@ -1317,6 +1330,23 @@ describe("Market checkouts API - real integration", () => {
         }),
       ]),
     );
+
+    // Cash refunded for either stall leaves the drawer that took it.
+    for (const transaction of childPaymentTransactions) {
+      await refundPaymentTransaction(
+        testApp.env,
+        { transactionId: transaction!.transactionId, reason: "test" },
+        { user: { id: owner.id, username: "admin", role: 0 } },
+      );
+    }
+    const drawerRefunds = await testApp.testDb.drizzle
+      .select({ amountCents: cashMovements.amountCents })
+      .from(cashMovements)
+      .where(eq(cashMovements.type, "refund"))
+      .all();
+    expect(
+      drawerRefunds.map((row) => row.amountCents).sort((a, b) => a! - b!),
+    ).toEqual([-12000, -8000]);
   });
 
   // 20 vendors is the schema's maximum, and their child rows alone bind more

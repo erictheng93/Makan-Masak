@@ -8,6 +8,8 @@ import {
   inArray,
   isNull,
   lte,
+  ne,
+  or,
   type SQL,
 } from "drizzle-orm";
 import {
@@ -896,6 +898,12 @@ app.post("/:id/voucher", optionalCanonicalCustomerAuthMiddleware, async (c) => {
       "MARKET_CHECKOUT_ALREADY_PAID",
     );
   }
+  if (session.payment?.status === "pending") {
+    throw conflict(
+      "Cannot modify vouchers while payment is in progress",
+      "MARKET_CHECKOUT_PAYMENT_PENDING",
+    );
+  }
 
   const body = await c.req.json();
   const parsed = applyVoucherSchema.safeParse(body);
@@ -965,12 +973,12 @@ app.post("/:id/voucher", optionalCanonicalCustomerAuthMiddleware, async (c) => {
 
   const updatedSession: MarketCheckoutSession = { ...session, appliedVoucher };
   try {
+    await changePersistedMarketCheckoutVoucher(c.env, updatedSession);
     await c.env.CACHE_KV.put(
       `market_checkout:${checkoutId}`,
       JSON.stringify(updatedSession),
       { expirationTtl: 4 * 60 * 60 },
     );
-    await updatePersistedMarketCheckoutVoucher(c.env, updatedSession);
   } catch (error) {
     await voucherService.releaseReservation(reservedNextVoucher);
     throw error;
@@ -1018,23 +1026,30 @@ app.delete(
         "MARKET_CHECKOUT_ALREADY_PAID",
       );
     }
+    if (session.payment?.status === "pending") {
+      throw conflict(
+        "Cannot modify vouchers while payment is in progress",
+        "MARKET_CHECKOUT_PAYMENT_PENDING",
+      );
+    }
 
     const voucherService = new MarketCheckoutVoucherService(c.env);
     const appliedVouchers = listAppliedMarketCheckoutVouchers(
       session.appliedVoucher,
     );
-    for (const voucher of appliedVouchers) {
-      await voucherService.releaseReservation(voucher);
-    }
-
     const { appliedVoucher: _removed, ...rest } = session;
     const updatedSession = rest as MarketCheckoutSession;
+    await changePersistedMarketCheckoutVoucher(c.env, updatedSession);
     await c.env.CACHE_KV.put(
       `market_checkout:${checkoutId}`,
       JSON.stringify(updatedSession),
       { expirationTtl: 4 * 60 * 60 },
     );
-    await updatePersistedMarketCheckoutVoucher(c.env, updatedSession);
+
+    // Only once the removal stands: a refused one keeps its reservation.
+    for (const voucher of appliedVouchers) {
+      await voucherService.releaseReservation(voucher);
+    }
 
     return c.json({
       success: true,
@@ -3224,14 +3239,47 @@ async function updatePersistedMarketCheckoutVoucher(
   env: Env,
   session: MarketCheckoutSession,
 ) {
-  const db = createDatabase(env.DB);
-  await db
+  await createDatabase(env.DB)
     .update(marketCheckoutSessions)
     .set({
       appliedVoucher: serializeAppliedVoucher(session.appliedVoucher),
       updatedAt: new Date(),
     })
     .where(eq(marketCheckoutSessions.id, session.id));
+}
+
+/**
+ * A diner adding or removing a voucher: refused once a payment is open or
+ * settled, because that payment was quoted with the vouchers as they were. The
+ * KV session the routes check first can be stale; this is the check that holds.
+ * A new checkout is "pending" too, so an open payment is one with a summary.
+ */
+async function changePersistedMarketCheckoutVoucher(
+  env: Env,
+  session: MarketCheckoutSession,
+) {
+  const updated = await createDatabase(env.DB)
+    .update(marketCheckoutSessions)
+    .set({
+      appliedVoucher: serializeAppliedVoucher(session.appliedVoucher),
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(marketCheckoutSessions.id, session.id),
+        marketCheckoutSessionUnsettled(env, session.id),
+        or(
+          ne(marketCheckoutSessions.paymentStatus, "pending"),
+          isNull(marketCheckoutSessions.paymentSummary),
+        ),
+      ),
+    );
+  if (updated?.meta?.changes === 0) {
+    throw conflict(
+      "Cannot modify vouchers while payment is in progress",
+      "MARKET_CHECKOUT_PAYMENT_PENDING",
+    );
+  }
 }
 
 /**
