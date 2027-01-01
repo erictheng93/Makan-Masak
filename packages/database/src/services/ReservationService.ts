@@ -58,6 +58,7 @@ interface ReservationDbRow {
   customer_phone: string;
   customer_email?: string | null;
   party_size: number;
+  slot_claimed: number;
   reservation_date: string;
   reservation_time: string;
   duration_minutes: number;
@@ -267,13 +268,13 @@ export class ReservationService extends BaseService {
           const result = await this.db.run(sql`
             INSERT INTO reservations (
               id, restaurant_id, customer_id, customer_name, customer_phone, customer_email,
-              party_size, reservation_date, reservation_time, duration_minutes,
+              party_size, slot_claimed, reservation_date, reservation_time, duration_minutes,
               table_id, special_requests, status, confirmation_code, created_at, updated_at
             )
             SELECT
               ${reservation.id}, ${reservation.restaurantId}, ${reservation.customerId ?? null},
               ${reservation.customerName}, ${reservation.customerPhone}, ${reservation.customerEmail ?? null},
-              ${reservation.partySize}, ${reservation.reservationDate}, ${reservation.reservationTime},
+              ${reservation.partySize}, ${claimed ? 1 : 0}, ${reservation.reservationDate}, ${reservation.reservationTime},
               ${reservation.durationMinutes}, ${tableId}, ${reservation.specialRequests ?? null},
               ${reservation.status}, ${reservation.confirmationCode}, ${reservation.createdAt},
               ${reservation.updatedAt}
@@ -626,18 +627,22 @@ export class ReservationService extends BaseService {
     const writes: BatchItem<"sqlite">[] = [];
 
     const delta = partySize - existing.partySize;
-    // A booking without a slot row (nothing was ever claimed) has none to move.
-    const resizesInPlace =
-      !moved &&
-      resized &&
+    // A slot can exist even if this staff booking never claimed it.
+    const heldSlot =
+      (moved || resized) &&
       (
         await this.db
-          .select({ id: slots.id })
-          .from(slots)
-          .where(slotWhere(date, time))
+          .select({ id: reservations.id })
+          .from(reservations)
+          .innerJoin(
+            slots,
+            slotWhere(existing.reservationDate, existing.reservationTime),
+          )
+          .where(and(eq(reservations.id, id), eq(reservations.slotClaimed, 1)))
           .limit(1)
       ).length > 0;
     if (moved) {
+      updateSet.slotClaimed = 1;
       writes.push(
         this.db
           .update(slots)
@@ -656,7 +661,7 @@ export class ReservationService extends BaseService {
             ),
           ),
       );
-    } else if (resizesInPlace) {
+    } else if (resized && heldSlot) {
       writes.push(
         this.db
           .update(slots)
@@ -681,7 +686,7 @@ export class ReservationService extends BaseService {
         .set(updateSet)
         .where(claims ? and(unchanged, sql`changes() = 1`) : unchanged),
     );
-    if (moved) {
+    if (moved && heldSlot) {
       writes.push(
         this.db
           .update(slots)
@@ -910,9 +915,9 @@ export class ReservationService extends BaseService {
   ): Promise<ReservationResponse> {
     try {
       const now = Date.now();
-      const reservation = await this.requireReservation(id, restaurantId);
+      await this.requireReservation(id, restaurantId);
 
-      const cancellation = await this.db.run(sql`
+      const released = await this.db.get<ReservationDbRow>(sql`
         UPDATE reservations
         SET status = 'cancelled',
             cancelled_at = ${now},
@@ -920,22 +925,24 @@ export class ReservationService extends BaseService {
             updated_at = ${now}
         WHERE id = ${id}${this.tenantScope(restaurantId)}
           AND status IN ('pending', 'confirmed')
+        RETURNING *
       `);
 
       // 這次呼叫沒有真的發生轉換 — 不是重播（已經是終態），就是併發競賽輸
       // 的那一邊。兩種情況都不能再釋放一次容量。回傳重新讀取的狀態而不是動
       // 作前的快照：輸家讀到的 pending 在贏家寫入後就已經過期了。
-      if ((cancellation.meta?.changes ?? 0) !== 1) {
+      if (!released) {
         return (await this.getReservationById(id)) as ReservationResponse;
       }
 
-      // 釋放時段容量
-      await this.decrementSlotUsage(
-        reservation.restaurantId,
-        reservation.reservationDate,
-        reservation.reservationTime,
-        reservation.partySize,
-      );
+      if (released.slot_claimed) {
+        await this.releaseSlotCapacity(
+          released.restaurant_id,
+          released.reservation_date,
+          released.reservation_time,
+          released.party_size,
+        );
+      }
 
       const updated = await this.getReservationById(id);
       if (updated) {
@@ -962,33 +969,35 @@ export class ReservationService extends BaseService {
   ): Promise<ReservationResponse> {
     try {
       const now = Date.now();
-      const reservation = await this.requireReservation(id, restaurantId);
+      await this.requireReservation(id, restaurantId);
 
-      // 只從仍佔用容量的狀態轉出，且用受影響列數判斷這次是否真的轉換了。
+      // 只從仍佔用容量的狀態轉出，且用回傳資料判斷這次是否真的轉換了。
       // 重放會匹配到零列，於是直接回傳現況而不再釋放一次容量。
-      const transition = await this.db.run(sql`
+      const released = await this.db.get<ReservationDbRow>(sql`
         UPDATE reservations
         SET status = 'no_show',
             no_show_at = ${now},
             updated_at = ${now}
         WHERE id = ${id}${this.tenantScope(restaurantId)}
           AND status IN ('pending', 'confirmed', 'arrived')
+        RETURNING *
       `);
 
       // 這次呼叫沒有真的發生轉換 — 不是重播（已經是終態），就是併發競賽輸
       // 的那一邊。兩種情況都不能再釋放一次容量。回傳重新讀取的狀態而不是動
       // 作前的快照：輸家讀到的 pending 在贏家寫入後就已經過期了。
-      if (getMutationChanges(transition) !== 1) {
+      if (!released) {
         return (await this.getReservationById(id)) as ReservationResponse;
       }
 
-      // 釋放時段容量
-      await this.decrementSlotUsage(
-        reservation.restaurantId,
-        reservation.reservationDate,
-        reservation.reservationTime,
-        reservation.partySize,
-      );
+      if (released.slot_claimed) {
+        await this.releaseSlotCapacity(
+          released.restaurant_id,
+          released.reservation_date,
+          released.reservation_time,
+          released.party_size,
+        );
+      }
 
       const updated = await this.getReservationById(id);
       if (updated) {
@@ -1496,7 +1505,7 @@ export class ReservationService extends BaseService {
    *
    * 上限檢查寫在 WHERE 裡，所以「檢查」與「扣減」是同一次 UPDATE：兩個併發
    * 請求不可能都通過。回傳 false 代表這次沒搶到位子（額滿或時段關閉），
-   * 呼叫端必須據此中止，而不是繼續建立訂位。
+   * 僅後台加訂可繼續，並記錄未扣位。
    */
   private async claimSlotCapacity(
     restaurantId: string,
@@ -1543,30 +1552,6 @@ export class ReservationService extends BaseService {
       `);
     } catch (error) {
       console.error("Error releasing slot capacity:", error);
-    }
-  }
-
-  /**
-   * 減少時段使用量
-   */
-  private async decrementSlotUsage(
-    restaurantId: string,
-    date: string,
-    timeSlot: string,
-    partySize: number,
-  ): Promise<void> {
-    try {
-      await this.db.run(sql`
-        UPDATE reservation_slots
-        SET current_reservations = MAX(0, current_reservations - 1),
-            current_capacity = MAX(0, current_capacity - ${partySize}),
-            updated_at = ${Date.now()}
-        WHERE restaurant_id = ${restaurantId}
-          AND date = ${date}
-          AND time_slot = ${timeSlot}
-      `);
-    } catch (error) {
-      console.error("Error decrementing slot usage:", error);
     }
   }
 

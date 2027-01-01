@@ -214,6 +214,10 @@
     {
       "fresh": "0053_refund_transactions_register.sql",
       "reason": "refund_transactions and cash_registers are platform-API tables; the management-api database has neither."
+    },
+    {
+      "fresh": "0054_reservation_slot_claim.sql",
+      "reason": "Reservation slot accounting is only used by the platform database."
     }
   ],
   "legacyOnly": [
