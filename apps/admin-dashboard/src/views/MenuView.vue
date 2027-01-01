@@ -592,9 +592,20 @@
               />
             </div>
             <div>
-              <label class="label" for="menuview-field-5">
-                {{ t("menu.form.category") }} *
-              </label>
+              <div class="flex flex-wrap items-center justify-between gap-1">
+                <label class="label" for="menuview-field-5">
+                  {{ t("menu.form.category") }} *
+                </label>
+                <button
+                  type="button"
+                  class="btn-ghost btn-sm"
+                  data-testid="menu-item-add-category"
+                  @click="startAddCategory"
+                >
+                  <PlusIcon class="h-4 w-4" aria-hidden="true" />
+                  {{ t("menu.addCategory") }}
+                </button>
+              </div>
               <select
                 id="menuview-field-5"
                 v-model="menuItemForm.categoryId"
@@ -1835,7 +1846,11 @@ const handleSaveCategory = async (
   if (isSavingCategory.value) return;
   isSavingCategory.value = true;
   try {
-    if (await saveCategory(form, editingId)) {
+    const saved = await saveCategory(form, editingId);
+    if (saved) {
+      if (showMenuItemModal.value && !editingId && saved.id) {
+        menuItemForm.value.categoryId = saved.id;
+      }
       showCategoryEditForm.value = false;
       editingCategory.value = null;
     }

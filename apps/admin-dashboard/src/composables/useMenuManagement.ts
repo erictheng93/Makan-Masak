@@ -351,8 +351,8 @@ export function useMenuManagement() {
       isVisible?: boolean;
     },
     editingId?: number,
-  ): Promise<boolean> => {
-    if (!authStore.restaurantId) return false;
+  ): Promise<{ id?: number } | null> => {
+    if (!authStore.restaurantId) return null;
     try {
       let saved: CategoryData | undefined;
       if (editingId) {
@@ -376,7 +376,7 @@ export function useMenuManagement() {
         toast.success(t("menu.toast.categoryCreated"));
       }
       if (!upsertCategory(saved)) await fetchMenu();
-      return true;
+      return { id: saved?.id };
     } catch (error: unknown) {
       console.error("Failed to save category:", error);
       toast.error(
@@ -384,7 +384,7 @@ export function useMenuManagement() {
           fallbackKey: "menu.errors.saveFailed",
         }).message,
       );
-      return false;
+      return null;
     }
   };
 

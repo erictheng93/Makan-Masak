@@ -98,6 +98,7 @@ interface MenuViewInternals {
 const importMenuItems = vi.fn();
 const createImageAssistedCategories = vi.fn();
 const saveMenuItem = vi.fn();
+const saveCategory = vi.fn();
 const fetchMenu = vi.fn();
 const push = vi.fn();
 const imageUploadMocks = vi.hoisted(() => ({
@@ -164,7 +165,7 @@ vi.mock("@/composables/useMenuManagement", () => ({
     getCategoryName: (id: number) =>
       categories.value.find((category) => category.id === id)?.name ?? "",
     fetchMenu,
-    saveCategory: vi.fn(),
+    saveCategory,
     deleteCategory: vi.fn(),
     reorderCategories: vi.fn(),
     saveMenuItem,
@@ -230,6 +231,46 @@ describe("MenuView", () => {
     clearRestaurantCurrency();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+  });
+
+  it("creates the first category in the dish form without losing the draft", async () => {
+    const initial = categories.value;
+    categories.value = [];
+    try {
+      const wrapper = mountMenuView();
+      await wrapper.get('[data-testid="admin-menu-add-item"]').trigger("click");
+      await wrapper
+        .get('[data-testid="menu-item-name-input"]')
+        .setValue("Curry");
+      await wrapper
+        .get('[data-testid="menu-item-add-category"]')
+        .trigger("click");
+      const editor = wrapper.getComponent({ name: "CategoryEditForm" });
+      const category = { name: "主食", sortOrder: 0 };
+      saveCategory.mockResolvedValueOnce(null);
+      editor.vm.$emit("save", category);
+      await flushPromises();
+      expect(wrapper.findComponent({ name: "CategoryEditForm" }).exists()).toBe(
+        true,
+      );
+      expect(wrapper.vm.menuItemForm.categoryId).toBe("");
+      saveCategory.mockImplementationOnce(async () => {
+        categories.value = [{ ...category, id: 42 }];
+        return { id: 42 };
+      });
+      editor.vm.$emit("save", category);
+      await flushPromises();
+      expect(wrapper.findComponent({ name: "CategoryEditForm" }).exists()).toBe(
+        false,
+      );
+      expect(wrapper.vm.menuItemForm).toMatchObject({
+        categoryId: 42,
+        name: "Curry",
+      });
+      expect(saveMenuItem).not.toHaveBeenCalled();
+    } finally {
+      categories.value = initial;
+    }
   });
 
   describe("closing the dish form", () => {
