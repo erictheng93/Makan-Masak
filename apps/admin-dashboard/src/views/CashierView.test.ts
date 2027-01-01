@@ -976,6 +976,26 @@ describe("CashierView", () => {
     );
   });
 
+  it("shows today's revenue after refunds", async () => {
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/pos/reports/daily") {
+        return {
+          data: {
+            success: true,
+            data: { summary: { totalSales: 1000, netSales: 800 } },
+          },
+        } as never;
+      }
+      return { data: { success: true, data: [] } } as never;
+    });
+    const wrapper = mount(CashierView, { global });
+    await flushPromises();
+
+    expect(
+      wrapper.get('[data-testid="cashier-today-revenue"]').text(),
+    ).toContain("800");
+  });
+
   it("still shows zero when the daily report confirms no sales", async () => {
     vi.mocked(api.get).mockImplementation(async (url: string) => {
       if (url === "/pos/reports/daily") {
@@ -1097,6 +1117,65 @@ describe("CashierView", () => {
     expect(wrapper.get('[data-testid="payment-error"]').text()).toContain(
       "cashier.amountMismatch",
     );
+  });
+
+  it("says the shift has closed when a payment arrives too late for it", async () => {
+    vi.mocked(api.post).mockRejectedValueOnce({
+      response: {
+        status: 409,
+        data: {
+          success: false,
+          error: { code: "SHIFT_NOT_ACTIVE", message: "raw" },
+        },
+      },
+    });
+    const wrapper = mount(CashierView, { global });
+    await flushPromises();
+
+    await checkout(wrapper);
+
+    expect(wrapper.get('[data-testid="payment-error"]').text()).toContain(
+      "cashier.shiftClosed",
+    );
+  });
+
+  it("shows the tax and service charge the server took after a discount", async () => {
+    const wrapper = mount(CashierView, { global });
+    await flushPromises();
+    const view = wrapper.vm as unknown as {
+      selectedOrder: Record<string, unknown> | null;
+      orders: Array<Record<string, unknown>>;
+      discountPercentInput: number;
+      confirmApplyDiscount: () => Promise<void>;
+    };
+    view.selectedOrder = {
+      ...view.orders[0]!,
+      taxAmount: 5,
+      serviceCharge: 10,
+    };
+    view.discountPercentInput = 20;
+    vi.mocked(api.post).mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: {
+          discountAmount: 20,
+          taxAmount: 4,
+          serviceCharge: 8,
+          totalAmount: 92,
+        },
+      },
+    } as never);
+
+    await view.confirmApplyDiscount();
+
+    const priced = {
+      discountAmount: 20,
+      taxAmount: 4,
+      serviceCharge: 8,
+      totalAmount: 92,
+    };
+    expect(view.selectedOrder).toMatchObject(priced);
+    expect(view.orders[0]).toMatchObject(priced);
   });
 
   // The receipt route reads the till from X-Register-Id (and the shift from

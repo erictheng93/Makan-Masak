@@ -401,6 +401,7 @@ describe("CreditTopupService", () => {
     });
     fakeCreditService.topup.mockResolvedValueOnce({
       ledgerEntryId: "ledger-retry",
+      accountId: "account-1",
       balanceAfterCents: 4000,
     });
     await expect(

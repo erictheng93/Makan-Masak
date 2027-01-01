@@ -42,6 +42,7 @@ import {
   resolveCurrencyForRequest,
   resolveSharedRestaurantCurrency,
 } from "../../../shared/utils/restaurant-currency";
+import { assertShiftActive, prepareShiftStillActive } from "./shift-guard";
 
 type MarketCheckoutPaymentStatus =
   | "pending"
@@ -303,6 +304,7 @@ export class MarketCheckoutPOSPaymentService {
         this.env,
         children.map((child) => child.order_id),
       );
+      await assertShiftActive(this.db, shift.shift_id);
       throw error;
     }
 
@@ -471,10 +473,6 @@ export class MarketCheckoutPOSPaymentService {
             marketCheckoutId: input.checkoutId,
             registerId: input.registerId,
             shiftId: input.shiftId,
-            pos: {
-              registerId: input.registerId,
-              shiftId: input.shiftId,
-            },
           },
           createdAt: timestamp,
           updatedAt: timestamp,
@@ -634,6 +632,7 @@ export class MarketCheckoutPOSPaymentService {
           totalTransactions: sql`${cashShifts.totalTransactions} + 1`,
         })
         .where(eq(cashShifts.id, input.shiftId)),
+      prepareShiftStillActive(this.db, input.shiftId),
     ];
 
     // Card and wallet payments are sales, but they never enter the drawer.

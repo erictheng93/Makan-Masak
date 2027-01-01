@@ -129,6 +129,42 @@ describe("computeOrderTotals", () => {
     });
   });
 
+  it("charges tax and service on what is left after the discount", () => {
+    expect(
+      computeOrderTotals({
+        currency: "TWD",
+        subtotalCents: 100000,
+        taxRate: 0.05,
+        serviceChargeRate: 0.1,
+        discountCents: 20000,
+      }),
+    ).toMatchObject({
+      discountAmountCents: 20000,
+      taxAmountCents: 4000,
+      serviceChargeCents: 8000,
+      totalAmountCents: 92000,
+    });
+  });
+
+  it("leaves only the delivery fee when the discount covers the food", () => {
+    expect(
+      computeOrderTotals({
+        currency: "TWD",
+        subtotalCents: 100000,
+        taxRate: 0.05,
+        serviceChargeRate: 0.1,
+        // More than the food costs: the rest must not pay for the courier.
+        discountCents: 120000,
+        deliveryFeeCents: 6000,
+      }),
+    ).toMatchObject({
+      discountAmountCents: 100000,
+      taxAmountCents: 0,
+      serviceChargeCents: 0,
+      totalAmountCents: 6000,
+    });
+  });
+
   it("floors legacy fractional configured amounts (discount, delivery fee)", () => {
     const totals = computeOrderTotals({
       currency: "TWD",
@@ -166,6 +202,22 @@ describe("recoverChargeRate", () => {
 
   it("prefers the configured rate for an order stored before rounding", () => {
     expect(recoverChargeRate(0.1, 15500, 1550, "TWD")).toBe(0.1);
+  });
+
+  it("reads the rate from the discounted amount it was charged on", () => {
+    // 10% of NT$100 - NT$20.
+    expect(recoverChargeRate(0.1, 10000, 800, "TWD", 2000)).toBe(0.1);
+    expect(recoverChargeRate(0.2, 10000, 800, "TWD", 2000)).toBe(0.1);
+  });
+
+  it("still knows an order whose charge was taken before the discount", () => {
+    expect(recoverChargeRate(0.1, 10000, 1000, "TWD", 2000)).toBe(0.1);
+    expect(recoverChargeRate(0.2, 10000, 1000, "TWD", 10000)).toBe(0.1);
+  });
+
+  it("uses the configured rate when a full discount left no charge to read", () => {
+    expect(recoverChargeRate(0.1, 10000, 0, "TWD", 10000)).toBe(0.1);
+    expect(recoverChargeRate(undefined, 10000, 0, "TWD", 10000)).toBe(0);
   });
 
   it("falls back to the stored ratio when the rate changed since", () => {

@@ -219,6 +219,44 @@ describe("choices in a group order", () => {
     });
   }, 60_000);
 
+  it("keeps a share staff confirmed when the order is sent, but not when it grows", async () => {
+    const { service, groupOrderId, memberId, add } = await openGroup();
+    await add({ options: [MILD] });
+    const share = () =>
+      testApp.env.DB.prepare(
+        "SELECT payment_status, settled_by, total_amount_cents FROM split_bills",
+      ).first();
+    const settle = async () => {
+      await service.splitBill(groupOrderId, { splitType: "by_item" });
+      expect(
+        await service.processPayment(
+          groupOrderId,
+          memberId,
+          { paymentMethod: "cash" } as never,
+          "staff",
+        ),
+      ).toMatchObject({ success: true });
+    };
+
+    await settle();
+    await add({ options: [MILD] });
+    expect(await share()).toEqual({
+      payment_status: "pending",
+      settled_by: null,
+      total_amount_cents: 40000,
+    });
+
+    await settle();
+    expect(await service.finalizeGroupOrder(groupOrderId)).toMatchObject({
+      success: true,
+    });
+    expect(await share()).toEqual({
+      payment_status: "paid",
+      settled_by: "staff",
+      total_amount_cents: 40000,
+    });
+  }, 60_000);
+
   it("sends a full cart of 100 different dishes", async () => {
     const { service, groupOrderId, memberId, restaurantId } = await openGroup();
     for (let line = 0; line < 100; line++) {

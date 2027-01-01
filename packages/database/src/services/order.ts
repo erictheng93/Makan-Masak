@@ -1452,12 +1452,14 @@ export class OrderService extends BaseService {
         currentSubtotalCents,
         currentTaxCents,
         pricing.currency,
+        currentDiscountCents,
       );
       const serviceChargeRate = recoverChargeRate(
         pricing.serviceChargeRate,
         currentSubtotalCents,
         currentServiceChargeCents,
         pricing.currency,
+        currentDiscountCents,
       );
       // 這裡是重算整張訂單的總額，不是加總差額 —— 沒有把外送費帶進來，加點
       // 就會把它從 total 裡抹掉。運費不隨品項變動，原封讀回原本存下的那筆。
@@ -1638,24 +1640,41 @@ export class OrderService extends BaseService {
         "Order service charge",
       );
 
-      // Tax and service charge are kept exactly as stored: a discount does not
-      // change what they were charged on, and re-deriving them from settings
-      // would let a rate change after the order was placed silently reprice
-      // it.
-      const { currency } = await this.loadRepricingContext(
+      const currentDiscountCents = resolveMoneyCents(
+        existingOrder.discountAmountCents,
+        "Order discount amount",
+      );
+
+      // Tax and service charge follow the discounted amount, at the rates the
+      // order was charged: a rate changed in settings since then must not
+      // silently reprice it.
+      const pricing = await this.loadRepricingContext(
         existingOrder.restaurantId,
+        existingOrder.deliveryInfo?.type,
+      );
+      const { currency } = pricing;
+      const taxRate = recoverChargeRate(
+        pricing.taxRate,
+        currentSubtotalCents,
+        currentTaxCents,
+        currency,
+        currentDiscountCents,
+      );
+      const serviceChargeRate = recoverChargeRate(
+        pricing.serviceChargeRate,
+        currentSubtotalCents,
+        currentServiceChargeCents,
+        currency,
+        currentDiscountCents,
       );
       const deliveryFee =
         existingOrder.deliveryInfo?.type === "delivery"
           ? (existingOrder.deliveryInfo.deliveryFee ?? 0)
           : 0;
 
-      // The discount may not exceed what is being charged for the food, so the
-      // total can never go negative. The delivery fee is excluded from the
-      // ceiling for the same reason it is excluded from tax: it is carriage,
-      // not consumption, and discounting it would be giving away the courier.
-      const discountCeilingCents =
-        currentSubtotalCents + currentTaxCents + currentServiceChargeCents;
+      // The percentage comes off the food alone. Tax and service charge
+      // shrink with it, and the delivery fee is carriage, not consumption:
+      // discounting it would be giving away the courier.
       if (!Number.isFinite(discountPercent)) {
         throw new Error("Discount percent must be a number");
       }
@@ -1663,27 +1682,33 @@ export class OrderService extends BaseService {
         throw new Error("Discount percent must be between 0 and 100");
       }
       // Rounded to the currency's precision (TWD: whole dollars) and still
-      // capped at the ceiling — the helper floors a legacy fractional ceiling.
+      // capped at the subtotal — the helper floors a legacy fractional one.
       const requestedDiscountCents = computeDiscountCents(
         { discountType: "percentage", percent: discountPercent },
-        discountCeilingCents,
+        currentSubtotalCents,
         currency,
       );
 
-      const { discountAmountCents, totalAmountCents } =
-        this.calculateOrderTotal({
-          currency,
-          subtotalCents: currentSubtotalCents,
-          taxAmountCents: currentTaxCents,
-          serviceChargeCents: currentServiceChargeCents,
-          discountCents: requestedDiscountCents,
-          deliveryFeeCents: toRequiredCents(deliveryFee),
-        });
+      const {
+        taxAmountCents,
+        serviceChargeCents,
+        discountAmountCents,
+        totalAmountCents,
+      } = this.calculateOrderTotal({
+        currency,
+        subtotalCents: currentSubtotalCents,
+        taxRate,
+        serviceChargeRate,
+        discountCents: requestedDiscountCents,
+        deliveryFeeCents: toRequiredCents(deliveryFee),
+      });
 
       const observedVersion = existingOrder.version;
       const updated = await this.db
         .update(orders)
         .set({
+          taxAmountCents,
+          serviceChargeCents,
           discountAmountCents,
           totalAmountCents,
           version: sql`${orders.version} + 1`,
@@ -1832,12 +1857,14 @@ export class OrderService extends BaseService {
         currentSubtotalCents,
         currentTaxCents,
         pricing.currency,
+        currentDiscountCents,
       );
       const serviceChargeRate = recoverChargeRate(
         pricing.serviceChargeRate,
         currentSubtotalCents,
         currentServiceChargeCents,
         pricing.currency,
+        currentDiscountCents,
       );
       const nextSubtotalCents = Math.max(
         0,
@@ -1897,6 +1924,8 @@ export class OrderService extends BaseService {
             subtotalCents: totals.subtotalCents,
             taxAmountCents: totals.taxAmountCents,
             serviceChargeCents: totals.serviceChargeCents,
+            // Capped when fewer items are left than it took off.
+            discountAmountCents: totals.discountAmountCents,
             totalAmountCents,
             version: sql`${orders.version} + 1`,
             updatedAt: new Date(),

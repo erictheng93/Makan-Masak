@@ -48,7 +48,19 @@ describe("what an order will cost", () => {
     const penang = { ...taipei, currency: "MYR", taxRate: 0 };
     expect(
       amounts({ settings: penang, subtotal: 23.5, discount: 2.35 }),
-    ).toMatchObject({ serviceCharge: 2.94, discount: 2.35, total: 24.09 });
+    ).toMatchObject({ serviceCharge: 2.64, discount: 2.35, total: 23.79 });
+  });
+
+  it("charges tax and service on what is left after the discount", () => {
+    const settings = { currency: "TWD", taxRate: 0.05, serviceChargeRate: 0.1 };
+    expect(amounts({ settings, subtotal: 1000, discount: 200 })).toMatchObject({
+      tax: 40,
+      serviceCharge: 80,
+      total: 920,
+    });
+    expect(amounts({ settings, subtotal: 1000, discount: 1000 })).toMatchObject(
+      { tax: 0, serviceCharge: 0, total: 0 },
+    );
   });
 
   it("says how much is missing from the minimum, after the discount", () => {

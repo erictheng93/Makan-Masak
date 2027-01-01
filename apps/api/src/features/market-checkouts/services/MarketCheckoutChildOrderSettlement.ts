@@ -35,6 +35,7 @@
  * an order that has since been refunded is excluded rather than flipped back to
  * `completed`.
  */
+import { raiseCancelledOrderPaidAlert } from "../../alerts/producers";
 import { drizzle } from "drizzle-orm/d1";
 import { and, eq, inArray, ne, not, notInArray, or, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
@@ -114,10 +115,7 @@ export interface SettleMarketCheckoutChildOrdersPaidInput {
 export interface MarketCheckoutChildSettlementResult {
   settled: number;
   /** Set when nothing was written; `settled` is then 0. */
-  skippedReason?:
-    | "no_child_orders"
-    | "allocation_total_mismatch"
-    | "all_child_orders_cancelled";
+  skippedReason?: "no_child_orders" | "allocation_total_mismatch";
 }
 
 /**
@@ -171,28 +169,7 @@ export async function settleMarketCheckoutChildOrdersPaid(
   const timestamp = sql`${nowMs}`;
   const statements: Array<BatchItem<"sqlite">> = [];
 
-  // Check current child order statuses so a stall order cancelled while
-  // payment was in-flight is never marked paid.
-  const orderIds = allocations.map((a) => a.orderId);
-  const currentStatuses = await db
-    .select({ id: orders.id, status: orders.status })
-    .from(orders)
-    .where(inArray(orders.id, orderIds));
-  const cancelledOrderIds = new Set(
-    currentStatuses
-      .filter((row) => row.status === "cancelled")
-      .map((row) => row.id),
-  );
-
   for (const allocation of allocations) {
-    if (cancelledOrderIds.has(allocation.orderId)) {
-      console.error("marketCheckout.childSettlement.cancelledChildOrder", {
-        checkoutId: input.checkoutId,
-        orderId: allocation.orderId,
-        amountCents: allocation.amountCents,
-      });
-      continue;
-    }
     const transactionId = marketCheckoutChildPaymentId(
       input.checkoutId,
       allocation.orderId,
@@ -236,7 +213,8 @@ export async function settleMarketCheckoutChildOrdersPaid(
         .where(
           and(
             eq(orders.id, allocation.orderId),
-            // A stall order cancelled mid-payment must never be marked paid.
+            // Cancelled mid-payment: its share stays on the books so it can be
+            // refunded, but the order is not marked paid.
             ne(orders.status, "cancelled"),
             // A redelivered webhook must not resurrect an order that has since
             // been refunded.
@@ -254,13 +232,10 @@ export async function settleMarketCheckoutChildOrdersPaid(
     );
   }
 
-  if (statements.length === 0) {
-    return { settled: 0, skippedReason: "all_child_orders_cancelled" };
-  }
-
   await db.batch(statements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
 
-  for (const { orderId, amountCents } of allocations) {
+  let cancelled = 0;
+  for (const { orderId, restaurantId, amountCents } of allocations) {
     const transactionId = marketCheckoutChildPaymentId(
       input.checkoutId,
       orderId,
@@ -286,9 +261,33 @@ export async function settleMarketCheckoutChildOrdersPaid(
         amountCents,
         currency: input.currency,
       });
+      continue;
+    }
+    const unpaidCancelled = await db
+      .select({ orderNumber: orders.orderNumber })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.id, orderId),
+          eq(orders.status, "cancelled"),
+          ne(sql`COALESCE(${orders.paymentTransactionId}, '')`, transactionId),
+        ),
+      )
+      .get();
+    if (unpaidCancelled) {
+      cancelled += 1;
+      await raiseCancelledOrderPaidAlert(env, {
+        restaurantId,
+        checkoutId: input.checkoutId,
+        orderId,
+        orderNumber: unpaidCancelled.orderNumber,
+        transactionId,
+        amountCents,
+        currency: input.currency,
+      });
     }
   }
-  return { settled: allocations.length };
+  return { settled: allocations.length - cancelled };
 }
 
 export interface SettleMarketCheckoutChildOrdersRefundedInput {

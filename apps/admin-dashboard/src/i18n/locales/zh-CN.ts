@@ -2927,6 +2927,11 @@ const zhCN: Messages = {
         description:
           "订单 {orderNumber} 已经 {minutesLate} 分钟未完成，当前状态为 {status}。",
       },
+      market_cancelled_order_paid: {
+        title: "订单 {orderNumber} 已取消但已收款",
+        description:
+          "订单 {orderNumber} 在顾客付款途中被取消，款项仍已收取（{transactionId}）。请联系平台管理员退还这一摊的款项。",
+      },
       market_double_collection: {
         title: "订单 {orderNumber} 可能被重复收款",
         description:
@@ -3304,11 +3309,6 @@ const zhCN: Messages = {
       SHIFT_REQUIRED: "请先到“收银柜管理”开班，才能退款。",
     },
     refundPendingApproval: "退款已提交管理者审核，尚未完成。",
-    pendingRefundApprovals: "待审核退款",
-    approveRefund: "批准",
-    rejectRefund: "拒绝",
-    refundApproved: "退款已审核通过",
-    refundRejected: "退款已拒绝",
     cashierName: "收银员",
     confirmPayment: "确认付款",
     coupon: "优惠券",
@@ -3324,6 +3324,7 @@ const zhCN: Messages = {
     notes: "备注",
     optionalNotes: "选填备注...",
     paymentFailed: "付款失败",
+    shiftClosed: "班次已结束，这笔款项没有入账。请先开班再收款。",
     amountMismatch:
       "金额与服务器记录的订单总额不符。请重新加载订单后再试一次。",
     discountReason: "收银台折扣 {percent}%",
