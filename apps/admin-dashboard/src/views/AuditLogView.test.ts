@@ -240,4 +240,14 @@ describe("AuditLogView", () => {
     expect(wrapper.text()).toContain("身分未驗證");
     expect(wrapper.text()).not.toContain("auditLog.");
   });
+
+  it("marks the old rows busy while the next ones load", async () => {
+    const wrapper = await mountView();
+    list.mockReturnValueOnce(new Promise(() => {}));
+    await wrapper.get('[data-testid="audit-filter-all"]').trigger("click");
+
+    expect(
+      wrapper.get('[data-testid="audit-list"]').attributes("aria-busy"),
+    ).toBe("true");
+  });
 });

@@ -184,7 +184,7 @@ describe("ReportService", () => {
         ],
       ],
       // 台幣店，沒有現金進位 (#405)。
-      paymentTransactions: [[{ adjustmentCents: 0, roundedPayments: 0 }]],
+      paymentTransactions: [[], [{ adjustmentCents: 0, roundedPayments: 0 }]],
     });
 
     const result = await createService().generateShiftReport("shift-1");
@@ -265,7 +265,7 @@ describe("ReportService", () => {
       cashMovements: [[]],
       receipts: [[{ totalReceipts: 3, printedReceipts: 3 }]],
       orders: [[{ totalOrders: 3, totalSales: 350, avgOrderValue: 116.67 }]],
-      paymentTransactions: [[{ adjustmentCents: 2, roundedPayments: 3 }]],
+      paymentTransactions: [[], [{ adjustmentCents: 2, roundedPayments: 3 }]],
     });
 
     const result = await createService().generateShiftReport("shift-myr");
@@ -310,7 +310,7 @@ describe("ReportService", () => {
       ],
       receipts: [[{ totalReceipts: 0, printedReceipts: 0 }]],
       orders: [[{ totalOrders: 0, totalSales: 0, avgOrderValue: 0 }]],
-      paymentTransactions: [[{ adjustmentCents: 2, roundedPayments: 1 }]],
+      paymentTransactions: [[], [{ adjustmentCents: 2, roundedPayments: 1 }]],
     });
 
     const result = await createService().generateShiftReport("shift-open");

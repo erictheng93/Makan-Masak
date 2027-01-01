@@ -82,7 +82,10 @@ vi.mock("vue-toastification", () => ({ useToast: () => toast }));
 
 vi.mock("@/services/posService", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/services/posService")>();
-  return { posService: { ...actual.posService, payMarketCheckout: vi.fn() } };
+  return {
+    ...actual,
+    posService: { ...actual.posService, payMarketCheckout: vi.fn() },
+  };
 });
 
 // Dialogs teleport to <body>; keep them inside the wrapper.
@@ -808,7 +811,7 @@ describe("POSManagementView", () => {
       wrapper.unmount();
     });
 
-    it("shows the server message when starting a shift fails", async () => {
+    it("says a shift failure in our own words, never the server's", async () => {
       mockRegisters([reg("r1", "One")]);
       vi.mocked(api.post).mockRejectedValue(
         Object.assign(new Error("Request failed"), {
@@ -828,7 +831,7 @@ describe("POSManagementView", () => {
         .get('[data-testid="pos-confirm-start-shift"]')
         .trigger("submit");
       await flushPromises();
-      expect(toast.error).toHaveBeenCalledWith("Shift already open");
+      expect(toast.error).toHaveBeenCalledWith("pos.alerts.operationFailed");
       wrapper.unmount();
     });
 
@@ -965,5 +968,142 @@ describe("POSManagementView", () => {
     expect(row().text()).toContain("pos.enabled");
     expect(toast.error).toHaveBeenCalled();
     wrapper.unmount();
+  });
+
+  describe("owner fixes", () => {
+    const deactivate = async (code: string) => {
+      vi.mocked(api.post).mockRejectedValue(
+        Object.assign(new Error("Request failed"), {
+          response: { status: 409, data: { success: false, error: { code } } },
+        }),
+      );
+      const wrapper = mount(POSManagementView);
+      await flushPromises();
+      await wrapper
+        .get('[data-testid="pos-deactivate-register-1"]')
+        .trigger("click");
+      await flushPromises();
+      return wrapper;
+    };
+
+    it("explains why a register with an open shift stays on", async () => {
+      const wrapper = await deactivate("REGISTER_HAS_OPEN_SHIFT");
+
+      expect(toast.error).toHaveBeenCalledWith("pos.registerHasOpenShift");
+      wrapper.unmount();
+    });
+
+    it("asks before paying out more than the drawer should hold", async () => {
+      const base = vi.mocked(api.get).getMockImplementation()!;
+      vi.mocked(api.get).mockImplementation(async (url: string, ...rest) =>
+        url === "/pos/shifts/shift-1/report"
+          ? ({
+              data: {
+                success: true,
+                data: {
+                  reportData: {
+                    shift: { id: "shift-1" },
+                    summary: { expectedCashAmount: 550 },
+                    breakdown: {},
+                    orderStats: {},
+                  },
+                },
+              },
+            } as never)
+          : base(url, ...rest),
+      );
+      const wrapper = mount(POSManagementView);
+      await flushPromises();
+      await wrapper
+        .findAll("button")
+        .find((b) => b.text() === "pos.cashManagement")!
+        .trigger("click");
+      await flushPromises();
+      await wrapper.get("#cash-movement-type").setValue("cash_out");
+      await wrapper.get("#cash-movement-amount").setValue(9000);
+      await wrapper.get("#cash-movement-description").setValue("supplies");
+      await wrapper.get("#cash-movement-type").trigger("submit");
+      await flushPromises();
+
+      expect(useConfirmModal().modalState.value?.message).toBe(
+        "pos.cashOutOverMessage",
+      );
+      useConfirmModal().close(false);
+      await flushPromises();
+      expect(api.post).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+
+    it("dashes the counts it has not read and names a closing count", async () => {
+      const base = vi.mocked(api.get).getMockImplementation()!;
+      vi.mocked(api.get).mockImplementation(async (url: string, ...rest) => {
+        if (url === "/pos/registers")
+          return {
+            data: {
+              success: true,
+              data: [
+                { id: "register-1", name: "One", isActive: true },
+                { id: "register-2", name: "Two", isActive: true },
+              ],
+            },
+          } as never;
+        if (url === "/pos/shifts/shift-1/cash-movements")
+          return {
+            data: {
+              success: true,
+              data: {
+                movements: [
+                  {
+                    id: "m1",
+                    type: "closing",
+                    amountCents: 100,
+                    description: "",
+                    createdAt: "2026-06-01T09:00:00.000Z",
+                  },
+                ],
+              },
+            },
+          } as never;
+        return base(url, ...rest);
+      });
+      const wrapper = mount(POSManagementView);
+      await flushPromises();
+
+      expect(wrapper.text()).toContain("pos.todayTransactions —");
+      expect(wrapper.text()).toContain("pos.transactionType.closing");
+      wrapper.unmount();
+    });
+
+    it("says what a drawer count does", async () => {
+      const wrapper = mount(POSManagementView);
+      await flushPromises();
+      await wrapper
+        .findAll("button")
+        .find((b) => b.text() === "pos.cashManagement")!
+        .trigger("click");
+      await flushPromises();
+      await wrapper.get("#cash-movement-type").setValue("count");
+
+      expect(wrapper.find('[data-testid="pos-count-hint"]').exists()).toBe(
+        true,
+      );
+      wrapper.unmount();
+    });
+
+    it("holds the report button while the report is being made", async () => {
+      const base = vi.mocked(api.get).getMockImplementation()!;
+      vi.mocked(api.get).mockImplementation(async (url: string, ...rest) =>
+        url === "/pos/shifts/shift-1/report"
+          ? (new Promise(() => {}) as never)
+          : base(url, ...rest),
+      );
+      const wrapper = mount(POSManagementView);
+      await flushPromises();
+      const button = wrapper.get('[data-testid="pos-generate-report"]');
+      await button.trigger("click");
+
+      expect(button.attributes("disabled")).toBeDefined();
+      wrapper.unmount();
+    });
   });
 });

@@ -382,6 +382,23 @@ export class SeatService extends BaseService {
             .get();
 
           if (current && current.seatNumber !== data.seatNumber) {
+            const taken = await this.db
+              .select({ id: seats.id })
+              .from(seats)
+              .where(
+                and(
+                  eq(seats.tableId, current.tableId),
+                  eq(seats.seatNumber, data.seatNumber),
+                  isNull(seats.deletedAt),
+                ),
+              )
+              .get();
+            if (taken) {
+              throw conflict(
+                "Seat number already exists on this table",
+                "SEAT_NUMBER_TAKEN",
+              );
+            }
             expectedVersion = current.qrCodeVersion || 0;
             const qrCodeVersion = expectedVersion + 1;
             reissuedQr = {

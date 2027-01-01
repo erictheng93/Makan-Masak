@@ -3,6 +3,7 @@
  * Business logic for employee leave/time-off management
  */
 
+import { ApiError } from "@makanmasak/utils";
 import { eq, and, gte, lte, between, sql, desc, asc, or } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
@@ -327,9 +328,13 @@ export class LeaveService extends BaseService {
       .select()
       .from(leaveTypes)
       .where(
-        or(
-          eq(leaveTypes.restaurantId, restaurantId),
-          sql`${leaveTypes.restaurantId} IS NULL`, // System-level types
+        and(
+          // Deleting a type only deactivates it; old requests still name it.
+          eq(leaveTypes.isActive, true),
+          or(
+            eq(leaveTypes.restaurantId, restaurantId),
+            sql`${leaveTypes.restaurantId} IS NULL`, // System-level types
+          ),
         ),
       )
       .orderBy(asc(leaveTypes.sortOrder), asc(leaveTypes.name));
@@ -919,6 +924,13 @@ export class LeaveService extends BaseService {
       const type = await this.getLeaveType(data.leaveTypeId, data.restaurantId);
       if (!type) {
         throw new Error("Leave type not found");
+      }
+      if (!type.isActive) {
+        throw new ApiError(
+          "LEAVE_TYPE_INACTIVE",
+          "This leave type has been deleted",
+          400,
+        );
       }
 
       // Build approval chain

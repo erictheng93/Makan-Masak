@@ -6,7 +6,11 @@
           {{ t("tableDetail.backToList") }}
         </button>
         <h1>
-          {{ t("tableDetail.tableNumber", { number: table.tableNumber }) }}
+          {{
+            table.id
+              ? t("tableDetail.tableNumber", { number: table.tableNumber })
+              : t("tableDetail.title")
+          }}
         </h1>
       </div>
       <div class="flex flex-wrap gap-2">
@@ -306,6 +310,7 @@ const switchQRMode = () =>
         }),
       );
       showModeSwitchModal.value = false;
+      toast.success(t("tableDetail.confirm.switchSuccess"));
       await loadTableData();
     } catch (error) {
       console.error("Failed to switch QR mode:", error);
@@ -359,6 +364,7 @@ const regenerateQRCode = () =>
         table.value.pendingQrCode = "";
         table.value.pendingQrCodeVersion = null;
         table.value.pendingQrPreparedAt = null;
+        toast.success(t("tables.alert.qrGenerated"));
       }
     } catch (error) {
       console.error("Failed to regenerate QR code:", error);

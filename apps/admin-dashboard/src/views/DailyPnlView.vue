@@ -101,6 +101,8 @@
 
     <PnlRangePanel
       v-else-if="mode === 'range'"
+      v-model:from="rangeFrom"
+      v-model:to="rangeTo"
       :restaurant-id="restaurantId"
       :today="today"
       :refresh-key="rangeKey"
@@ -126,7 +128,13 @@
       @retry="load()"
     />
 
-    <template v-else>
+    <div
+      v-else
+      data-testid="pnl-day"
+      class="space-y-6 transition-opacity"
+      :class="isLoading && 'opacity-60'"
+      :aria-busy="isLoading"
+    >
       <div
         v-if="statement.cogs.itemsMissingCost > 0"
         role="status"
@@ -439,7 +447,7 @@
           {{ t("dailyPnl.labor.expenseNote") }}
         </p>
       </section>
-    </template>
+    </div>
   </div>
 </template>
 
@@ -469,7 +477,7 @@ import {
 } from "@/services/pnlService";
 import PnlRangePanel from "@/components/pnl/PnlRangePanel.vue";
 import PnlRatesForm from "@/components/pnl/PnlRatesForm.vue";
-import { extractApiErrorCode } from "@/utils/errorHandler";
+import { extractApiErrorCode, markErrorHandled } from "@/utils/errorHandler";
 import {
   buildPnlDayCsv,
   buildPnlDaySheet,
@@ -478,9 +486,11 @@ import {
   downloadCsv,
   downloadXlsx,
   formatPnlMoney,
+  PNL_RANGE_DEFAULT_DAYS,
   PNL_STATUS_BADGE,
   pnlStatus,
   pnlStatusLabel,
+  shiftDay,
 } from "@/utils/pnl";
 
 /**
@@ -508,6 +518,9 @@ const date = ref(today);
 const mode = ref<"day" | "range">("day");
 const ratesOpen = ref(false);
 const rangeKey = ref(0);
+// Held here so the range survives a visit to one of its days.
+const rangeFrom = ref(shiftDay(today, 1 - PNL_RANGE_DEFAULT_DAYS));
+const rangeTo = ref(today);
 const modes = computed(() => [
   { id: "day" as const, label: t("dailyPnl.mode.day") },
   { id: "range" as const, label: t("dailyPnl.mode.range") },
@@ -551,7 +564,9 @@ function money(cents: number): string {
 
 /** Exports and print act on whatever the current mode has on screen. */
 const exportReady = computed(() =>
-  mode.value === "day" ? statement.value !== null : rangeData.value !== null,
+  mode.value === "day"
+    ? statement.value !== null && !isLoading.value
+    : rangeData.value !== null,
 );
 
 const printPeriod = computed(() =>
@@ -650,7 +665,7 @@ function pickDay(day: string): void {
 
 async function onRatesSaved(): Promise<void> {
   rangeKey.value += 1;
-  await load(true);
+  await load();
 }
 
 // Literal keys, so the i18n parity scan can see every one of them.
@@ -687,20 +702,25 @@ function reportError(cause: unknown, fallback: string): void {
 
 let loadToken = 0;
 
-/** `keep` leaves the current statement on screen while a refetch is in flight. */
-async function load(keep = false): Promise<void> {
+/** The statement on screen stays, dimmed, while the next one is in flight. */
+async function load(): Promise<void> {
   const id = restaurantId.value;
   if (!id) return;
 
   const token = ++loadToken;
-  if (!keep) statement.value = null;
+  const day = date.value;
   isLoading.value = true;
   try {
-    const result = await pnlService.getDaily(id, date.value);
+    const result = await pnlService.getDaily(id, day);
     if (token === loadToken) statement.value = result;
   } catch (cause) {
-    if (token === loadToken && keep) {
+    if (token !== loadToken) return markErrorHandled(cause);
+    // A failed re-read keeps this day's figures; another day's never stay.
+    if (statement.value?.date === day) {
       reportError(cause, t("dailyPnl.errors.loadFailed"));
+    } else {
+      markErrorHandled(cause);
+      statement.value = null;
     }
   } finally {
     if (token === loadToken) isLoading.value = false;
@@ -727,8 +747,9 @@ async function submitExpense(): Promise<void> {
   busy.value = true;
   try {
     const note = form.note.trim();
-    await pnlService.addExpense(id, {
-      date: date.value,
+    const day = date.value;
+    const added = await pnlService.addExpense(id, {
+      date: day,
       category: form.category,
       amountCents: roundToCurrencyCents(
         Math.round(amount * 100),
@@ -739,7 +760,11 @@ async function submitExpense(): Promise<void> {
     toast.success(t("dailyPnl.toast.added"));
     form.amount = "";
     form.note = "";
-    await load(true);
+    // The row shows at once; the totals are only ever the server's.
+    if (added?.id && statement.value?.date === day) {
+      statement.value.expenses.items.push(added);
+    }
+    await load();
   } catch (cause) {
     reportError(cause, t("dailyPnl.errors.addFailed"));
   } finally {
@@ -766,11 +791,16 @@ async function removeExpense(expense: DailyExpense): Promise<void> {
   try {
     await pnlService.deleteExpense(id, expense.id);
     toast.success(t("dailyPnl.toast.deleted"));
-    await load(true);
+    if (statement.value) {
+      statement.value.expenses.items = statement.value.expenses.items.filter(
+        (item) => item.id !== expense.id,
+      );
+    }
+    await load();
   } catch (cause) {
     reportError(cause, t("dailyPnl.errors.deleteFailed"));
     // A 404 means it is already gone; show the truth either way.
-    await load(true);
+    await load();
   } finally {
     busy.value = false;
   }

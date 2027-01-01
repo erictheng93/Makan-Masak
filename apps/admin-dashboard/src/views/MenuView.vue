@@ -440,6 +440,11 @@
 
     <CategoryEditForm
       v-if="showCategoryEditForm"
+      :next-sort-order="
+        categories.length
+          ? Math.max(...categories.map((c) => c.sortOrder)) + 1
+          : 0
+      "
       :editing-category="editingCategory"
       :saving="isSavingCategory"
       @save="handleSaveCategory"
@@ -860,6 +865,8 @@
                 type="button"
                 data-testid="switch-to-shared-groups"
                 class="btn-secondary btn-sm mt-2"
+                :disabled="loadingItemGroups"
+                :aria-busy="loadingItemGroups"
                 @click="switchToSharedOptionGroups"
               >
                 {{ t("menu.form.switchToShared") }}
@@ -1751,11 +1758,20 @@ const clearFilters = () => {
   statusFilter.value = "all";
 };
 
-const toggleStatus = async (item: MenuItemData) => {
+/** Settles when every availability switch tapped so far has been answered. */
+let togglesSettled: Promise<unknown> = Promise.resolve();
+const toggleStatus = (item: MenuItemData) => {
+  const work = runToggle(item);
+  togglesSettled = Promise.allSettled([togglesSettled, work]);
+  return work;
+};
+const runToggle = async (item: MenuItemData) => {
   // The grid hands out copies, so read the list itself before and after.
   const current = () => menuItems.value.find((row) => row.id === item.id);
   const before = current()?.isAvailable;
-  await toggleMenuItemStatus(item);
+  // False: an earlier tap's call is still sending, and will report.
+  if ((await toggleMenuItemStatus(item)) === false) return;
+  syncFormAfterToggle(item.id);
   const after = current();
   if (after && after.isAvailable !== before) {
     toast.success(
@@ -1764,6 +1780,39 @@ const toggleStatus = async (item: MenuItemData) => {
       }),
     );
   }
+};
+
+/**
+ * The owner's own switch moved the row's version under an open form. Take it,
+ * or their next save is refused as someone else's edit. Anything else that
+ * differs is a real concurrent change and is left for the 409 merge.
+ */
+const syncFormAfterToggle = (itemId: number) => {
+  const baseline = menuItemBaseline.value;
+  const row = menuItems.value.find((item) => item.id === itemId);
+  if (editingMenuItem.value?.id !== itemId || !baseline || !row) return;
+  const fresh = buildMenuItemForm(row);
+  const own = ["isAvailable", "updatedAt"];
+  const changedElsewhere = (
+    Object.keys(fresh) as (keyof MenuItemFormState)[]
+  ).some(
+    (key) => !own.includes(key) && !isSameFieldValue(fresh[key], baseline[key]),
+  );
+  if (changedElsewhere) return;
+  const form = menuItemForm.value;
+  if (form.isAvailable === baseline.isAvailable) {
+    form.isAvailable = fresh.isAvailable;
+  }
+  const version = {
+    isAvailable: fresh.isAvailable,
+    updatedAt: fresh.updatedAt,
+  };
+  form.updatedAt = fresh.updatedAt;
+  Object.assign(baseline, version);
+  formSnapshot.value = JSON.stringify({
+    ...JSON.parse(formSnapshot.value),
+    ...version,
+  });
 };
 
 const isMarketProductGapContext = computed(
@@ -1899,6 +1948,8 @@ const {
 } = useOptionGroups();
 const itemOptionGroups = ref<MenuItemOptionGroupLink[]>([]);
 const usesSharedOptionGroups = ref(false);
+/** Until the links arrive, a switch to shared groups would be overwritten. */
+const loadingItemGroups = ref(false);
 
 /** What the open form held when nothing had been typed yet. */
 const formSnapshot = ref("");
@@ -1979,6 +2030,7 @@ const loadItemOptionGroups = async (menuItemId: number) => {
     fetchOptionGroupLibrary(),
   ]);
   if (request !== itemGroupsRequest) return;
+  loadingItemGroups.value = false;
   itemOptionGroups.value = links;
   linksSnapshot.value = JSON.stringify(links);
   // An empty list means this item never moved off its JSON options, so it
@@ -1996,6 +2048,7 @@ const editMenuItem = (item: MenuItemData) => {
   itemOptionGroups.value = [];
   linksSnapshot.value = "[]";
   usesSharedOptionGroups.value = false;
+  loadingItemGroups.value = true;
   void loadItemOptionGroups(item.id);
   menuItemForm.value = buildMenuItemForm(item);
   menuItemBaseline.value = copyForm(menuItemForm.value);
@@ -2317,6 +2370,8 @@ const handleSaveMenuItem = async () => {
   if (isSavingMenuItem.value) return;
   isSavingMenuItem.value = true;
   try {
+    // A switch still on its way is about to move this dish's version.
+    await togglesSettled;
     await submitMenuItem();
   } finally {
     isSavingMenuItem.value = false;
@@ -2344,8 +2399,11 @@ const submitMenuItem = async () => {
   const nextImageId = menuItemForm.value.imageId || null;
   const editingItem = editingMenuItem.value;
   menuItemConflict.value = null;
-  // Links are a separate resource, written after the item.
-  const savesLinks = usesSharedOptionGroups.value && !!editingItem;
+  // Links are a separate resource, written after the item, and only if changed.
+  const savesLinks =
+    usesSharedOptionGroups.value &&
+    !!editingItem &&
+    JSON.stringify(itemOptionGroups.value) !== linksSnapshot.value;
   const outcome = await saveMenuItem(
     {
       name: menuItemForm.value.name,

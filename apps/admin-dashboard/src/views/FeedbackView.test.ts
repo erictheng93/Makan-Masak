@@ -4,6 +4,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import FeedbackView from "./FeedbackView.vue";
+import FeedbackForm from "@/components/feedback/FeedbackForm.vue";
 import type { FeedbackFilters, FeedbackItem } from "@/composables/useFeedback";
 
 const feedbackApi = vi.hoisted(() => ({
@@ -19,6 +20,11 @@ vi.mock("@/i18n", () => ({
 
 vi.mock("@/stores/auth", () => ({
   useAuthStore: () => ({ user: { id: 10, role: 1 } }),
+}));
+
+const confirm = vi.hoisted(() => vi.fn());
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
+  useConfirmModal: () => ({ confirm }),
 }));
 
 vi.mock("@/composables/useFeedback", () => ({
@@ -233,6 +239,37 @@ describe("FeedbackView", () => {
     await flushPromises();
     expect(detail().props("feedback")).toMatchObject({ status: "resolved" });
     expect(detail().props("statusBusy")).toBe(false);
+  });
+
+  it("opens the ticket at once, with the thread still loading", async () => {
+    feedbackApi.fetchFeedbackById.mockReturnValueOnce(new Promise(() => {}));
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.get("li button").trigger("click");
+
+    const detail = wrapper.findComponent({ name: "FeedbackDetail" });
+    expect(detail.props()).toMatchObject({
+      loading: true,
+      feedback: expect.objectContaining({ subject: "Resolved ticket" }),
+    });
+  });
+
+  it("asks before Escape drops a typed ticket", async () => {
+    const wrapper = mount(FeedbackForm, {
+      global: { stubs: { teleport: true } },
+    });
+    await wrapper
+      .get('[data-testid="feedback-subject"]')
+      .setValue("Printer stops");
+    confirm.mockResolvedValueOnce(false);
+    wrapper.findComponent({ name: "AppDialog" }).vm.$emit("close");
+    await flushPromises();
+    expect(wrapper.emitted("cancel")).toBeUndefined();
+
+    confirm.mockResolvedValueOnce(true);
+    wrapper.findComponent({ name: "AppDialog" }).vm.$emit("close");
+    await flushPromises();
+    expect(wrapper.emitted("cancel")).toHaveLength(1);
   });
 
   it("does not reopen a closed ticket when its refetch returns", async () => {

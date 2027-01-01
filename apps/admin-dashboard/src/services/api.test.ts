@@ -70,7 +70,7 @@ describe("admin API auth storage", () => {
 
     expect(location.assign).toHaveBeenCalledTimes(1);
     expect(location.assign).toHaveBeenCalledWith(
-      "/login?redirect=%2Fdashboard%2Fmonitoring%3Ftab%3Dalerts",
+      "/login?redirect=%2Fdashboard%2Fmonitoring%3Ftab%3Dalerts&reason=expired",
     );
     expect(localStorage.getItem("auth_token")).toBeNull();
     expect(sessionStorage.getItem("auth_token")).toBeNull();

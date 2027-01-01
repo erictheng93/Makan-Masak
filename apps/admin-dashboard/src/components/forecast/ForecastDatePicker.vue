@@ -11,33 +11,35 @@
         {{ preset.label }}
       </button>
     </div>
-    <div v-if="selectedPreset === 'custom'" class="flex items-center gap-2">
+    <div
+      v-if="selectedPreset === 'custom'"
+      class="flex flex-wrap items-center gap-2"
+    >
       <input
+        v-model="draftStart"
         type="date"
-        :value="startDate"
         :aria-label="t('dailyPnl.range.from')"
-        @input="
-          $emit('update:startDate', ($event.target as HTMLInputElement).value)
-        "
+        @change="applyCustomRange"
       />
       <span class="text-ios-secondary">~</span>
       <input
+        v-model="draftEnd"
         type="date"
-        :value="endDate"
         :aria-label="t('dailyPnl.range.to')"
-        @input="
-          $emit('update:endDate', ($event.target as HTMLInputElement).value)
-        "
+        @change="applyCustomRange"
       />
+      <p v-if="rangeInvalid" class="ui-field-error w-full" role="alert">
+        {{ t("forecast.rangeOrderError") }}
+      </p>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "@/i18n";
 
-defineProps<{
+const props = defineProps<{
   startDate: string;
   endDate: string;
 }>();
@@ -49,6 +51,30 @@ const emit = defineEmits<{
 
 const selectedPreset = ref("tomorrow");
 const { t } = useI18n();
+
+// What the inputs hold. Only a complete, ordered range reaches the parent.
+const draftStart = ref(props.startDate);
+const draftEnd = ref(props.endDate);
+const rangeInvalid = ref(false);
+watch(
+  () => [props.startDate, props.endDate],
+  ([start, end]) => {
+    draftStart.value = start;
+    draftEnd.value = end;
+    rangeInvalid.value = false;
+  },
+);
+
+function applyCustomRange() {
+  const start = draftStart.value;
+  const end = draftEnd.value;
+  // Empty, or a year still being typed ("0002-..").
+  if (!(start >= "2000" && end >= "2000")) return;
+  rangeInvalid.value = start > end;
+  if (rangeInvalid.value) return;
+  emit("update:startDate", start);
+  emit("update:endDate", end);
+}
 
 const presets = computed(() => [
   { key: "tomorrow", label: t("forecast.tomorrow") },

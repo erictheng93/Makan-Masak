@@ -191,8 +191,24 @@
           </div>
         </div>
 
+        <p
+          v-if="isRangeReversed"
+          data-testid="reviews-range-invalid"
+          class="ui-field-error px-4 pb-3"
+          role="alert"
+        >
+          {{ t("reviews.filters.invalidRange") }}
+        </p>
+
+        <LoadError
+          v-if="listFailed"
+          data-testid="reviews-list-error"
+          :title="t('reviews.errors.loadFailed')"
+          @retry="loadList"
+        />
+
         <div
-          v-if="isListLoading && !reviews.length"
+          v-else-if="isListLoading && !reviews.length"
           class="space-y-3 p-4 pt-0"
           role="status"
           :aria-label="t('common.loading')"
@@ -219,7 +235,8 @@
 
         <ul
           v-else
-          class="divide-y divide-ios-separator border-t border-ios-separator"
+          class="divide-y divide-ios-separator border-t border-ios-separator transition-opacity"
+          :class="isListLoading && 'opacity-60'"
           :aria-busy="isListLoading"
         >
           <li
@@ -368,7 +385,7 @@
         </ul>
 
         <ListPagination
-          v-if="pagination"
+          v-if="pagination && !listFailed"
           class="border-t border-ios-separator"
           :page="page"
           :pages="pagination.totalPages"
@@ -397,7 +414,7 @@ import {
   type ReviewRating,
   type ReviewSummary,
 } from "@/services/reviewsService";
-import { extractApiErrorCode } from "@/utils/errorHandler";
+import { extractApiErrorCode, markErrorHandled } from "@/utils/errorHandler";
 import LoadError from "@makanmasak/shared/components/LoadError.vue";
 
 /**
@@ -433,6 +450,10 @@ const fromDate = ref("");
 const toDate = ref("");
 const isInitialLoading = ref(false);
 const isListLoading = ref(false);
+const listFailed = ref(false);
+const isRangeReversed = computed(
+  () => !!fromDate.value && !!toDate.value && toDate.value < fromDate.value,
+);
 const pendingReplyId = ref<string | null>(null);
 const drafts = reactive<Record<string, string>>({});
 const openReplies = reactive(new Set<string>());
@@ -551,17 +572,27 @@ async function loadAll(): Promise<void> {
   }
 }
 
+// A slow older filter must not overwrite a newer one.
+let latestList = 0;
 async function loadList(): Promise<void> {
   const id = restaurantId.value;
   if (!id) return;
 
+  const request = ++latestList;
   isListLoading.value = true;
+  listFailed.value = false;
   try {
-    applyList(await reviewsService.list(id, listParams.value));
+    const result = await reviewsService.list(id, listParams.value);
+    if (request === latestList) applyList(result);
   } catch (cause) {
+    if (request !== latestList) {
+      markErrorHandled(cause);
+      return;
+    }
+    listFailed.value = true;
     reportError(cause, t("reviews.errors.loadFailed"));
   } finally {
-    isListLoading.value = false;
+    if (request === latestList) isListLoading.value = false;
   }
 }
 

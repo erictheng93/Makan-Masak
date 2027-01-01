@@ -39,6 +39,7 @@ import {
   extractApiErrorCode,
   isSubscriptionErrorCode,
   markErrorHandled,
+  noteToast,
   setAuthRefreshHandler,
   type SubscriptionErrorCode,
 } from "./errorHandler";
@@ -413,6 +414,25 @@ describe("one failure -> at most one toast", () => {
       vi.runAllTimers();
       expect(toastError).not.toHaveBeenCalled();
       expect(toastWarning).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a caller that shows its own error toast gets no second one", () => {
+    vi.useFakeTimers();
+    try {
+      const shown = failure();
+      KitchenErrorHandler.handleAPIError(shown, { url: "/users" });
+      noteToast({ type: "error" }); // the caller's catch
+      vi.runAllTimers();
+      expect(toastError).not.toHaveBeenCalled();
+
+      // A success toast, or an error toast from earlier, silences nothing.
+      KitchenErrorHandler.handleAPIError(failure(), { url: "/users" });
+      noteToast({ type: "success" });
+      vi.runAllTimers();
+      expect(toastError).toHaveBeenCalledOnce();
     } finally {
       vi.useRealTimers();
     }

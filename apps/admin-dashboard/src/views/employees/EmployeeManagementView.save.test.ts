@@ -79,6 +79,7 @@ async function openAndSubmit() {
   const [username, pw] = wrapper.findAll("form input");
   await username.setValue("newbie");
   await pw.setValue("QaTemp@2026xyz");
+  await wrapper.get("#employee-fullName").setValue("New Hire");
   await wrapper.find("form select").setValue("3");
   await wrapper.find("form").trigger("submit");
   return wrapper;
@@ -133,6 +134,30 @@ describe("EmployeeManagementView save", () => {
     await wrapper.find("form").trigger("submit");
     expect(createUser).toHaveBeenCalledTimes(1);
     expect(wrapper.find('button[type="submit"]').text()).toBe("common.saving");
+  });
+
+  it("translates a taken username under the field, without a toast", async () => {
+    createUser.mockRejectedValue({
+      response: {
+        data: {
+          error: {
+            code: "USERNAME_TAKEN",
+            message: "Username already exists",
+            details: [
+              { field: "username", message: "Username already exists" },
+            ],
+          },
+        },
+      },
+    });
+    const wrapper = await openAndSubmit();
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="error-username"]').text()).toBe(
+      "users.errors.usernameTaken",
+    );
+    expect(toastError).not.toHaveBeenCalled();
+    wrapper.unmount();
   });
 
   it("renders server validation details on the matching fields", async () => {

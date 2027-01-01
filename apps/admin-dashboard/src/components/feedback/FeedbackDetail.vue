@@ -150,7 +150,16 @@
       </div>
     </div>
 
-    <section class="border-t border-ios-separator pt-4">
+    <div
+      v-if="loading"
+      data-testid="feedback-thread-loading"
+      class="space-y-3 border-t border-ios-separator pt-4"
+      role="status"
+      :aria-label="t('common.loading')"
+    >
+      <div v-for="n in 3" :key="n" class="ui-skeleton h-11" />
+    </div>
+    <section v-else class="border-t border-ios-separator pt-4">
       <h3 class="text-sm font-semibold">
         {{ t("feedback.replies") }}
         <span class="font-normal text-ios-secondary">
@@ -331,7 +340,12 @@ const EDIT_SELECTS = [
   },
 ] as const;
 
-const props = defineProps<{ feedback: FeedbackItem; statusBusy?: boolean }>();
+const props = defineProps<{
+  feedback: FeedbackItem;
+  statusBusy?: boolean;
+  /** The replies are still on their way. */
+  loading?: boolean;
+}>();
 const emit = defineEmits<{
   // The view writes the status: a rollback must survive this dialog closing.
   statusChange: [status: string];
@@ -438,6 +452,21 @@ async function handleDeleteFeedback() {
     emit("feedbackDeleted");
   });
 }
+
+/** Typed but not saved: the dialog asks before closing over it. */
+const isDirty = computed(() => {
+  const edited = props.feedback.responses?.find(
+    (r) => r.id === editingResponseId.value,
+  );
+  return Boolean(
+    replyMessage.value.trim() ||
+    (edited && editingMessage.value !== edited.message) ||
+    (isEditingFeedback.value &&
+      (editForm.subject !== props.feedback.subject ||
+        editForm.description !== props.feedback.description)),
+  );
+});
+defineExpose({ isDirty });
 
 const visibleResponses = computed(() => props.feedback.responses ?? []);
 const safeAttachmentUrls = computed(() =>

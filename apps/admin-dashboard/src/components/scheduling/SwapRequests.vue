@@ -91,8 +91,11 @@
           <div>
             <dt class="text-xs text-ios-secondary">
               {{ t("swapRequests.form.targetShift") }}
-              <template v-if="request.targetEmployeeName">
-                · {{ request.targetEmployeeName }}
+              <template
+                v-if="request.targetEmployeeName || request.acceptedByName"
+              >
+                ·
+                {{ request.targetEmployeeName || request.acceptedByName }}
               </template>
             </dt>
             <dd class="tabular-nums">
@@ -115,7 +118,7 @@
         >
           {{ t("swapRequests.responseNote") }}: {{ request.responseNote }}
         </p>
-        <div v-if="request.status === 'pending'" class="flex gap-2">
+        <div v-if="isOpen(request.status)" class="flex gap-2">
           <button
             type="button"
             class="btn-primary btn-sm"
@@ -174,22 +177,23 @@ const selectedStatus = ref<string>("all");
 const STATUSES = ["all", "pending", "approved", "rejected"];
 const STATUS_BADGE: Record<string, string> = {
   pending: "badge badge-warning",
+  accepted: "badge badge-warning",
   approved: "badge badge-success",
   rejected: "badge badge-danger",
 };
 
 // Computed
-const filteredRequests = computed(() => {
-  if (selectedStatus.value === "all") {
-    return props.requests;
-  }
-  return props.requests.filter((r) => r.status === selectedStatus.value);
-});
-
-const count = (status: string): number =>
+/** An accepted request still waits for the manager, so it counts as pending. */
+const isOpen = (status: string) =>
+  status === "pending" || status === "accepted";
+const matching = (status: string) =>
   status === "all"
-    ? props.requests.length
-    : props.requests.filter((r) => r.status === status).length;
+    ? props.requests
+    : props.requests.filter((r) =>
+        status === "pending" ? isOpen(r.status) : r.status === status,
+      );
+const filteredRequests = computed(() => matching(selectedStatus.value));
+const count = (status: string): number => matching(status).length;
 
 // Label Methods
 const getStatusLabel = (status: string): string => {

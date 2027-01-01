@@ -49,6 +49,9 @@
 | 商品分析 | `GET /ai-analytics/products/traffic-drivers/:restaurantId`、`/bestsellers/`、`/profit-leaders/`、`/analysis/` |
 | 用量 | `GET /ai-analytics/usage/:restaurantId` |
 
+供應商測試失敗時只回 `AI_PROVIDER_TEST_FAILED`（儲存設定回 400；`test-provider` 回 200 `success: false`），
+供應商的原始訊息只進 log。
+
 API key 存在 `apiKeyEncrypted`，讀取時一律回 `"***"`，**不會**把明文回給前端。
 
 ## 4. 訂閱、模組與配額
@@ -120,6 +123,9 @@ billing webhook、cron——都必須呼叫 `invalidateSubscriptionCacheForEnv`�
 
 服務費率設定後，內用一律收取。**外帶與外送預設不收**，店家在「系統設定 → 訂單設定」分別開啟
 「外帶也收服務費」「外送也收服務費」才會收。判斷集中在 `packages/utils/src/service-charge.ts` 的 `paysServiceCharge`。
+
+「重置為預設值」只重置後台偏好（介面語言、自動登出、備餐提醒與預設備餐時間、訂單保留天數、桌號、
+通知與安全設定），不動餐廳資料、營業時間、幣別、時區、稅率、費用與接單設定；按儲存後才生效。
 
 > **JSON 設定欄位不可以放密鑰。** OAuth 憑證、access／refresh token、client secret、webhook secret
 > 一律只能存在加密欄位裡。

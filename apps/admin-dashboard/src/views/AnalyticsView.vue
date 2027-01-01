@@ -40,14 +40,18 @@
       </button>
     </div>
 
-    <dl class="ui-stat-strip">
+    <dl
+      class="ui-stat-strip transition-opacity"
+      :class="isLoading && 'opacity-60'"
+      :aria-busy="isLoading"
+    >
       <div v-for="stat in stats" :key="stat.label" class="ui-stat">
         <dt>{{ stat.label }}</dt>
         <dd class="ui-stat-value">
-          {{ isLoading || failed.has(stat.from) ? "–" : stat.value }}
+          {{ isFirstLoad || failed.has(stat.from) ? "–" : stat.value }}
         </dd>
         <dd
-          v-if="stat.change && !isLoading && !failed.has(stat.from)"
+          v-if="stat.change && !isFirstLoad && !failed.has(stat.from)"
           :class="stat.down && 'text-ios-red'"
         >
           {{ stat.change }} {{ t("analytics.metrics.vsPrevious") }}
@@ -55,13 +59,17 @@
       </div>
     </dl>
 
-    <div class="grid gap-6 lg:grid-cols-2">
+    <div
+      class="grid gap-6 transition-opacity lg:grid-cols-2"
+      :class="isLoading && 'opacity-60'"
+      :aria-busy="isLoading"
+    >
       <section class="ui-panel">
         <h2 class="p-4 text-base font-semibold">
           {{ t("analytics.charts.revenueTrend") }}
         </h2>
         <div
-          v-if="isLoading"
+          v-if="isFirstLoad"
           class="space-y-2 px-4 pb-4"
           role="status"
           :aria-label="t('analytics.loading')"
@@ -110,7 +118,7 @@
           {{ t("analytics.charts.orderStatusDist") }}
         </h2>
         <div
-          v-if="isLoading"
+          v-if="isFirstLoad"
           class="space-y-2 px-4 pb-4"
           role="status"
           :aria-label="t('analytics.loading')"
@@ -140,7 +148,7 @@
           {{ t("analytics.popularItems.title") }}
         </h2>
         <div
-          v-if="isLoading"
+          v-if="isFirstLoad"
           class="space-y-2 px-4 pb-4"
           role="status"
           :aria-label="t('analytics.loading')"
@@ -198,7 +206,7 @@
           {{ t("analytics.businessHours.title") }}
         </h2>
         <div
-          v-if="isLoading"
+          v-if="isFirstLoad"
           class="space-y-2 px-4 pb-4"
           role="status"
           :aria-label="t('analytics.loading')"
@@ -244,12 +252,16 @@
       </section>
     </div>
 
-    <section class="ui-panel">
+    <section
+      class="ui-panel transition-opacity"
+      :class="isLoading && 'opacity-60'"
+      :aria-busy="isLoading"
+    >
       <h2 class="p-4 text-base font-semibold">
         {{ t("analytics.detailedReport.title") }}
       </h2>
       <div
-        v-if="isLoading"
+        v-if="isFirstLoad"
         class="space-y-2 px-4 pb-4"
         role="status"
         :aria-label="t('analytics.loading')"
@@ -313,6 +325,7 @@ import {
 } from "@/utils/analyticsPeriod";
 import { buildBusinessHourSlots } from "@/utils/businessHourSlots";
 import { api } from "@/services/api";
+import { markErrorHandled } from "@/utils/errorHandler";
 import { useAuthStore } from "@/stores/auth";
 import { DocumentArrowDownIcon } from "@heroicons/vue/24/outline";
 
@@ -327,6 +340,9 @@ type MoneyByCurrency = Array<{
 // State
 const selectedPeriod = ref("today");
 const isLoading = ref(false);
+/** Skeletons only until the first answer; later periods dim the old figures. */
+const hasLoaded = ref(false);
+const isFirstLoad = computed(() => isLoading.value && !hasLoaded.value);
 const isExporting = ref(false);
 const error = ref<string | null>(null);
 /** The requests that failed for the selected period; their panels say so. */
@@ -609,7 +625,8 @@ async function fetchAllData() {
       const { data } = await api.get(buildAnalyticsUrl(source, params));
       if (!data?.success) throw new Error(`${source} refused`);
       if (request === latestRequest) apply(data.data as T);
-    } catch {
+    } catch (cause) {
+      markErrorHandled(cause); // the page says so itself
       failures.add(source);
     }
   };
@@ -641,6 +658,7 @@ async function fetchAllData() {
   failed.value = failures;
   if (failures.size) error.value = t("analytics.fetchError");
   isLoading.value = false;
+  hasLoaded.value = true;
 }
 
 /**

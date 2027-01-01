@@ -23,6 +23,18 @@ export function useLeaveConflict(
     return false;
   });
 
+  /** Some requested day has no roster yet, so staffing cannot be judged. */
+  const hasUnrosteredDay = computed(() => {
+    const counts = scheduleCount.value;
+    if (!counts) return false;
+    const end = new Date(request.value.endDate + "T00:00:00");
+    const cur = new Date(request.value.startDate + "T00:00:00");
+    for (; cur <= end; cur.setDate(cur.getDate() + 1)) {
+      if (counts[toLocalDateStr(cur)] === undefined) return true;
+    }
+    return false;
+  });
+
   const sameDayColleagues = computed(() => {
     const start = new Date(request.value.startDate + "T00:00:00");
     const end = new Date(request.value.endDate + "T00:00:00");
@@ -49,5 +61,11 @@ export function useLeaveConflict(
     return 2;
   });
 
-  return { hasUnderstaffedDay, sameDayColleagues, urgencyLevel, urgencyScore };
+  return {
+    hasUnderstaffedDay,
+    hasUnrosteredDay,
+    sameDayColleagues,
+    urgencyLevel,
+    urgencyScore,
+  };
 }

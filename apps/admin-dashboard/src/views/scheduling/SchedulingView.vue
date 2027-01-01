@@ -43,7 +43,7 @@
       <div class="ui-stat">
         <dt>{{ t("scheduling.monthlySchedules") }}</dt>
         <dd class="ui-stat-value">
-          {{ isUnknown("schedules") ? "—" : visibleSchedules.length }}
+          {{ isUnknown("schedules") ? "—" : activeSchedules.length }}
         </dd>
       </div>
       <div class="ui-stat">
@@ -133,7 +133,7 @@
     </p>
     <SchedulingCalendar
       v-else-if="activeTab === 'calendar'"
-      :schedules="visibleSchedules"
+      :schedules="activeSchedules"
       :loading="isFirstLoad('schedules')"
     />
     <SchedulingList
@@ -183,6 +183,55 @@
       :saving="saving"
       @save="handleSaveTemplate"
     />
+
+    <AppDialog
+      :open="replacementFor !== null"
+      :title="t('swapRequests.actions.approve')"
+      size="sm"
+      form
+      @close="replacementFor = null"
+      @submit="submitReplacement"
+    >
+      <label class="label" for="swap-replacement">
+        {{ t("swapRequests.replacement") }}
+      </label>
+      <select
+        id="swap-replacement"
+        v-model="replacementId"
+        class="w-full"
+        required
+      >
+        <option value="" disabled>
+          {{ t("swapRequests.selectReplacement") }}
+        </option>
+        <option v-for="u in replacementOptions" :key="u.id" :value="u.id">
+          {{ u.fullName || u.username }}
+        </option>
+      </select>
+      <template #footer>
+        <button
+          type="button"
+          class="btn-secondary"
+          @click="replacementFor = null"
+        >
+          {{ t("common.cancel") }}
+        </button>
+        <button
+          type="submit"
+          class="btn-primary"
+          :disabled="
+            !replacementId ||
+            (replacementFor !== null && isSwapBusy(replacementFor.id))
+          "
+        >
+          {{
+            replacementFor !== null && isSwapBusy(replacementFor.id)
+              ? t("common.processing")
+              : t("swapRequests.actions.approve")
+          }}
+        </button>
+      </template>
+    </AppDialog>
 
     <AppDialog
       :open="noteFor !== null"
@@ -241,6 +290,8 @@ import { useToast } from "vue-toastification";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import { useRowWrites } from "@/composables/useRowWrites";
+import { useEmployeeList } from "@/composables/useEmployeeList";
+import { scheduleErrorMessage } from "@/components/scheduling/scheduleError";
 import { useAuthStore } from "@/stores/auth";
 import { unwrapApiList } from "@/services/api";
 import { schedulingService } from "@/services/schedulingService";
@@ -251,6 +302,7 @@ import type {
   SwapRequest,
   CreateScheduleData,
 } from "@/types/scheduling";
+import type { UserId } from "@/types/api-user";
 import { PlusIcon, ArrowPathIcon } from "@heroicons/vue/24/outline";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
@@ -307,6 +359,10 @@ const isSwapBusy = (id: SwapRequest["id"]) => writes.isPending(`swap:${id}`);
 const visibleSchedules = computed(() =>
   schedules.value.filter((s) => !writes.isPending(`schedule:${s.id}`)),
 );
+/** The list can filter for cancelled shifts; counts and the calendar cannot. */
+const activeSchedules = computed(() =>
+  visibleSchedules.value.filter((s) => s.status !== "cancelled"),
+);
 const visibleTemplates = computed(() =>
   shiftTemplates.value.filter((t) => !writes.isPending(`template:${t.id}`)),
 );
@@ -324,7 +380,10 @@ const note = ref("");
 watch(noteFor, () => (note.value = ""));
 
 const pendingSwaps = computed(
-  () => swapRequests.value.filter((r) => r.status === "pending").length,
+  () =>
+    swapRequests.value.filter(
+      (r) => r.status === "pending" || r.status === "accepted",
+    ).length,
 );
 const employeeNames = computed(() =>
   Object.fromEntries(
@@ -347,9 +406,7 @@ async function change(
     await writes.track(action);
   } catch (err) {
     console.error(err);
-    toast.error(
-      resolveUserFacingError(err, t, { fallbackKey: failureKey }).message,
-    );
+    toast.error(scheduleErrorMessage(err, t, failureKey));
     return false;
   } finally {
     saving.value = false;
@@ -372,14 +429,13 @@ const changeRow = (
       await writes.track(action);
     } catch (err) {
       console.error(err);
-      toast.error(
-        resolveUserFacingError(err, t, { fallbackKey: failureKey }).message,
-      );
-      return;
+      toast.error(scheduleErrorMessage(err, t, failureKey));
+      return false;
     }
     onDone();
     toast.success(t(successKey));
     void refreshData();
+    return true;
   });
 
 /** Lists that have answered once: later reloads keep them on screen. */
@@ -512,14 +568,22 @@ const fetchConflicts = async () => {
 const fetchSwapRequests = async () => {
   swapsLoading.value = true;
   try {
-    const response = await writes.read(() =>
-      schedulingService.getSwapRequests({
-        restaurantId: restaurantId.value,
-        status: "pending",
-        limit: 50,
-      }),
+    // One read per status, so old open requests are never paged out by
+    // decided ones.
+    const responses = await writes.read(() =>
+      Promise.all(
+        (["pending", "accepted", "approved", "rejected"] as const).map(
+          (status) =>
+            schedulingService.getSwapRequests({
+              restaurantId: restaurantId.value,
+              status,
+              limit: 50,
+            }),
+        ),
+      ),
     );
-    swapRequests.value = unwrapApiList<SwapRequest>(response);
+    const rows = responses.flatMap((r) => unwrapApiList<SwapRequest>(r));
+    swapRequests.value = [...new Map(rows.map((r) => [r.id, r])).values()];
     loaded.value.add("swaps");
   } catch (err) {
     loadFailed("swaps", err);
@@ -656,23 +720,10 @@ const handleDeleteTemplate = async (template: ShiftTemplate) => {
   );
 };
 
-const handleApproveSwap = async (request: SwapRequest) => {
-  const confirmed = await confirmModal({
-    type: "warning",
-    title: t("swapRequests.actions.approve"),
-    message: t("swapRequests.actions.approveConfirm"),
-    confirmLabel: t("swapRequests.actions.approve"),
-  });
-  if (!confirmed) return;
-
-  const managerId = authStore.user?.id;
-  if (!managerId) {
-    toast.error(t("scheduling.cannotGetManagerInfo"));
-    return;
-  }
-  await changeRow(
+const approveSwap = (request: SwapRequest, targetEmployeeId?: UserId) =>
+  changeRow(
     `swap:${request.id}`,
-    () => schedulingService.approveSwapRequest(request.id, managerId),
+    () => schedulingService.approveSwapRequest(request.id, targetEmployeeId),
     "success.approved",
     "scheduling.approveSwapFailed",
     () => {
@@ -680,6 +731,47 @@ const handleApproveSwap = async (request: SwapRequest) => {
       if (row) row.status = "approved";
     },
   );
+
+// An open request nobody accepted needs the manager to name a replacement.
+const { users, fetchUsers } = useEmployeeList();
+const replacementFor = ref<SwapRequest | null>(null);
+const replacementId = ref<UserId>("");
+const replacementOptions = computed(() =>
+  users.value.filter(
+    (u) =>
+      u.isActive &&
+      !u.isArchived &&
+      u.id !== replacementFor.value?.requesterEmployeeId,
+  ),
+);
+
+const handleApproveSwap = async (request: SwapRequest) => {
+  if (
+    request.requestType !== "drop" &&
+    !request.targetEmployeeId &&
+    !request.acceptedBy
+  ) {
+    replacementId.value = "";
+    replacementFor.value = request;
+    void fetchUsers();
+    return;
+  }
+  const confirmed = await confirmModal({
+    type: "warning",
+    title: t("swapRequests.actions.approve"),
+    message: t("swapRequests.actions.approveConfirm"),
+    confirmLabel: t("swapRequests.actions.approve"),
+  });
+  if (confirmed) await approveSwap(request);
+};
+
+const submitReplacement = async () => {
+  const request = replacementFor.value;
+  if (!request || !replacementId.value) return;
+  // A refused pick keeps the dialog open so another person can be chosen.
+  if (await approveSwap(request, replacementId.value)) {
+    replacementFor.value = null;
+  }
 };
 
 // Rejecting a swap and resolving a conflict both need a written note.

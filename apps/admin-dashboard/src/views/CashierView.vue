@@ -33,6 +33,23 @@
         </div>
       </dl>
       <div class="flex flex-wrap items-center gap-2">
+        <select
+          v-if="openShifts.length > 1"
+          data-testid="cashier-register-select"
+          :aria-label="t('pos.register')"
+          :value="currentShift.id ? currentShift.registerId : ''"
+          :disabled="isProcessing"
+          @change="chooseRegister(($event.target as HTMLSelectElement).value)"
+        >
+          <option value="" disabled>{{ t("cashier.chooseRegister") }}</option>
+          <option
+            v-for="open in openShifts"
+            :key="open.registerId"
+            :value="open.registerId"
+          >
+            {{ open.registerName }}
+          </option>
+        </select>
         <button
           type="button"
           data-testid="cashier-open-shift-report"
@@ -56,6 +73,65 @@
     <p v-if="reportError" role="alert" class="ui-field-error">
       {{ reportError }}
     </p>
+
+    <section
+      v-if="pendingRefunds.length"
+      class="ui-panel"
+      data-testid="pending-refunds"
+    >
+      <h2 class="p-4 pb-2 text-base font-semibold">
+        {{ t("cashier.pendingRefunds.title") }}
+      </h2>
+      <ul class="divide-y divide-ios-separator">
+        <li
+          v-for="refund in pendingRefunds"
+          :key="refund.id"
+          :data-testid="`pending-refund-${refund.id}`"
+          :aria-busy="decidingRefundId === refund.id"
+          class="flex flex-wrap items-center justify-between gap-3 p-4"
+        >
+          <div class="min-w-0">
+            <p class="text-base font-semibold tabular-nums">
+              {{ refund.orderNumber }} · {{ formatPrice(refund.amount) }}
+            </p>
+            <p class="text-sm text-ios-secondary">
+              {{ refundMethodText(refund.refundMethod) }} ·
+              {{ refundReasonText(refund.reasonCode) }}
+              <template v-if="refund.reasonDescription">
+                · {{ refund.reasonDescription }}
+              </template>
+            </p>
+            <p class="text-sm text-ios-secondary">
+              {{ refund.requestedBy }} · {{ formatWhen(refund.requestedAt) }}
+            </p>
+          </div>
+          <div class="flex gap-2">
+            <button
+              type="button"
+              class="btn-ghost btn-sm text-ios-red"
+              :data-testid="`reject-refund-${refund.id}`"
+              :disabled="decidingRefundId !== null"
+              @click="decideRefund(refund, 'reject')"
+            >
+              {{ t("cashier.pendingRefunds.reject") }}
+            </button>
+            <button
+              type="button"
+              class="btn-primary btn-sm"
+              :data-testid="`approve-refund-${refund.id}`"
+              :disabled="decidingRefundId !== null"
+              @click="decideRefund(refund, 'approve')"
+            >
+              {{
+                decidingRefundId === refund.id
+                  ? t("common.processing")
+                  : t("cashier.pendingRefunds.approve")
+              }}
+            </button>
+          </div>
+        </li>
+      </ul>
+    </section>
 
     <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_23rem] lg:items-start">
       <section class="ui-panel" data-testid="cashier-pending-orders">
@@ -317,6 +393,7 @@
                   min="0"
                   class="w-full pl-14 !text-lg tabular-nums"
                   :placeholder="inputPlaceholder"
+                  @keydown.enter.prevent="processPayment"
                 />
               </div>
               <div class="grid grid-cols-3 gap-2">
@@ -364,7 +441,14 @@
               </div>
             </div>
 
-            <div v-if="shiftError" role="alert" class="space-y-2">
+            <p
+              v-if="!currentShift.id && openShifts.length > 1"
+              role="status"
+              class="text-sm font-semibold text-ios-orange"
+            >
+              {{ t("cashier.chooseRegisterHint") }}
+            </p>
+            <div v-else-if="shiftError" role="alert" class="space-y-2">
               <p class="text-sm text-ios-red">
                 {{ t("cashier.shiftLoadFailed") }}
               </p>
@@ -438,6 +522,7 @@
               </button>
               <button
                 type="button"
+                data-testid="cashier-print-receipt"
                 :disabled="isProcessing"
                 class="btn-ghost btn-sm"
                 @click="printReceipt"
@@ -565,6 +650,7 @@
             type="text"
             class="w-full"
             :placeholder="t('cashier.enterOrderNumber')"
+            @change="lookupRefundOrder"
           />
         </div>
         <div>
@@ -781,6 +867,24 @@
           >%</span
         >
       </div>
+      <p
+        v-if="discountError"
+        data-testid="discount-error"
+        role="alert"
+        class="ui-field-error"
+      >
+        {{ discountError }}
+      </p>
+      <button
+        v-if="canRemoveDiscount"
+        type="button"
+        data-testid="remove-discount"
+        class="btn-ghost btn-sm mt-3 text-ios-red"
+        :disabled="isProcessing"
+        @click="sendDiscount(0)"
+      >
+        {{ t("cashier.removeDiscount") }}
+      </button>
       <template #footer>
         <button
           type="button"
@@ -933,7 +1037,7 @@
 
 <script setup lang="ts">
 import { loadShiftReport } from "@/services/shiftReport";
-import { ref, computed, watch, onBeforeUnmount, onMounted } from "vue";
+import { ref, computed, onBeforeUnmount, onMounted, watch } from "vue";
 import {
   MagnifyingGlassIcon,
   ArrowPathIcon,
@@ -948,12 +1052,14 @@ import { orderStatusBadge } from "@makanmasak/shared/utils/order-status";
 import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import { CreditCardIcon, BanknotesIcon } from "@heroicons/vue/24/solid";
 import { posService } from "@/services/posService";
+import { withShiftErrors } from "@/utils/shiftErrors";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { collectableAmount } from "@makanmasak/utils";
 import { useI18n } from "@/i18n";
 import { useCurrency } from "@/composables/useCurrency";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import { api, unwrapApiList, unwrapApiPayload } from "@/services/api";
-import { extractApiErrorCode } from "@/utils/errorHandler";
+import { extractApiErrorCode, markErrorHandled } from "@/utils/errorHandler";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import { toLocalDateStr } from "@/utils/dateUtils";
 import { useAuthStore } from "@/stores/auth";
@@ -1343,43 +1449,182 @@ const needsRegister = ref(false);
 const canManageRegisters = computed(() =>
   [0, 1].includes(authStore.user?.role ?? 1),
 );
+/** Every register with a shift running; the cashier picks when there are two. */
+const openShifts = ref<Array<typeof currentShift.value>>([]);
+const registerChoiceKey = () => `cashier:register:${authStore.restaurantId}`;
+const noShift = (registerId = "", registerName = "") => ({
+  id: "",
+  name: "",
+  startTime: "",
+  endTime: "",
+  cashierName: "",
+  registerId,
+  registerName,
+});
+const chooseRegister = (registerId: string) => {
+  const chosen = openShifts.value.find((s) => s.registerId === registerId);
+  if (!chosen) return;
+  localStorage.setItem(registerChoiceKey(), registerId);
+  currentShift.value = { ...chosen };
+  reportError.value = "";
+};
 const loadCurrentShift = async () => {
   isLoadingShift.value = true;
   shiftError.value = false;
   try {
-    // Try to get registers first, then current shift for the first one
     const regResponse = await api.get("/pos/registers", {
       restaurantId: authStore.restaurantId,
     });
     if (regResponse.data.success && regResponse.data.data) {
       const registers = unwrapApiList<RegisterPayload>(regResponse.data.data);
       needsRegister.value = registers.length === 0;
-      const activeRegister = registers.find((r) => r.isActive === true);
-      if (activeRegister) {
-        currentShift.value.registerId = activeRegister.id;
-        currentShift.value.registerName = activeRegister.name ?? "";
-        const shiftResponse = await api.get(
-          `/pos/shifts/current/${activeRegister.id}`,
-        );
-        if (shiftResponse.data.success && shiftResponse.data.data) {
-          const shift = unwrapApiPayload<ShiftPayload>(shiftResponse.data.data);
-          currentShift.value = {
+      const active = registers.filter((r) => r.isActive === true);
+      const shifts = await Promise.all(
+        active.map(async (register) => {
+          const response = await api.get(`/pos/shifts/current/${register.id}`);
+          if (!response.data.success || !response.data.data) return null;
+          const shift = unwrapApiPayload<ShiftPayload>(response.data.data);
+          return {
             id: shift.id || "",
             name: shift.name || "",
             startTime: validIsoDate(shift.startedAt ?? shift.startTime) ?? "",
             endTime: validIsoDate(shift.endedAt ?? shift.endTime) ?? "",
             cashierName: shift.operatorName || authStore.user?.username || "",
-            registerId: activeRegister.id,
-            registerName: activeRegister.name ?? "",
+            registerId: register.id,
+            registerName: register.name ?? "",
           };
-        }
-      }
+        }),
+      );
+      openShifts.value = shifts.filter((s) => s !== null);
+      const remembered = localStorage.getItem(registerChoiceKey());
+      const chosen =
+        openShifts.value.length === 1
+          ? openShifts.value[0]
+          : openShifts.value.find((s) => s.registerId === remembered);
+      // Several open and none remembered: wait for the cashier rather than
+      // posting money to a drawer nobody chose.
+      currentShift.value = chosen
+        ? { ...chosen }
+        : openShifts.value.length
+          ? noShift()
+          : noShift(active[0]?.id, active[0]?.name ?? "");
     }
   } catch (error) {
     console.error("Failed to load the current shift:", error);
     shiftError.value = true;
   } finally {
     isLoadingShift.value = false;
+  }
+};
+
+// Refunds a cashier sent, waiting for an owner or admin.
+interface PendingRefund {
+  id: string;
+  orderNumber: string;
+  amount: number;
+  refundMethod: string;
+  reasonCode: string;
+  reasonDescription?: string | null;
+  requestedBy: string;
+  requestedAt: string;
+  shiftClosed: boolean;
+  registerName?: string | null;
+}
+const pendingRefunds = ref<PendingRefund[]>([]);
+const decidingRefundId = ref<string | null>(null);
+const { confirm } = useConfirmModal();
+const loadPendingRefunds = async () => {
+  if (!canManageRegisters.value) return;
+  try {
+    const response = await api.get("/pos/refunds/pending", {
+      restaurantId: authStore.restaurantId,
+    });
+    const rows = response.data.success
+      ? unwrapApiList<PendingRefund>(response.data.data)
+      : undefined;
+    if (Array.isArray(rows)) pendingRefunds.value = rows;
+  } catch (error) {
+    // Keep what is on screen; the next poll tries again.
+    markErrorHandled(error);
+    console.error("Failed to load pending refunds:", error);
+  }
+};
+const REFUND_METHOD_KEYS: Record<string, string> = {
+  cash: "cash",
+  card: "card",
+  digital_wallet: "digitalWallet",
+  bank_transfer: "bankTransfer",
+};
+const REFUND_REASON_KEYS: Record<string, string> = {
+  quality_issue: "qualityIssue",
+  wrong_order: "wrongOrder",
+  customer_change: "customerChange",
+  service_issue: "serviceIssue",
+  other: "other",
+};
+const refundMethodText = (method: string) =>
+  REFUND_METHOD_KEYS[method]
+    ? t(`cashier.paymentMethods.${REFUND_METHOD_KEYS[method]}`)
+    : method;
+const refundReasonText = (code: string) =>
+  REFUND_REASON_KEYS[code]
+    ? t(`cashier.reasons.${REFUND_REASON_KEYS[code]}`)
+    : code;
+
+const decideRefund = async (
+  refund: PendingRefund,
+  decision: "approve" | "reject",
+) => {
+  if (decidingRefundId.value) return;
+  decidingRefundId.value = refund.id;
+  try {
+    const params = {
+      number: refund.orderNumber,
+      amount: formatPrice(refund.amount),
+      method: refundMethodText(refund.refundMethod),
+      register: refund.registerName ?? "",
+    };
+    const confirmed = await confirm({
+      type: "danger",
+      title: t(`cashier.pendingRefunds.${decision}`),
+      message:
+        decision === "reject"
+          ? t("cashier.pendingRefunds.confirmReject", params)
+          : t(
+              // A closed shift's ledger is never rewritten: today's pays.
+              refund.shiftClosed && refund.refundMethod === "cash"
+                ? "cashier.pendingRefunds.confirmApproveClosed"
+                : "cashier.pendingRefunds.confirmApprove",
+              params,
+            ),
+      confirmLabel: t(`cashier.pendingRefunds.${decision}`),
+    });
+    if (!confirmed) return;
+    await track(() => api.post(`/pos/refunds/${refund.id}/${decision}`, {}));
+    toast.success(
+      t(
+        decision === "approve"
+          ? "cashier.pendingRefunds.approved"
+          : "cashier.pendingRefunds.rejected",
+      ),
+    );
+  } catch (error) {
+    markErrorHandled(error);
+    console.error("Failed to decide the refund:", error);
+    const { code, message } = resolveUserFacingError(error, t, {
+      fallbackKey: "cashier.pendingRefunds.failed",
+    });
+    // Another register may well be open, so name the one that must pay.
+    toast.error(
+      code === "SHIFT_REQUIRED"
+        ? t("cashier.pendingRefunds.needsShift", {
+            register: refund.registerName ?? "",
+          })
+        : message,
+    );
+  } finally {
+    await Promise.all([loadPendingRefunds(), loadTodayRevenue()]);
+    decidingRefundId.value = null;
   }
 };
 
@@ -1460,8 +1705,9 @@ const startOpeningShift = () => {
   startingCash.value = 0;
   showOpenShift.value = true;
 };
+const showShiftError = (key: string) => toast.error(t(key));
 const openShiftAction = useAsyncAction(
-  async () => {
+  withShiftErrors(async () => {
     if (!canOpenShift.value) return;
     if (!currentShift.value.registerId) {
       const response = await api.post("/pos/registers", {
@@ -1480,9 +1726,9 @@ const openShiftAction = useAsyncAction(
       operatorId: authStore.user?.id ?? "",
     });
     showOpenShift.value = false;
+    localStorage.setItem(registerChoiceKey(), currentShift.value.registerId);
     await loadCurrentShift();
-  },
-  { fallbackError: t("pos.alerts.operationFailed") },
+  }, showShiftError),
 );
 
 const getOrderStatusText = (status: string) => {
@@ -1543,6 +1789,7 @@ const processPayment = async () => {
       }
     }
   } catch (error) {
+    markErrorHandled(error);
     console.error("Payment processing error:", error);
     // The server prices the order, not this screen. A local discount changes
     // only what is displayed here, so it arrives as a total the server does not
@@ -1570,9 +1817,16 @@ function apiErrorMessage(error: unknown): string | undefined {
   return typeof apiError?.message === "string" ? apiError.message : undefined;
 }
 
+const discountError = ref("");
+const canRemoveDiscount = computed(
+  () =>
+    (selectedOrder.value?.discountAmount ?? 0) > 0 &&
+    !selectedOrder.value?.appliedCoupons?.length,
+);
 const applyDiscount = () => {
   if (!selectedOrder.value) return;
   discountPercentInput.value = 0;
+  discountError.value = "";
   showDiscountModal.value = true;
 };
 
@@ -1590,12 +1844,16 @@ const applyDiscount = () => {
  * own stored cents, so this screen never names a price.
  */
 const confirmApplyDiscount = async () => {
-  if (!selectedOrder.value || !discountPercentInput.value || isProcessing.value)
-    return;
+  if (discountPercentInput.value)
+    await sendDiscount(discountPercentInput.value);
+};
 
-  const percent = discountPercentInput.value;
+/** 0 removes the discount. */
+const sendDiscount = async (percent: number) => {
+  if (!selectedOrder.value || isProcessing.value) return;
   isProcessing.value = true;
   paymentError.value = "";
+  discountError.value = "";
 
   try {
     const orderId = selectedOrder.value.id;
@@ -1613,34 +1871,39 @@ const confirmApplyDiscount = async () => {
     }>(response.data.data);
 
     selectedOrder.value.discountAmount = updated.discountAmount ?? 0;
+    selectedOrder.value.totalAmount =
+      updated.totalAmount ?? selectedOrder.value.totalAmount;
     selectedOrder.value.taxAmount =
       updated.taxAmount ?? selectedOrder.value.taxAmount;
     selectedOrder.value.serviceCharge =
       updated.serviceCharge ?? selectedOrder.value.serviceCharge;
-    selectedOrder.value.totalAmount =
-      updated.totalAmount ?? selectedOrder.value.totalAmount;
 
     const orderIndex = orders.value.findIndex(
       (o) => o.id === selectedOrder.value!.id,
     );
     if (orderIndex > -1) {
-      orders.value[orderIndex].discountAmount =
-        selectedOrder.value.discountAmount;
-      orders.value[orderIndex].taxAmount = selectedOrder.value.taxAmount;
-      orders.value[orderIndex].serviceCharge =
-        selectedOrder.value.serviceCharge;
-      orders.value[orderIndex].totalAmount = selectedOrder.value.totalAmount;
+      const { discountAmount, totalAmount, taxAmount, serviceCharge } =
+        selectedOrder.value;
+      Object.assign(orders.value[orderIndex], {
+        discountAmount,
+        totalAmount,
+        taxAmount,
+        serviceCharge,
+      });
     }
 
     showDiscountModal.value = false;
   } catch (error) {
+    markErrorHandled(error);
     console.error("Failed to apply discount:", error);
     const code = extractApiErrorCode(error);
-    paymentError.value =
+    // The dialog stays open with what was typed, so it can be corrected.
+    discountError.value =
       code === "ORDER_HAS_COUPON_DISCOUNT"
         ? t("cashier.discountCouponConflict")
-        : (apiErrorMessage(error) ?? t("cashier.discountFailed"));
-    showDiscountModal.value = false;
+        : resolveUserFacingError(error, t, {
+            fallbackKey: "cashier.discountFailed",
+          }).message;
   } finally {
     isProcessing.value = false;
   }
@@ -1674,7 +1937,9 @@ const printReceipt = async () => {
       },
       tillHeaders(),
     );
+    toast.success(t("cashier.receiptPrinted"));
   } catch (error) {
+    markErrorHandled(error);
     console.error("Failed to print receipt:", error);
     paymentError.value =
       apiErrorMessage(error) ?? t("cashier.alerts.printFailed");
@@ -1701,8 +1966,10 @@ const printFinalReceipt = async () => {
       },
       tillHeaders(),
     );
+    toast.success(t("cashier.receiptPrinted"));
     closePaymentSuccess();
   } catch (error) {
+    markErrorHandled(error);
     console.error("Failed to print receipt:", error);
     // Stay on the dialog: closing it would hide the failure and the retry.
     receiptError.value =
@@ -1794,29 +2061,24 @@ const printShiftReport = () => {
 
 const endShift = () => {
   if (!currentShift.value.id) return;
-  actualCashAmount.value = null;
+  // Keeps the count already typed into the report.
   showEndShiftModal.value = true;
 };
 
 const endShiftAction = useAsyncAction(
-  async () => {
+  withShiftErrors(async () => {
     await api.post(`/pos/shifts/${currentShift.value.id}/end`, {
       actualAmount: actualCashAmount.value,
     });
     showEndShiftModal.value = false;
-    currentShift.value = {
-      id: "",
-      name: "",
-      startTime: "",
-      endTime: "",
-      cashierName: "",
-      registerId: currentShift.value.registerId,
-      registerName: currentShift.value.registerName,
-    };
     closeShiftReport();
     toast.success(t("cashier.alerts.shiftEnded"));
-  },
-  { fallbackError: t("pos.alerts.operationFailed") },
+    currentShift.value = noShift(
+      currentShift.value.registerId,
+      currentShift.value.registerName,
+    );
+    await Promise.all([loadCurrentShift(), loadPendingRefunds()]);
+  }, showShiftError),
 );
 
 const confirmEndShift = () =>
@@ -1833,6 +2095,7 @@ const generateRefundIdempotencyKey = () =>
 const openRefundDialog = () => {
   refundError.value = null;
   refundNotice.value = null;
+  refundTarget.value = null;
   refundIdempotencyKey.value = generateRefundIdempotencyKey();
   showRefundDialog.value = true;
   refundData.value = {
@@ -1858,6 +2121,44 @@ const closeRefundDialog = () => {
   refundIdempotencyKey.value = null;
 };
 
+const refundTarget = ref<{
+  typed: string;
+  orderNumber: string;
+  refundable: number;
+} | null>(null);
+
+/** Finds the order however its number was typed: upper or lower case. */
+const lookupRefundOrder = async () => {
+  const typed = refundData.value.orderNumber.trim();
+  refundTarget.value = null;
+  if (!typed) return;
+  try {
+    // GET /orders/:id takes only an id, so the number goes through the search.
+    const response = await api.get("/orders", {
+      restaurantId: authStore.restaurantId,
+      search: typed,
+      limit: 20,
+    });
+    if (refundData.value.orderNumber.trim() !== typed) return;
+    const order = unwrapApiList<ApiOrder>(response.data.data).find(
+      (o) => o.orderNumber?.toUpperCase() === typed.toUpperCase(),
+    );
+    if (!order?.orderNumber) return;
+    refundTarget.value = {
+      typed,
+      orderNumber: order.orderNumber,
+      refundable:
+        (toCents(order.totalAmount) - toCents(order.refundAmount ?? 0)) / 100,
+    };
+  } catch (error) {
+    // Submitting reports an unknown order; the lookup stays quiet.
+    markErrorHandled(error);
+  }
+};
+watch([() => refundData.value.refundType, refundTarget], ([type, target]) => {
+  if (type === "full" && target) refundData.value.amount = target.refundable;
+});
+
 const REFUND_ERROR_CODES = [
   "ORDER_NOT_FOUND",
   "ORDER_ALREADY_REFUNDED",
@@ -1876,7 +2177,10 @@ const refundAction = useAsyncAction(async () => {
     const response = await api.post(
       "/pos/refunds/create",
       {
-        originalOrderId: refundData.value.orderNumber.trim(),
+        originalOrderId:
+          refundTarget.value?.typed === refundData.value.orderNumber.trim()
+            ? refundTarget.value.orderNumber
+            : refundData.value.orderNumber.trim(),
         refundType: refundData.value.refundType,
         refundAmount: refundData.value.amount,
         refundMethod: refundData.value.refundMethod,
@@ -1899,6 +2203,7 @@ const refundAction = useAsyncAction(async () => {
       // The cashier's record is deliberately not a completed refund. Do not
       // make the local totals look settled before an Admin/Owner approves it.
       refundNotice.value = t("cashier.refundPendingApproval");
+      void loadPendingRefunds();
       return;
     }
 
@@ -1911,6 +2216,7 @@ const refundAction = useAsyncAction(async () => {
     closeRefundDialog();
     toast.success(t("cashier.alerts.refundRecorded"));
   } catch (error) {
+    markErrorHandled(error);
     console.error("Refund processing error:", error);
     // axios's own message is only the HTTP status line; the reason is below.
     const code = extractApiErrorCode(error) ?? "";
@@ -1945,6 +2251,7 @@ const ordersPoller = createVisibilityAwarePoller({
   intervalMs: 15_000,
   onTick: () => {
     if (isLoadingOrders.value || isProcessing.value) return;
+    void loadPendingRefunds();
     return loadOrders();
   },
 });
@@ -1952,7 +2259,11 @@ const ordersPoller = createVisibilityAwarePoller({
 onMounted(async () => {
   ordersPoller.start();
   load(loadOrders);
-  await Promise.all([loadCurrentShift(), loadTodayRevenue()]);
+  await Promise.all([
+    loadCurrentShift(),
+    loadTodayRevenue(),
+    loadPendingRefunds(),
+  ]);
 });
 onBeforeUnmount(() => ordersPoller.stop());
 </script>

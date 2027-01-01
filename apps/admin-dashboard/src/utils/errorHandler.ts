@@ -13,8 +13,10 @@ import { currentLoginPath } from "@/utils/loginShop";
  *    it one macrotask (`handleError(..., { defer: true })`) so the caller's
  *    catch runs first. A caller that handles the error and shows its own
  *    message (e.g. useAsyncAction) calls `markErrorHandled(error)`; the
- *    deferred toast then skips it. A caller that catches and only logs is not
- *    marked, so the user still sees the interceptor's toast.
+ *    deferred toast then skips it. A caller whose catch shows an error toast
+ *    need not: main.ts reports it through `noteToast`, which has the same
+ *    effect. Only a message shown inline still needs the call. A caller that
+ *    catches and only logs leaves the user the interceptor's toast.
  *  - Unhandled rejections / Vue errors toast through the same path. Each error
  *    object is toasted once (`notified`) whichever hook sees it first, and
  *    handled errors are skipped.
@@ -33,6 +35,15 @@ export function markErrorHandled(error: unknown): void {
   handled.add(error);
   const inner = (error as { originalError?: unknown }).originalError;
   if (typeof inner === "object" && inner !== null) handled.add(inner);
+}
+
+/** Error toasts shown by views, i.e. not by this handler. */
+let viewErrorToasts = 0;
+let showingOwnToast = false;
+
+/** main.ts calls this for every toast, before it is shown. */
+export function noteToast(shown: { type?: string }): void {
+  if (shown.type === "error" && !showingOwnToast) viewErrorToasts++;
 }
 
 type AuthRefreshHandler = () => Promise<boolean>;
@@ -367,7 +378,12 @@ export class ErrorHandler {
     // 顯示用戶提示
     if (this.userNotificationEnabled) {
       if (options.defer) {
-        setTimeout(() => this.notifyOnce(error, errorDetails), 0);
+        const before = viewErrorToasts;
+        setTimeout(() => {
+          // The caller's catch ran meanwhile and told the user itself.
+          if (viewErrorToasts !== before) markErrorHandled(error);
+          this.notifyOnce(error, errorDetails);
+        }, 0);
       } else {
         this.notifyOnce(error, errorDetails);
       }
@@ -382,7 +398,12 @@ export class ErrorHandler {
       if (handled.has(key) || notified.has(key)) return;
       notified.add(key);
     }
-    this.showUserNotification(details);
+    showingOwnToast = true;
+    try {
+      this.showUserNotification(details);
+    } finally {
+      showingOwnToast = false;
+    }
   }
 
   // 解析錯誤
@@ -403,7 +424,8 @@ export class ErrorHandler {
       severity = ErrorSeverity.CRITICAL;
     } else if (
       record?.name === "NetworkError" ||
-      record?.code === "NETWORK_ERROR"
+      record?.code === "NETWORK_ERROR" ||
+      record?.code === "ERR_NETWORK"
     ) {
       type = ErrorType.NETWORK;
       severity = ErrorSeverity.HIGH;
@@ -767,11 +789,16 @@ export function setupGlobalErrorHandler() {
   // The two strings live under `exampleUsage` because that is where they were
   // first added; they are the only translated pair for this event, so reuse
   // them rather than growing a seventh copy across six locale files.
+  let offlineToast: ReturnType<typeof toast.warning> | undefined;
   errorHandler.getOfflineManager().onStatusChange((isOnline: boolean): void => {
     if (isOnline) {
+      if (offlineToast !== undefined) toast.dismiss(offlineToast);
+      offlineToast = undefined;
       toast.success(t("exampleUsage.networkRestored"), { timeout: 2000 });
     } else {
-      toast.warning(t("exampleUsage.networkDisconnected"), { timeout: false });
+      offlineToast = toast.warning(t("exampleUsage.networkDisconnected"), {
+        timeout: false,
+      });
     }
   });
 }

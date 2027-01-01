@@ -82,4 +82,17 @@ describe("TableDetailView", () => {
 
     wrapper.unmount();
   });
+
+  it("does not head a table that is not there as 'table {number}'", async () => {
+    vi.mocked(api.get).mockRejectedValue(new Error("not found"));
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const wrapper = mount(TableDetailView);
+    await flushPromises();
+
+    expect(wrapper.get("h1").text()).toBe("tableDetail.title");
+    consoleError.mockRestore();
+    wrapper.unmount();
+  });
 });

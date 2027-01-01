@@ -74,25 +74,55 @@ const parseError = ref("");
 const parsed = ref<CreateIngredientRequest[]>([]);
 const importing = computed(() => props.submitting);
 
+const NUMBER_COLUMNS = [
+  [3, "ingredients.costPerUnit"],
+  [5, "ingredients.minStock"],
+  [6, "ingredients.currentStock"],
+] as const;
+
+function isHeader([name = "", unit = ""]: string[]) {
+  return (
+    ["name", t("ingredients.name").toLowerCase()].includes(
+      name.toLowerCase(),
+    ) &&
+    ["unit", t("ingredients.unit").toLowerCase()].includes(unit.toLowerCase())
+  );
+}
+
 watch(csvContent, (val) => {
   parseError.value = "";
   parsed.value = [];
   if (!val.trim()) return;
 
   try {
-    const lines = val
-      .trim()
-      .split("\n")
-      .filter((l) => l.trim());
+    const lines = val.split("\n");
     const results: CreateIngredientRequest[] = [];
+    let header = true;
 
     for (let i = 0; i < lines.length; i++) {
-      const cols = lines[i].split(",").map((c) => c.trim());
+      if (!lines[i].trim()) continue;
+      // Pasted from a spreadsheet the cells are tab separated.
+      const cols = lines[i]
+        .split(lines[i].includes("\t") ? "\t" : ",")
+        .map((c) => c.trim());
+      if (header) {
+        header = false;
+        if (isHeader(cols)) continue;
+      }
       if (cols.length < 2) {
         parseError.value = t("ingredients.bulkImportLineError", {
           line: i + 1,
         });
         return;
+      }
+      for (const [index, labelKey] of NUMBER_COLUMNS) {
+        if (cols[index] && !Number.isFinite(Number(cols[index]))) {
+          parseError.value = t("ingredients.bulkImportNumberError", {
+            line: i + 1,
+            column: t(labelKey),
+          });
+          return;
+        }
       }
       results.push({
         name: cols[0],

@@ -465,11 +465,15 @@ const numberOrZero = (value: NumericFormValue): number => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
+// The cart's stable id. Nobody should have to invent one, but it stays editable.
+const newPublicId = (prefix: string) =>
+  `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+
 const openCreateGroup = () => {
   editingGroup.value = null;
   groupForm.value = {
     name: "",
-    publicId: "",
+    publicId: newPublicId("group"),
     kind: "choice",
     type: "single",
     required: false,
@@ -544,7 +548,7 @@ const openCreateChoice = (group: OptionGroupData) => {
   choiceGroupKind.value = group.kind;
   choiceForm.value = {
     name: "",
-    publicId: "",
+    publicId: newPublicId("choice"),
     priceAdjustment: 0,
     maxQuantity: "",
     isDefault: false,

@@ -4,7 +4,7 @@
     :title="employee ? t('users.modal.editTitle') : t('users.modal.addTitle')"
     form
     persistent
-    @close="$emit('close')"
+    @close="requestClose"
     @submit="handleSave"
   >
     <div class="space-y-4">
@@ -93,6 +93,7 @@
           v-model="form.fullName"
           type="text"
           class="w-full"
+          required
           :aria-invalid="!!errors.fullName"
           :aria-describedby="
             errors.fullName ? 'employee-fullName-error' : undefined
@@ -186,7 +187,7 @@
     </div>
 
     <template #footer>
-      <button type="button" class="btn-secondary" @click="$emit('close')">
+      <button type="button" class="btn-secondary" @click="requestClose">
         {{ t("users.modal.cancel") }}
       </button>
       <button type="submit" :disabled="saving" class="btn-primary">
@@ -208,6 +209,7 @@ import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import { Eye, EyeOff } from "@lucide/vue";
 import { useI18n } from "@/i18n";
 import { useCurrency } from "@/composables/useCurrency";
+import { useDiscardGuard } from "@/components/menu/discardGuard";
 import type { Employee, EmployeeFormData } from "@/types/employee";
 
 const props = defineProps<{
@@ -238,7 +240,11 @@ const isStrongPassword = (p: string) =>
 
 const passwordInvalid = ref(false);
 const showPassword = ref(false);
-const errors = computed(() => props.fieldErrors ?? {});
+const nameMissing = ref(false);
+const errors = computed<Record<string, string>>(() => ({
+  ...props.fieldErrors,
+  ...(nameMissing.value && { fullName: t("users.modal.fullNameRequired") }),
+}));
 
 const form = ref<EmployeeFormData>({
   username: "",
@@ -261,6 +267,7 @@ watch(
   (open) => {
     passwordInvalid.value = false;
     showPassword.value = false;
+    nameMissing.value = false;
     if (open && props.employee) {
       form.value = {
         username: props.employee.username,
@@ -285,7 +292,22 @@ watch(
         hourlyRate: "",
       };
     }
+    opened = JSON.stringify(form.value);
   },
+);
+
+// Escape and Cancel ask before dropping what was typed.
+const confirmDiscard = useDiscardGuard();
+let opened = JSON.stringify(form.value);
+const requestClose = async () => {
+  if (await confirmDiscard(JSON.stringify(form.value) !== opened)) {
+    emit("close");
+  }
+};
+
+watch(
+  () => form.value.fullName,
+  () => (nameMissing.value = false),
 );
 
 watch(
@@ -297,6 +319,10 @@ const handleSave = () => {
   if (props.saving) return;
   if (!props.employee && !isStrongPassword(form.value.password)) {
     passwordInvalid.value = true;
+    return;
+  }
+  if (!form.value.fullName.trim()) {
+    nameMissing.value = true;
     return;
   }
   const payload = { ...form.value };

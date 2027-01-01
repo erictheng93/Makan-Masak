@@ -56,7 +56,7 @@
             {{ t("shiftTemplates.hours") }} ·
             {{
               t("shiftTemplates.usageCount", {
-                count: template.usageCount || 0,
+                count: template.assignedCount || 0,
               })
             }}
           </p>

@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => {
       deleteRegister: vi.fn(),
       getRegisters: vi.fn(),
       getRegisterStatus: vi.fn(),
+      hasActiveShift: vi.fn(),
       toggleRegisterStatus: vi.fn(),
       updateRegister: vi.fn(),
     },
@@ -466,6 +467,21 @@ describe("register tenant boundaries (#229)", () => {
       expect((await json(response)).error?.code).toBe("REGISTER_NOT_FOUND");
     },
   );
+
+  it("refuses to deactivate a register with an open shift", async () => {
+    mocks.registerService.getRegisterRestaurantId.mockResolvedValue(
+      "restaurant-1",
+    );
+    mocks.registerService.hasActiveShift.mockResolvedValueOnce(true);
+
+    const response = await request(`/${registerId}/deactivate`, {
+      method: "POST",
+    });
+
+    expect(response.status).toBe(409);
+    expect((await json(response)).error?.code).toBe("REGISTER_HAS_OPEN_SHIFT");
+    expect(mocks.registerService.toggleRegisterStatus).not.toHaveBeenCalled();
+  });
 
   it("still lets an owner manage a register in their own restaurant", async () => {
     mocks.registerService.getRegisterRestaurantId.mockResolvedValue(

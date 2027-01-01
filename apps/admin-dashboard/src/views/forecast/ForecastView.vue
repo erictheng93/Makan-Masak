@@ -88,13 +88,21 @@
       </div>
       <template v-else>
         <ForecastAlerts v-if="alerts.length > 0" :alerts="alerts" />
-        <ForecastTable v-if="forecastItems.length > 0" :items="forecastItems" />
+        <ForecastTable
+          v-if="forecastItems.length > 0"
+          :class="loading && 'opacity-50'"
+          :aria-busy="loading"
+          :items="forecastItems"
+        />
         <div
           v-else-if="forecastLoaded"
           data-testid="forecast-empty"
           class="ui-panel ui-empty-state"
         >
           <p>{{ t("forecast.emptyForecastHistory") }}</p>
+          <p v-if="generatedEmpty" role="status" class="text-ios-orange">
+            {{ t("forecast.notEnoughData") }}
+          </p>
         </div>
       </template>
     </template>
@@ -133,6 +141,9 @@
         class="ui-panel ui-empty-state"
       >
         <p>{{ t("forecast.noData") }}</p>
+        <p v-if="generatedEmpty" role="status" class="text-ios-orange">
+          {{ t("forecast.notEnoughData") }}
+        </p>
       </div>
       <template v-else>
         <IngredientForecastTable :items="ingredientForecastItems" />
@@ -152,6 +163,7 @@ import { ArrowPathIcon } from "@heroicons/vue/24/outline";
 import { forecastApi } from "@/services/forecastApi";
 import { ingredientApi } from "@/services/ingredientApi";
 import { useAuthStore } from "@/stores/auth";
+import { markErrorHandled } from "@/utils/errorHandler";
 import { useModuleAccessStore } from "@makanmasak/shared/stores/moduleAccess";
 import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import ForecastDatePicker from "@/components/forecast/ForecastDatePicker.vue";
@@ -179,6 +191,12 @@ const feedback = ref<{ kind: "success" | "error"; message: string } | null>(
   null,
 );
 const ingredientError = ref("");
+/** The last Generate came back with nothing for this range. */
+const generatedEmpty = ref(false);
+// A reply for a range no longer selected is dropped.
+let latestForecast = 0;
+let latestAccuracy = 0;
+let latestIngredientForecast = 0;
 const forecastLoaded = ref(false);
 const accuracyError = ref(false);
 const activeTab = ref<"forecast" | "accuracy" | "ingredients">("forecast");
@@ -215,6 +233,7 @@ const hasIngredientForecast = computed(
 
 async function loadForecast(): Promise<boolean> {
   if (!restaurantId.value) return false;
+  const request = ++latestForecast;
   loading.value = true;
   forecastLoaded.value = false;
   try {
@@ -222,20 +241,24 @@ async function loadForecast(): Promise<boolean> {
       startDate: startDate.value,
       endDate: endDate.value,
     });
+    if (request !== latestForecast) return false;
     forecastItems.value = forecasts.flatMap((f) => f.items);
     isStale.value = forecasts.some((f) => f.stale);
 
     const alertsData = await forecastApi.getAlerts(restaurantId.value);
+    if (request !== latestForecast) return false;
     alerts.value = alertsData;
     forecastLoaded.value = true;
     if (feedback.value?.kind === "error") feedback.value = null;
     return true;
   } catch (error) {
+    markErrorHandled(error);
+    if (request !== latestForecast) return false;
     console.error("Failed to load forecast:", error);
     feedback.value = { kind: "error", message: t("forecast.loadFailed") };
     return false;
   } finally {
-    loading.value = false;
+    if (request === latestForecast) loading.value = false;
   }
 }
 
@@ -243,6 +266,8 @@ async function generateForecast() {
   if (!restaurantId.value || generating.value) return;
   generating.value = true;
   feedback.value = null;
+  generatedEmpty.value = false;
+  const range = `${startDate.value}/${endDate.value}`;
   try {
     if (hasIngredientForecast.value) {
       await forecastApi.generateIngredientForecast(restaurantId.value, {
@@ -259,10 +284,17 @@ async function generateForecast() {
     if (hasIngredientForecast.value && activeTab.value === "ingredients") {
       await loadIngredientForecast();
     }
-    if (loaded) {
-      feedback.value = { kind: "success", message: t("forecast.generated") };
+    if (loaded && range === `${startDate.value}/${endDate.value}`) {
+      const shown =
+        activeTab.value === "ingredients"
+          ? ingredientForecastItems.value
+          : forecastItems.value;
+      if (shown.length === 0) generatedEmpty.value = true;
+      else
+        feedback.value = { kind: "success", message: t("forecast.generated") };
     }
   } catch (error) {
+    markErrorHandled(error);
     console.error("Failed to generate forecast:", error);
     feedback.value = { kind: "error", message: t("forecast.generateFailed") };
   } finally {
@@ -272,21 +304,25 @@ async function generateForecast() {
 
 async function loadAccuracy() {
   if (!restaurantId.value) return;
+  const request = ++latestAccuracy;
   accuracyLoading.value = true;
   accuracyError.value = false;
   try {
     const end = new Date();
     const start = new Date();
     start.setDate(start.getDate() - 7);
-    accuracyItems.value = await forecastApi.getAccuracy(restaurantId.value, {
+    const items = await forecastApi.getAccuracy(restaurantId.value, {
       startDate: formatLocalDate(start),
       endDate: formatLocalDate(end),
     });
+    if (request === latestAccuracy) accuracyItems.value = items;
   } catch (error) {
+    markErrorHandled(error);
+    if (request !== latestAccuracy) return;
     console.error("Failed to load accuracy:", error);
     accuracyError.value = true;
   } finally {
-    accuracyLoading.value = false;
+    if (request === latestAccuracy) accuracyLoading.value = false;
   }
 }
 
@@ -295,6 +331,7 @@ async function loadIngredientForecast() {
   // Guarded for the same reason as generateForecast: both the forecast read
   // and the procurement list's /ingredients call require the inventory module.
   if (!hasIngredientForecast.value) return;
+  const request = ++latestIngredientForecast;
   ingredientLoading.value = true;
   ingredientError.value = "";
   try {
@@ -305,11 +342,13 @@ async function loadIngredientForecast() {
         endDate: endDate.value,
       },
     );
+    if (request !== latestIngredientForecast) return;
     ingredientForecastItems.value = forecasts.flatMap((f) => f.ingredients);
 
     // Load ingredient details for procurement list. The endpoint caps `limit`
     // at 100, so this has to page; ingredientApi.listAll owns that loop.
     const ingredients = await ingredientApi.listAll(restaurantId.value);
+    if (request !== latestIngredientForecast) return;
     const detailsMap = new Map<
       number,
       { supplier: string | null; costPerUnit: number | null }
@@ -322,16 +361,20 @@ async function loadIngredientForecast() {
     }
     ingredientDetailsMap.value = detailsMap;
   } catch (error) {
+    markErrorHandled(error);
+    if (request !== latestIngredientForecast) return;
     console.error("Failed to load ingredient forecast:", error);
     ingredientForecastItems.value = [];
     ingredientDetailsMap.value = new Map();
     ingredientError.value = t("forecast.ingredientLoadFailed");
   } finally {
-    ingredientLoading.value = false;
+    if (request === latestIngredientForecast) ingredientLoading.value = false;
   }
 }
 
 watch([startDate, endDate], () => {
+  feedback.value = null;
+  generatedEmpty.value = false;
   if (activeTab.value === "forecast") loadForecast();
   else if (activeTab.value === "ingredients") loadIngredientForecast();
 });

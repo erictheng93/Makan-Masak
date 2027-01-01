@@ -205,6 +205,9 @@ async function handleSave() {
   let durationMinutes = eh * 60 + em - (sh * 60 + sm);
   if (durationMinutes <= 0) durationMinutes += 24 * 60; // overnight
 
+  const editing = props.templates.find((tpl) => tpl.id === editingId.value);
+  durationMinutes -= editing?.breakDurationMinutes || 0;
+
   saving.value = true;
   formError.value = "";
   try {
@@ -213,7 +216,7 @@ async function handleSave() {
       startTime: form.startTime,
       endTime: form.endTime,
       colorCode: form.colorCode,
-      shiftType: "regular" as const,
+      shiftType: editing?.shiftType ?? ("regular" as const),
       durationMinutes,
     };
 
@@ -226,7 +229,8 @@ async function handleSave() {
     } else {
       const created = await schedulingService.createShiftTemplate(
         props.restaurantId,
-        data,
+        // The full editor requires at least one day; default to Mon-Fri.
+        { ...data, applicableDays: "[1,2,3,4,5]" },
       );
       emit("template-created", created);
     }

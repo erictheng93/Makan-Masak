@@ -725,6 +725,17 @@ describe("monitoring routes", () => {
         { type: "api_error", count: 4, percentage: "40.0%" },
       ]),
     );
+    expect(body.data).toMatchObject({
+      recommendationCodes: [
+        "apiSlow",
+        "apiErrorRate",
+        "dbSlow",
+        "dbSlowShare",
+        "cacheHitRate",
+        "cacheSize",
+        "criticalErrors",
+      ],
+    });
     expect(body.data.recommendations).toEqual(
       expect.arrayContaining([
         "Consider optimizing API response time - current average is high",

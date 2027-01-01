@@ -115,10 +115,9 @@ const sortedSchedules = computed(() => {
 });
 
 const totalHours = computed(() =>
-  (props.schedules || []).reduce(
-    (sum, s) => sum + (s.actualHours || s.scheduledHours || 0),
-    0,
-  ),
+  (props.schedules || [])
+    .filter((s) => s.status !== "cancelled")
+    .reduce((sum, s) => sum + (s.actualHours || s.scheduledHours || 0), 0),
 );
 
 const overtimeHours = computed(() =>

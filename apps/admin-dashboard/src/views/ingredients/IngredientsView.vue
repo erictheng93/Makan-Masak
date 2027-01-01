@@ -117,13 +117,20 @@
         </button>
       </div>
 
-      <IngredientTable
+      <!-- A filter reload keeps the old rows up: say that they are stale. -->
+      <div
         v-else
-        :items="ingredients"
-        @edit="editIngredient"
-        @delete="confirmDelete"
-        @adjust="openAdjust"
-      />
+        data-testid="ingredient-results"
+        :aria-busy="loading"
+        :class="loading && 'opacity-60'"
+      >
+        <IngredientTable
+          :items="ingredients"
+          @edit="editIngredient"
+          @delete="confirmDelete"
+          @adjust="openAdjust"
+        />
+      </div>
 
       <ListPagination
         class="border-t border-ios-separator"
@@ -159,7 +166,7 @@
       :open="showRecipes"
       :title="t('ingredients.recipes')"
       style="z-index: 30"
-      @close="showRecipes = false"
+      @close="closeRecipes"
     >
       <p
         v-if="recipeError"
@@ -189,11 +196,20 @@
             type="button"
             class="ui-menu-item justify-between"
             :data-testid="`edit-recipe-${item.id}`"
+            :disabled="loadingRecipeId !== null"
+            :aria-busy="loadingRecipeId === item.id"
             @click="editRecipe(item)"
           >
             <span>{{ item.name }}</span>
             <span
-              v-if="missingRecipeIds.has(item.id)"
+              v-if="loadingRecipeId === item.id"
+              class="text-xs text-ios-secondary"
+              role="status"
+            >
+              {{ t("common.loading") }}
+            </span>
+            <span
+              v-else-if="missingRecipeIds.has(item.id)"
               class="badge badge-warning"
             >
               {{ t("ingredients.noRecipe") }}
@@ -214,6 +230,7 @@
 
     <RecipeEditor
       v-if="editingRecipeFor"
+      :key="editingRecipeFor.id"
       :menu-item-id="editingRecipeFor.id"
       :menu-item-name="editingRecipeFor.name"
       :initial-entries="recipeEntries"
@@ -242,6 +259,7 @@ import { useAuthStore } from "@/stores/auth";
 import { ingredientApi } from "@/services/ingredientApi";
 import { useRowWrites } from "@/composables/useRowWrites";
 import { removeRow } from "@/utils/removeRow";
+import { markErrorHandled } from "@/utils/errorHandler";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import IngredientTable from "@/components/ingredients/IngredientTable.vue";
@@ -335,6 +353,7 @@ async function handleAdjust(input: {
     // Only the low-stock filter can drop a row whose stock moved.
     if (!patchRow(saved) || lowStockOnly.value) void loadIngredients();
   } catch (error) {
+    markErrorHandled(error);
     console.error("Failed to adjust stock:", error);
     // INGREDIENT_STOCK_CONFLICT means someone else moved the stock between
     // this dialog opening and submitting; nothing was written, and the owner
@@ -376,6 +395,7 @@ async function openRecipes() {
     missingRecipeIds.value = new Set(missing.map((m) => m.id));
     recipeIngredients.value = allIngredients;
   } catch (error) {
+    markErrorHandled(error);
     console.error("Failed to load menu items for recipes:", error);
     menuItems.value = [];
     recipeIngredients.value = [];
@@ -387,22 +407,37 @@ async function openRecipes() {
   }
 }
 
+const loadingRecipeId = ref<number | null>(null);
+// Only the last dish asked for may open: a late reply must not take its place.
+let latestRecipe = 0;
+
+function closeRecipes() {
+  latestRecipe++;
+  loadingRecipeId.value = null;
+  showRecipes.value = false;
+}
+
 async function editRecipe(item: { id: number; name: string }) {
   if (!restaurantId.value) return;
+  const request = ++latestRecipe;
+  loadingRecipeId.value = item.id;
   editingRecipeFor.value = undefined;
   recipeError.value = "";
   recipeSaveError.value = "";
   try {
-    recipeEntries.value = await ingredientApi.getRecipe(
-      restaurantId.value,
-      item.id,
-    );
+    const entries = await ingredientApi.getRecipe(restaurantId.value, item.id);
+    if (request !== latestRecipe) return;
+    recipeEntries.value = entries;
     editingRecipeFor.value = item;
   } catch (error) {
+    markErrorHandled(error);
+    if (request !== latestRecipe) return;
     console.error("Failed to load recipe:", error);
     recipeError.value = resolveUserFacingError(error, t, {
       fallbackKey: "common.loadFailed",
     }).message;
+  } finally {
+    if (request === latestRecipe) loadingRecipeId.value = null;
   }
 }
 
@@ -423,6 +458,7 @@ async function handleSaveRecipe(
       ingredients: entries,
     });
     editingRecipeFor.value = undefined;
+    toast.success(t("ingredients.toast.recipeSaved"));
     // An empty save removes the recipe, so the badge has to be able to come
     // back as well as go away.
     const next = new Set(missingRecipeIds.value);
@@ -430,6 +466,7 @@ async function handleSaveRecipe(
     else next.add(menuItemId);
     missingRecipeIds.value = next;
   } catch (error) {
+    markErrorHandled(error);
     console.error("Failed to save recipe:", error);
     // The editor stays open on failure, so the message has to render inside it
     // — the panel's own error sits behind the modal. Both rejections a user can
@@ -484,6 +521,7 @@ async function loadIngredients() {
     total.value = result.total;
   } catch (error) {
     if (request !== latestLoad) return;
+    markErrorHandled(error);
     console.error("Failed to load ingredients:", error);
     loadError.value = resolveUserFacingError(error, t, {
       fallbackKey: "common.loadFailed",
@@ -556,6 +594,7 @@ async function handleSave(data: IngredientFormPayload) {
     if (!patched || hasFilters.value) void loadIngredients();
     void loadCategories();
   } catch (error) {
+    markErrorHandled(error);
     console.error("Failed to save ingredient:", error);
     saveError.value = resolveUserFacingError(error, t, {
       fallbackKey: "ingredients.saveFailed",
@@ -606,6 +645,7 @@ async function handleBulkImport(items: CreateIngredientRequest[]) {
     await loadIngredients();
     await loadCategories();
   } catch (error) {
+    markErrorHandled(error);
     console.error("Failed to bulk import:", error);
     importError.value = resolveUserFacingError(error, t, {
       fallbackKey: "ingredients.bulkImportFailed",

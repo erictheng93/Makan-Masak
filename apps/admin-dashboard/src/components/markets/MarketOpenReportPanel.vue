@@ -178,6 +178,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { formatCurrency } from "@makanmasak/utils";
 import type { CurrencyCode } from "@makanmasak/shared-types";
 import { useI18n } from "@/i18n";
+import { markErrorHandled } from "@/utils/errorHandler";
 import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import {
   marketsService,
@@ -218,7 +219,8 @@ async function load() {
       to: to.value,
     });
     if (loadId === latestLoad) report.value = result;
-  } catch {
+  } catch (error) {
+    markErrorHandled(error); // shown in the panel
     if (loadId === latestLoad) loadFailed.value = true;
   }
 }
@@ -237,7 +239,8 @@ async function exportCsv() {
     link.download = `market-open-report-${view.value}-${from.value}-${to.value}.csv`;
     link.click();
     URL.revokeObjectURL(url);
-  } catch {
+  } catch (error) {
+    markErrorHandled(error);
     exportFailed.value = true;
   }
 }

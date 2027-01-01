@@ -49,7 +49,10 @@
           <AlertTriangle class="h-4 w-4" aria-hidden="true" />
           {{ t("leaves.card.colleagues", { count: sameDayColleagues.length }) }}
         </p>
-        <p v-else class="flex items-center gap-1 text-xs text-ios-secondary">
+        <p
+          v-else-if="!hasUnrosteredDay"
+          class="flex items-center gap-1 text-xs text-ios-secondary"
+        >
           <Check class="h-4 w-4" aria-hidden="true" />
           {{ t("leaves.card.staffingOk") }}
         </p>
@@ -230,7 +233,7 @@ const attachmentLabel = computed(() => {
   }
 });
 
-const { sameDayColleagues, urgencyLevel } = useLeaveConflict(
+const { sameDayColleagues, hasUnrosteredDay, urgencyLevel } = useLeaveConflict(
   computed(() => props.request),
   computed(() => props.teamLeaves),
   computed(() => props.scheduleCount),

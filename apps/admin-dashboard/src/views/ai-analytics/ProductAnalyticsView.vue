@@ -77,8 +77,10 @@ const currentProducts = computed(() => {
   }
 });
 
-// Load data
+// Load data. A slow older range must not overwrite a newer one.
+let latestLoad = 0;
 const loadData = async () => {
+  const request = ++latestLoad;
   isRefreshing.value = true;
   // A failed read answers with an empty list and sets errorMessage.
   const [traffic, best, profit] = await Promise.all([
@@ -86,6 +88,7 @@ const loadData = async () => {
     getBestsellers(restaurantId.value, selectedTimeRange.value, 10),
     getProfitLeaders(restaurantId.value, selectedTimeRange.value, 10),
   ]);
+  if (request !== latestLoad) return;
   trafficDrivers.value = traffic;
   bestsellers.value = best;
   profitLeaders.value = profit;

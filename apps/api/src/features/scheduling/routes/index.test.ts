@@ -521,6 +521,23 @@ describe("scheduling routes", () => {
     });
   });
 
+  it("names the people in the clocked-in list and attendance records", async () => {
+    serviceFns.getClockedInEmployees.mockResolvedValue([
+      { id: 10, employeeId: 42 },
+    ]);
+    const clocked = await request("/rest-1/clocked-in");
+    await expect(clocked.json()).resolves.toMatchObject({
+      data: [{ employeeName: "Alice Server" }],
+    });
+
+    const report = await request(
+      "/rest-1/attendance-report?startDate=2026-06-01&endDate=2026-06-30",
+    );
+    await expect(report.json()).resolves.toMatchObject({
+      data: { records: [{ employeeName: "Alice Server" }] },
+    });
+  });
+
   it("performs admin clock actions from the schedule employee id", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-06-10T01:00:00.000Z"));
@@ -628,6 +645,17 @@ describe("scheduling routes", () => {
       20,
       "user-7",
       "rest-1",
+      undefined,
+    );
+
+    await request("/swap-requests/20/approve", "POST", {
+      targetEmployeeId: "user-9",
+    });
+    expect(serviceFns.approveSwapRequest).toHaveBeenLastCalledWith(
+      20,
+      "user-7",
+      "rest-1",
+      "user-9",
     );
 
     res = await request("/swap-requests/20/reject", "POST", {

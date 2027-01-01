@@ -147,7 +147,7 @@ import {
   type PnlRates,
   type PnlRatesVersion,
 } from "@/services/pnlService";
-import { extractApiErrorCode } from "@/utils/errorHandler";
+import { extractApiErrorCode, markErrorHandled } from "@/utils/errorHandler";
 
 /** Server marker for rates that predate versioning. */
 const LEGACY_DATE = "1970-01-01";
@@ -271,7 +271,8 @@ async function load(): Promise<void> {
     fill(paymentPct, result.paymentFeeBps, result.paymentMethods);
     fill(platformPct, result.platformCommissionBps, result.platforms);
     rates.value = result;
-  } catch {
+  } catch (error) {
+    markErrorHandled(error);
     rates.value = null;
   } finally {
     loading.value = false;

@@ -584,4 +584,57 @@ describe("OrdersView", () => {
     expect(orderStore.refetchOrders).toHaveBeenCalledOnce();
     expect(orderStore.fetchOrders).not.toHaveBeenCalled();
   });
+
+  it("marks a part refund and offers no full refund on it", () => {
+    const order = makeOrder({
+      status: "paid",
+      paymentStatus: "partial_refunded",
+      paymentTransactionId: "txn-1",
+      refundAmount: 50,
+    });
+    orderStore.orders = [order];
+    const wrapper = mount(OrdersView);
+
+    expect(wrapper.text()).toContain("orders.partiallyRefunded");
+    expect(
+      wrapper.find(`[data-testid="admin-order-refund-${order.id}"]`).exists(),
+    ).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("holds the old rows inert while a filter loads", async () => {
+    orderStore.orders = [makeOrder()];
+    const wrapper = mount(OrdersView);
+    await flushPromises();
+    let done!: () => void;
+    orderStore.fetchOrders.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (done = resolve)),
+    );
+
+    await wrapper
+      .get('[data-testid="admin-orders-status-filter"]')
+      .setValue("ready");
+    const list = () => wrapper.get('[data-testid="admin-orders-list"]');
+    expect(list().attributes("aria-busy")).toBe("true");
+    expect(list().attributes("inert")).toBeDefined();
+
+    done();
+    await flushPromises();
+    expect(list().attributes("inert")).toBeUndefined();
+    wrapper.unmount();
+  });
+
+  it("says a cancellation worked", async () => {
+    const order = makeOrder();
+    orderStore.orders = [order];
+    const wrapper = mount(OrdersView);
+
+    await wrapper
+      .get(`[data-testid="admin-order-cancel-${order.id}"]`)
+      .trigger("click");
+    await flushPromises();
+
+    expect(toastSuccess).toHaveBeenCalledWith("orders.cancelledNotice");
+    wrapper.unmount();
+  });
 });

@@ -56,7 +56,7 @@
       size="lg"
       form
       persistent
-      @close="closeSeatModal"
+      @close="cancelSeatModal"
       @submit="updateSeat"
     >
       <div v-if="selectedSeat" class="grid gap-6 sm:grid-cols-2">
@@ -71,7 +71,12 @@
               type="text"
               class="input"
               required
+              :aria-invalid="numberTaken"
+              @input="numberTaken = false"
             />
+            <p v-if="numberTaken" class="ui-field-error" role="alert">
+              {{ t("seatManagement.alerts.numberTaken") }}
+            </p>
           </div>
           <div>
             <label class="label" for="seat-name">{{
@@ -242,7 +247,7 @@
         >
           {{ t("seatManagement.deleteSeat") }}
         </button>
-        <button type="button" class="btn-secondary" @click="closeSeatModal">
+        <button type="button" class="btn-secondary" @click="cancelSeatModal">
           {{ t("common.cancel") }}
         </button>
         <button
@@ -342,6 +347,9 @@ import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { api } from "@/services/api";
+import { markErrorHandled } from "@/utils/errorHandler";
+import { useDiscardGuard } from "@/components/menu/discardGuard";
+import { parseUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import type { Table } from "@/types";
 import { PlusIcon, PrinterIcon } from "@heroicons/vue/24/outline";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
@@ -520,7 +528,10 @@ const extractApiErrorMessage = (error: unknown): string | undefined => {
 };
 
 // 處理座位點擊
+const numberTaken = ref(false);
+
 const handleSeatClick = (seat: Seat) => {
+  numberTaken.value = false;
   selectedSeat.value = seat;
   seatForm.value = {
     seatNumber: seat.seatNumber,
@@ -541,6 +552,18 @@ const closeSeatModal = () => {
     position: "",
     isActive: true,
   };
+};
+
+const confirmDiscard = useDiscardGuard();
+const cancelSeatModal = async () => {
+  const seat = selectedSeat.value;
+  const dirty =
+    seat !== null &&
+    (seatForm.value.seatNumber !== seat.seatNumber ||
+      seatForm.value.seatName !== (seat.seatName || "") ||
+      seatForm.value.position !== (seat.position || "") ||
+      seatForm.value.isActive !== seat.isActive);
+  if (await confirmDiscard(dirty)) closeSeatModal();
 };
 
 const closeSeatModalFor = (id: number) => {
@@ -584,9 +607,15 @@ const updateSeat = async () => {
     });
 
     closeSeatModalFor(seat.id);
+    toast.success(t("seatManagement.alerts.updateSuccess"));
     emit("update");
   } catch (error) {
     console.error("Failed to update seat:", error);
+    if (parseUserFacingError(error).code === "SEAT_NUMBER_TAKEN") {
+      numberTaken.value = true;
+      markErrorHandled(error);
+      return;
+    }
     toast.error(t("seatManagement.alerts.updateFailed"));
   } finally {
     savingSeat.value = false;
@@ -619,6 +648,7 @@ const deleteSeat = () => {
 
       emit("seatDeleted", seat.id);
       closeSeatModalFor(seat.id);
+      toast.success(t("seatManagement.alerts.deleteSuccess"));
       emit("update");
     } catch (error) {
       console.error("Failed to delete seat:", error);

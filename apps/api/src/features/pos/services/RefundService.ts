@@ -10,8 +10,10 @@ import {
   refunds,
   orders,
   cashMovements,
+  cashRegisters,
   cashShifts,
   paymentTransactions,
+  users,
   BusinessTimezoneResolver,
   amountFromCents,
   businessNumber,
@@ -501,6 +503,46 @@ export class RefundService {
         error: error instanceof Error ? error.message : "獲取退款記錄失敗",
       };
     }
+  }
+
+  /** Refunds waiting for an Admin/Owner, across every register of the shop. */
+  async getPendingRefunds(restaurantId: string) {
+    const rows = await this.db
+      .select({
+        id: refunds.id,
+        orderNumber: orders.orderNumber,
+        amountCents: refunds.refundAmountCents,
+        refundMethod: refunds.refundMethod,
+        reasonCode: refunds.reasonCode,
+        reasonDescription: refunds.reasonDescription,
+        requestedByName: users.fullName,
+        requestedByUsername: users.username,
+        requestedAt: refunds.processedAt,
+        shiftStatus: cashShifts.status,
+        registerName: cashRegisters.name,
+      })
+      .from(refunds)
+      .innerJoin(orders, eq(refunds.originalOrderId, orders.id))
+      .leftJoin(users, eq(refunds.processedBy, users.id))
+      .leftJoin(cashShifts, eq(refunds.shiftId, cashShifts.id))
+      .leftJoin(cashRegisters, eq(refunds.registerId, cashRegisters.id))
+      .where(
+        and(
+          eq(orders.restaurantId, restaurantId),
+          eq(refunds.status, "processing"),
+        ),
+      )
+      .orderBy(refunds.processedAt)
+      .limit(100);
+
+    return rows.map(
+      ({ amountCents, requestedByName, requestedByUsername, ...row }) => ({
+        ...row,
+        amount: amountFromCents(amountCents) ?? 0,
+        requestedBy: requestedByName || requestedByUsername || "",
+        shiftClosed: row.shiftStatus === "closed",
+      }),
+    );
   }
 
   /**

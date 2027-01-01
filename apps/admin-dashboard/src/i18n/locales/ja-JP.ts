@@ -439,6 +439,8 @@ const jaJP: Messages = {
     },
   },
   orders: {
+    partiallyRefunded: "一部返金済み",
+    cancelledNotice: "注文 {number} をキャンセルしました",
     stats: {
       pending: "未処理",
       preparing: "進行中",
@@ -553,6 +555,12 @@ const jaJP: Messages = {
       "このマーケット会計には、負担する屋台が未指定の返金があります。先にプラットフォーム管理者へ指定を依頼してください。",
   },
   scheduling: {
+    scheduleConflict: "シフトを登録できません：{reasons}",
+    conflictReason: {
+      overlapping_shifts: "勤務時間が重複しています",
+      insufficient_rest: "前の勤務からの休息が11時間未満です",
+      leave_conflict: "この日は承認済みの休暇です",
+    },
     title: "従業員シフト",
     calendar: "カレンダー表示",
     calendarView: {
@@ -702,7 +710,6 @@ const jaJP: Messages = {
       hours: "{hours}時間",
       color: "色",
       description: "説明",
-      isActive: "このテンプレートを有効化",
       namePlaceholder: "例：朝、夕方、夜",
       colorLabel: "カラータグ",
       descriptionPlaceholder: "シフトの説明...",
@@ -789,6 +796,9 @@ const jaJP: Messages = {
     },
   },
   swapRequests: {
+    replacement: "交代するスタッフ",
+    selectReplacement: "交代するスタッフを選択してください",
+    invalidReplacement: "このスタッフはこのシフトを引き受けられません",
     title: "シフト交換申請",
     create: "シフト交換申請",
     approve: "承認",
@@ -1151,6 +1161,15 @@ const jaJP: Messages = {
     cancelTitle: "予約をキャンセルする",
     confirmAction: "確認する",
     confirmTitle: "予約を確認する",
+    noShow: "来店なし",
+    complete: "完了",
+    noShowTitle: "来店なしにする",
+    noShowPrompt:
+      "このお客様は来店しませんでしたか？確保したテーブルは解放され、元に戻せません。",
+    noShowSuccess: "来店なしにしました",
+    noShowError: "来店なしにできませんでした",
+    completeSuccess: "予約を完了しました",
+    completeError: "予約を完了できませんでした",
   },
   waitingList: {
     emptyHint:
@@ -1246,6 +1265,13 @@ const jaJP: Messages = {
     cancelTitle: "キャンセル待ちリストをキャンセルする",
     expireAction: "期限切れ",
     expireTitle: "待機リストの期限切れ",
+    invalidPhone: "09で始まる10桁の携帯番号を入力してください",
+    alreadyJoined:
+      "この電話番号はすでに受付済みです（番号 {number}、{name}、{count}名）。追加していません。",
+    noTableFor: "{count}名が座れる空席がありません",
+    skipped: "スキップ: {list}",
+    overLargestTable:
+      "最大のテーブルは{count}名です。この人数は案内できない可能性があります。",
   },
   seating: {
     tableList: "テーブル一覧",
@@ -1412,6 +1438,22 @@ const jaJP: Messages = {
         dbQueryTime: "データベースクエリ時間",
       },
       recommendations: {
+        apiSlow:
+          "API の平均応答時間が長くなっています。改善を検討してください。",
+        apiErrorRate:
+          "API のエラー率が高くなっています。エラーログを確認して修正してください。",
+        dbSlow:
+          "データベースのクエリが遅くなっています。クエリの改善かインデックスの追加をしてください。",
+        dbSlowShare:
+          "遅いクエリの割合が高くなっています。クエリを見直してください。",
+        cacheHitRate:
+          "キャッシュのヒット率が低くなっています。キャッシュ方針と TTL を見直してください。",
+        cacheSize:
+          "キャッシュが大きくなっています。削除の仕組みを用意してください。",
+        criticalErrors:
+          "重大なエラーがあります。優先して修正し、監視アラートを設定してください。",
+        healthy:
+          "システムは良好に動作しています。現在の監視と保守を続けてください。",
         title: "最適化の推奨事項",
         loading: "パフォーマンスレポートを読み込み中...",
       },
@@ -1421,6 +1463,22 @@ const jaJP: Messages = {
       lastHour: "最後の1時間",
     },
     errors: {
+      types: {
+        api_error: "API エラー",
+        api_exception: "API 例外",
+        slow_request: "応答の遅延",
+        uptime_check_failed: "稼働チェック失敗",
+        database_error: "データベースエラー",
+        cache_performance: "キャッシュ性能",
+        health_check: "ヘルスチェック失敗",
+        memory_leak: "メモリ使用量が高い",
+        cpu_intensive: "CPU 使用量が高い",
+        auth_error: "認証エラー",
+        validation_error: "入力検証エラー",
+        timeout_error: "タイムアウト",
+        network_error: "ネットワークエラー",
+        unknown_error: "不明なエラー",
+      },
       title: "エラー分析",
       statistics: "エラータイプ統計",
       details: "エラー詳細",
@@ -2003,6 +2061,7 @@ const jaJP: Messages = {
       from: "開始日",
       to: "終了日",
       reset: "条件をクリア",
+      invalidRange: "終了日が開始日より前です。",
     },
     card: {
       guest: "ゲスト",
@@ -2054,6 +2113,7 @@ const jaJP: Messages = {
         "この店舗が出店している市場をフォローしているが、店舗はまだフォローしていないお客様にも届きます（お客様側で解除できます）。",
       submit: "確認して送信",
       sending: "送信中…",
+      urlInvalid: "リンクは https:// または / で始めてください",
     },
     quota: {
       remaining: "本日の残り {remaining} / {limit} 件",
@@ -2076,6 +2136,8 @@ const jaJP: Messages = {
       failed: "配信失敗",
       skipped: "スキップ",
       note: "到達人数は「人」、配信成功・失敗・スキップは「端末」の数です。スマートフォンを2台持つ方は2件になります。スキップはおもにお客様のサイレント時間帯です。",
+      noAudience:
+        "通知を受け取れる顧客がいないため、このメッセージは誰にも届いていません。",
     },
     history: {
       heading: "送信履歴",
@@ -2451,6 +2513,8 @@ const jaJP: Messages = {
     clearSearch: "検索をクリア",
   },
   auth: {
+    sessionExpired:
+      "ログインの有効期限が切れました。もう一度ログインしてください。未保存の内容は再入力が必要です。",
     oauth: {
       divider: "または次の方法でログイン",
       google: "Google でログイン",
@@ -2929,6 +2993,8 @@ const jaJP: Messages = {
         "この予約には {amount} が支払われており、返金されます。クレジットはお客様のカードに戻ります。現金はお客様に直接お返しください。",
       cancelRefundFailed:
         "予約はキャンセルされましたが、クレジットは返金されていません。「返金を再試行」を押してください。",
+      cancelConfirm: "この予約をキャンセルしますか？元に戻せません。",
+      noShowConfirm: "来店なしにしますか？元に戻せません。",
     },
     showAll: "すべての日付と状態を表示",
   },
@@ -3069,6 +3135,8 @@ const jaJP: Messages = {
   },
   leaves: {
     manage: {
+      typeCreated: "休暇種別を追加しました",
+      typeDeleted: "休暇種別を削除しました",
       types: "休暇種別",
       apply: "休暇申請",
       retry: "再試行",
@@ -3090,7 +3158,7 @@ const jaJP: Messages = {
       accrualAmount: "付与日数",
       requiresApproval: "承認が必要",
       save: "保存",
-      deleteConfirm: "この休暇種別を削除しますか？",
+      deleteConfirm: "休暇種別「{name}」を削除しますか？",
       createFailed: "休暇種別を追加できませんでした",
       deleteFailed: "休暇種別を削除できませんでした",
     },
@@ -3159,6 +3227,8 @@ const jaJP: Messages = {
       noticeTag: "届出",
     },
     messages: {
+      approveSuccess: "休暇申請を承認しました",
+      rejectSuccess: "休暇申請を却下しました",
       loadFailed: "休暇データの読み込みに失敗しました。",
       initFailed: "休暇データの初期化に失敗しました。",
       submitSuccess: "休暇申請が送信されました",
@@ -3294,9 +3364,31 @@ const jaJP: Messages = {
         "QRコードの生成に失敗しました。しばらくしてからお試しください",
       deleteSuccess: "テーブルを削除しました",
       deleteFailed: "テーブルの削除に失敗しました",
+      statusChanged: "テーブル{number}の状態を更新しました",
     },
   },
   cashier: {
+    pendingRefunds: {
+      title: "承認待ちの返金",
+      approve: "承認",
+      reject: "却下",
+      confirmApprove:
+        "注文 {number} の返金 {amount}（{method}）を承認しますか？元に戻せません。",
+      confirmApproveClosed:
+        "注文 {number} の返金 {amount}（{method}）を承認しますか？申請元のシフトは終了しているため、現金は「{register}」の現在のシフトから差し引かれます。",
+      needsShift:
+        "この現金は「{register}」から支払われます。先にそのレジのシフトを開始してください。",
+      confirmReject:
+        "注文 {number} の返金 {amount}（{method}）を却下しますか？",
+      approved: "返金を承認しました",
+      rejected: "返金を却下しました",
+      failed: "返金の処理に失敗しました。再読み込みしてお試しください。",
+    },
+    chooseRegister: "レジを選択",
+    chooseRegisterHint:
+      "複数のレジがシフト中です。先にレジを選択してください。",
+    removeDiscount: "割引を解除",
+    receiptPrinted: "レシートの印刷を送信しました",
     title: "レジ",
     subtitle: "注文の支払いと返金を処理",
     shift: "現在のシフト",
@@ -3458,6 +3550,14 @@ const jaJP: Messages = {
     countedCash: "数えた現金",
   },
   settings: {
+    validation: {
+      required: "この項目を入力してください。",
+      nonNegative: "0 以上の数値を入力してください。",
+      currencyStep: "金額は {step} の倍数にしてください。",
+      positiveInteger: "1 以上の整数を入力してください。",
+      percent: "0 から 100 の数値を入力してください。",
+      displayOrder: "0 から 1000 の整数を入力してください。",
+    },
     bookingSlots: {
       title: "予約の受付枠",
       subtitle: "予約できるサービスごとに、日付と時間帯の受付数を設定します。",
@@ -3832,7 +3932,7 @@ const jaJP: Messages = {
     },
     confirms: {
       resetDefaults:
-        "すべての設定をデフォルトにリセットしてもよろしいですか？この操作は取り消せません。",
+        "管理画面の設定を初期値に戻しますか？対象：表示言語、自動ログアウト、調理時間の通知と標準調理時間、注文の保存日数、テーブル設定、通知、セキュリティ。店舗情報、営業時間、通貨、タイムゾーン、税率、料金、注文受付の設定は変わりません。「保存」を押すと反映されます。",
       regenerateQR:
         "QRコードを再生成しますか？すでに印刷したQRコードは即座に無効になり、印刷し直す必要があります。",
       regenerateQRAction: "再生する",
@@ -4061,14 +4161,20 @@ const jaJP: Messages = {
       shareCodeGenerated: "新しいシェアコードが生成されました: {shareCode}",
       splitBillInDev: "割り勘は開発中です...",
       exportInDev: "レポートエクスポートは開発中です...",
+      exported: "レポートを書き出しました",
     },
     prompts: {
       enterShareCode: "グループシェアコードを入力してください:",
     },
     whatsappMessage:
       "一緒に注文しましょう！\nシェアコード: {shareCode}\nリンク: {shareUrl}",
+    finalizeNeedsItems: "まだ品目がないため、注文を完了できません。",
+    generateShareCodeConfirm:
+      "共有コードを発行すると新しいグループ注文が作成されます。続けますか？",
   },
   serviceView: {
+    claimRoleHint:
+      "配達の受け持ちは配膳スタッフのみです。ここでは配達待ちの注文を確認できます。",
     title: "サービスステーション",
     refresh: "更新",
     readyForDelivery: "配膳準備完了",
@@ -4106,6 +4212,13 @@ const jaJP: Messages = {
     actionFailed: "操作に失敗しました。もう一度お試しください。",
   },
   pos: {
+    cashOutOverTitle: "ドロワーの想定額を超えています",
+    cashOutOverMessage:
+      "出金 {amount} はドロワーの想定現金 {expected} を超えます。実行しますか？",
+    registerHasOpenShift:
+      "このレジはシフト中です。先にシフトを終了してください。",
+    drawerCountHint: "数えた金額の記録のみで、ドロワー残高は変わりません。",
+    orderNotFound: "注文が見つかりません。注文番号をご確認ください。",
     title: "POSシステム",
     subtitle: "総合POS管理システム",
     tabs: {
@@ -4189,7 +4302,7 @@ const jaJP: Messages = {
     operationType: "操作タイプ",
     cashIn: "入金",
     cashOut: "出金",
-    drawerCount: "ドロワーカウント",
+    drawerCount: "現金点検の記録",
     refund: "返金",
     description: "説明",
     descriptionPlaceholder: "説明を入力",
@@ -4208,12 +4321,13 @@ const jaJP: Messages = {
       maintenance: "メンテナンス",
     },
     transactionType: {
+      closing: "締め点検",
       opening: "シフト開始",
       sale: "売上",
       refund: "返金",
       cashIn: "入金",
       cashOut: "出金",
-      drawerCount: "ドロワーカウント",
+      drawerCount: "現金点検の記録",
     },
     alerts: {
       paymentSuccess: "支払い処理が完了しました",
@@ -4495,6 +4609,7 @@ const jaJP: Messages = {
         "削除した従業員はここに表示され、いつでも復帰させられます。",
     },
     modal: {
+      fullNameRequired: "氏名を入力してください",
       hourlyRateLabel: "時給（{symbol}、任意）",
       hourlyRateHint:
         "損益の人件費に使います。空欄の場合はシフトテンプレートの時給を使います。",
@@ -4559,6 +4674,7 @@ const jaJP: Messages = {
       createdSignIn: "従業員を追加しました。サインインは {url} から",
     },
     errors: {
+      usernameTaken: "このユーザー名はすでに使われています",
       hourlyRatePrecision: "時給がこの通貨の最小単位に合っていません。",
       saveFailed: "保存に失敗しました",
       resetFailed: "パスワードリセットに失敗しました",
@@ -5115,6 +5231,7 @@ const jaJP: Messages = {
       regenerateTitle: "テーブルの詳細を再生成",
       switchModeTitle: "スイッチモードテーブルの詳細",
     },
+    title: "テーブル詳細",
   },
   seatManagement: {
     title: "座席管理",
@@ -5169,6 +5286,9 @@ const jaJP: Messages = {
         "すべての座席のQRコードを再生成してもよろしいですか？",
       regenerateAllSuccess: "すべてのQRコードが再生成されました",
       printFailed: "座席QRコードの印刷準備に失敗しました",
+      numberTaken: "このテーブルには同じ座席番号があります。",
+      updateSuccess: "座席を更新しました",
+      deleteSuccess: "座席を削除しました",
     },
   },
   qrRotation: {
@@ -5282,6 +5402,7 @@ const jaJP: Messages = {
     update: "更新",
     createBtn: "作成",
     endBeforeStart: "終了日時は開始日時より後にしてください。",
+    requiredHint: "* の項目を入力し、割引値は 0 より大きくしてください。",
   },
   couponDistribute: {
     title: "クーポンを配布",
@@ -6071,6 +6192,8 @@ const jaJP: Messages = {
     bulkImportParsed: "{count}件の食材を解析済み、インポート準備完了",
     bulkImportParseError: "CSVデータの解析に失敗しました",
     bulkImportFailed: "食材のインポートに失敗しました",
+    recipeQuantityRequired: "0より大きい使用量を入力してください",
+    bulkImportNumberError: "{line}行目の「{column}」は数値ではありません",
     recipeSaveFailed: "レシピの保存に失敗しました",
     editRecipe: "レシピを編集",
     addIngredientToRecipe: "食材を追加",
@@ -6092,6 +6215,7 @@ const jaJP: Messages = {
       saved: "食材を保存しました",
       deleted: "「{name}」を削除しました",
       imported: "{count}件の食材を取り込みました",
+      recipeSaved: "レシピを保存しました",
       stockAdjusted: "在庫を更新しました",
     },
     saveFailed: "食材を保存できませんでした",
@@ -6149,6 +6273,8 @@ const jaJP: Messages = {
     loadFailed: "予測データを読み込めません",
     generateFailed: "予測を生成できません",
     ingredientLoadFailed: "食材予測データを読み込めません",
+    notEnoughData: "この期間は予測に必要なデータが不足しています。",
+    rangeOrderError: "開始日は終了日より後にできません。",
     emptyForecastHistory:
       "予測項目がありません。履歴を作るため、完了済み注文をさらに蓄積してください。",
     noSupplier: "仕入先なし",
@@ -6249,6 +6375,7 @@ const jaJP: Messages = {
     infoCachingDesc: "類似クエリを自動キャッシュしてAPIコストを節約",
     showKey: "表示",
     hideKey: "非表示",
+    providerTestFailed: "API キーまたはモデルが正しくありません",
   },
   productAnalytics: {
     title: "商品分析",
@@ -6258,7 +6385,7 @@ const jaJP: Messages = {
     loadError: "読み込み失敗",
     loadFailed: "商品分析データを読み込めませんでした",
     noData: "分析データなし",
-    noDataHint: "期間を選択してデータの読み込みをお待ちください",
+    noDataHint: "この期間の販売データはありません。期間を長くしてください。",
     trafficDrivers: "集客メニュー",
     trafficDriversDesc: "顧客を引き付ける人気メニュー",
     bestsellers: "ベストセラー",

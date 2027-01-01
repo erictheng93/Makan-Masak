@@ -147,6 +147,7 @@
 </template>
 
 <script setup lang="ts">
+import { markErrorHandled } from "@/utils/errorHandler";
 import { ref, watch } from "vue";
 import { Gauge, RefreshCw } from "@lucide/vue";
 import {
@@ -202,6 +203,7 @@ async function loadUsage() {
     events.value = eventPage.events;
     eventsTotal.value = eventPage.total;
   } catch (err: unknown) {
+    markErrorHandled(err);
     errorMessage.value = resolveUserFacingError(err, t, {
       fallbackKey: "usage.loadError",
     }).message;

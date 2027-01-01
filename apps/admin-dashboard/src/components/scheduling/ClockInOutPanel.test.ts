@@ -165,3 +165,20 @@ describe("ClockInOutPanel", () => {
     );
   });
 });
+
+it("shows worked hours with one decimal", async () => {
+  vi.mocked(schedulingService.getSchedules).mockResolvedValue({
+    data: [
+      schedule({
+        clockInTime: "2026-09-04T01:00:00.000Z",
+        clockOutTime: "2026-09-04T01:00:01.000Z",
+        actualHours: 0.0003822222222222222,
+      }),
+    ],
+  } as never);
+  const wrapper = mountPanel();
+  await flushPromises();
+
+  expect(wrapper.text()).toContain("0.0 clockInOut.hoursUnit");
+  expect(wrapper.text()).not.toContain("0.00038");
+});

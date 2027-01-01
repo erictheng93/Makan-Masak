@@ -72,6 +72,7 @@ vi.mock("vue-toastification", () => ({
 }));
 
 vi.mock("vue-router", () => ({
+  onBeforeRouteLeave: vi.fn(),
   useRoute: vi.fn(),
   useRouter: vi.fn(),
 }));

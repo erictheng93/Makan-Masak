@@ -267,7 +267,7 @@ export function useEmployeeList() {
     if (form.role === null) {
       throw new Error("A role must be selected before creating an employee");
     }
-    await api.post("/users", {
+    const response = await api.post("/users", {
       username: form.username,
       password: form.password,
       fullName: form.fullName,
@@ -276,7 +276,10 @@ export function useEmployeeList() {
       role: form.role,
       ...wagePayload(form),
     });
-    await fetchUsers();
+    const created = response.data?.data as ApiUser | undefined;
+    if (created?.id) users.value = [...users.value, mapApiUser(created)];
+    // Re-read behind the new row, after any read that started before it.
+    void (fetchUsersPromise ?? Promise.resolve()).then(fetchUsers);
   };
 
   /** Gives a new employee their leave balances. */
@@ -363,6 +366,7 @@ export function useEmployeeList() {
     await api.delete(`/users/${userId}`);
     // The archived tab re-reads its own list whenever it is opened.
     users.value = users.value.filter((u) => u.id !== userId);
+    return true; // useAsyncAction reads undefined as "did not run"
   };
 
   /** Rehire: put an archived employee back on the active roster. */
@@ -370,6 +374,7 @@ export function useEmployeeList() {
     await api.post(`/users/${userId}/restore`);
     archivedUsers.value = archivedUsers.value.filter((u) => u.id !== userId);
     void fetchUsers(); // the restored row's status comes from the server
+    return true;
   };
 
   return {

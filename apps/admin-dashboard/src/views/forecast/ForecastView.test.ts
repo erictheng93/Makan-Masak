@@ -179,6 +179,66 @@ describe("ForecastView", () => {
     expect(wrapper.find("forecast-alerts-stub").exists()).toBe(false);
   });
 
+  const setStartDate = async (
+    wrapper: ReturnType<typeof mountView>,
+    value: string,
+  ) => {
+    wrapper
+      .findComponent({ name: "ForecastDatePicker" })
+      .vm.$emit("update:startDate", value);
+    await flushPromises();
+  };
+
+  it("drops a slow reply for a range no longer selected", async () => {
+    let releaseOld!: (value: unknown) => void;
+    api.getForecast.mockImplementationOnce(
+      () => new Promise((resolve) => (releaseOld = resolve)),
+    );
+    const wrapper = mountView();
+    await setStartDate(wrapper, "2026-02-01");
+    releaseOld(forecast([{ menuItemId: 1 }]));
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="forecast-empty"]').exists()).toBe(true);
+    expect(wrapper.find("forecast-table-stub").exists()).toBe(false);
+  });
+
+  it("drops a slow ingredient reply too", async () => {
+    modules.inventory = true;
+    let releaseOld!: (value: unknown) => void;
+    api.getIngredientForecast.mockImplementationOnce(
+      () => new Promise((resolve) => (releaseOld = resolve)),
+    );
+    api.getIngredientForecast.mockResolvedValue([]);
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper
+      .get('[data-testid="forecast-ingredient-tab"]')
+      .trigger("click");
+    await setStartDate(wrapper, "2026-02-01");
+    releaseOld([{ ingredients: [{ ingredientId: 1 }] }]);
+    await flushPromises();
+
+    expect(wrapper.find("ingredient-forecast-table-stub").exists()).toBe(false);
+  });
+
+  it("says there is not enough data instead of success, until the range moves", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.findAll("button").at(1)!.trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("forecast.notEnoughData");
+    expect(wrapper.text()).not.toContain("forecast.generated");
+
+    api.getForecast.mockResolvedValue(forecast([{ menuItemId: 1 }]));
+    await wrapper.findAll("button").at(1)!.trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("forecast.generated");
+
+    await setStartDate(wrapper, "2026-02-01");
+    expect(wrapper.text()).not.toContain("forecast.generated");
+  });
+
   it("shows an accuracy load failure with a retry instead of no data", async () => {
     api.getAccuracy.mockRejectedValueOnce(new Error("offline"));
     api.getAccuracy.mockResolvedValue([]);

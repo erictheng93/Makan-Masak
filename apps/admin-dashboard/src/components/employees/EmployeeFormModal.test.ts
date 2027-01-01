@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import EmployeeFormModal from "./EmployeeFormModal.vue";
 
+const confirm = vi.hoisted(() => vi.fn());
 vi.mock("@/i18n", () => ({
   useI18n: () => ({ t: (key: string) => key }),
+}));
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
+  useConfirmModal: () => ({ confirm }),
 }));
 
 function mountModal(props: Record<string, unknown> = {}) {
@@ -22,6 +26,7 @@ async function fillCreate(
   const [username, pw] = wrapper.findAll("input");
   await username.setValue("newbie");
   await pw.setValue(password);
+  await wrapper.get("#employee-fullName").setValue("New Hire");
   await wrapper.find("select").setValue("3");
 }
 
@@ -43,6 +48,36 @@ describe("EmployeeFormModal", () => {
     await wrapper.find("form").trigger("submit");
     expect(wrapper.emitted("save")).toHaveLength(1);
     expect(wrapper.emitted("save")![0][1]).toBe(false);
+  });
+
+  it("asks for the full name before sending", async () => {
+    const wrapper = mountModal();
+    await fillCreate(wrapper, "QaTemp@2026xyz");
+    await wrapper.get("#employee-fullName").setValue("  ");
+    await wrapper.find("form").trigger("submit");
+
+    expect(wrapper.emitted("save")).toBeUndefined();
+    expect(wrapper.get('[data-testid="error-fullName"]').text()).toBe(
+      "users.modal.fullNameRequired",
+    );
+  });
+
+  it("asks before dropping typed text", async () => {
+    confirm.mockReset().mockResolvedValue(false);
+    const wrapper = mountModal();
+    const cancel = () =>
+      wrapper.get('button[type="button"].btn-secondary').trigger("click");
+
+    await cancel();
+    await flushPromises();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(wrapper.emitted("close")).toHaveLength(1);
+
+    await wrapper.get("#employee-username").setValue("newbie");
+    await cancel();
+    await flushPromises();
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(wrapper.emitted("close")).toHaveLength(1);
   });
 
   it("renders server field errors under the matching fields", () => {

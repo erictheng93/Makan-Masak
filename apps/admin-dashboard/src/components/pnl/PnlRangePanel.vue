@@ -1,5 +1,5 @@
 <template>
-  <div data-testid="pnl-range" class="space-y-6">
+  <div data-testid="pnl-range" class="space-y-6" :aria-busy="isLoading">
     <div class="pnl-noprint ui-toolbar">
       <label class="flex items-center gap-2 text-sm">
         {{ t("dailyPnl.range.from") }}
@@ -56,7 +56,11 @@
       @retry="load()"
     />
 
-    <template v-else>
+    <div
+      v-else
+      class="space-y-6 transition-opacity"
+      :class="isLoading && 'opacity-60'"
+    >
       <section data-testid="pnl-range-totals" class="ui-panel p-4 sm:p-6">
         <h2 class="text-base font-semibold">
           {{ t("dailyPnl.range.totals") }}
@@ -224,7 +228,7 @@
           </table>
         </div>
       </section>
-    </template>
+    </div>
   </div>
 </template>
 
@@ -237,9 +241,8 @@ import {
   pnlService,
   type PnlRange,
 } from "@/services/pnlService";
-import { extractApiErrorCode } from "@/utils/errorHandler";
+import { extractApiErrorCode, markErrorHandled } from "@/utils/errorHandler";
 import {
-  PNL_RANGE_DEFAULT_DAYS,
   PNL_STATUS_BADGE,
   pnlStatus,
   pnlStatusLabel,
@@ -264,14 +267,17 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const isCompact = useIsCompactViewport();
 
-const to = ref(props.today);
-const from = ref(shiftDay(props.today, 1 - PNL_RANGE_DEFAULT_DAYS));
+const from = defineModel<string>("from", { required: true });
+const to = defineModel<string>("to", { required: true });
 const range = ref<PnlRange | null>(null);
 const isLoading = ref(false);
 const invalid = ref(false);
 const clamped = ref(false);
 
-watch(range, (value) => emit("loaded", value));
+// Export and print are off while the figures shown are being replaced.
+watch([range, isLoading], () =>
+  emit("loaded", isLoading.value ? null : range.value),
+);
 
 const money = (cents: number) =>
   formatPnlMoney(cents, range.value?.currency ?? "TWD");
@@ -341,7 +347,6 @@ let justClamped = false;
 
 async function load(): Promise<void> {
   const token = ++loadToken;
-  range.value = null;
   invalid.value = false;
   isLoading.value = true;
   try {
@@ -352,7 +357,9 @@ async function load(): Promise<void> {
     );
     if (token === loadToken) range.value = result;
   } catch (cause) {
+    markErrorHandled(cause);
     if (token === loadToken) {
+      range.value = null;
       invalid.value = extractApiErrorCode(cause) === "PNL_RANGE_INVALID";
     }
   } finally {

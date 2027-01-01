@@ -51,6 +51,7 @@
         :aria-label="t('a11y.notifications')"
         :title="t('a11y.notifications')"
         class="btn-ghost btn-icon relative"
+        data-notification-toggle
         @click="$emit('toggle-notifications')"
       >
         <Bell class="h-5 w-5" />

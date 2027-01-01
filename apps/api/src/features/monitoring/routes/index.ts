@@ -484,7 +484,7 @@ app.get(
           })),
       },
 
-      recommendations: generateRecommendations(metrics),
+      ...generateRecommendations(metrics),
     };
 
     return c.json({
@@ -506,23 +506,31 @@ interface MetricsSummary {
   errorMetrics: { criticalErrors: number };
 }
 
-function generateRecommendations(metrics: MetricsSummary): string[] {
+function generateRecommendations(metrics: MetricsSummary) {
   const recommendations: string[] = [];
+  const recommendationCodes: string[] = [];
+  const add = (code: string, text: string) => {
+    recommendationCodes.push(code);
+    recommendations.push(text);
+  };
 
   if (metrics.apiMetrics.averageResponseTime > 1000) {
-    recommendations.push(
+    add(
+      "apiSlow",
       "Consider optimizing API response time - current average is high",
     );
   }
 
   if (metrics.apiMetrics.errorRate > 0.05) {
-    recommendations.push(
+    add(
+      "apiErrorRate",
       "API error rate is high - check error logs and fix common issues",
     );
   }
 
   if (metrics.databaseMetrics.averageQueryTime > 500) {
-    recommendations.push(
+    add(
+      "dbSlow",
       "Database query time is slow - optimize slow queries or add indexes",
     );
   }
@@ -531,37 +539,39 @@ function generateRecommendations(metrics: MetricsSummary): string[] {
     metrics.databaseMetrics.slowQueryCount >
     metrics.databaseMetrics.queryCount * 0.1
   ) {
-    recommendations.push(
+    add(
+      "dbSlowShare",
       "High percentage of slow queries - review and optimize database queries",
     );
   }
 
   if (metrics.cacheMetrics.hitRate < 0.6) {
-    recommendations.push(
+    add(
+      "cacheHitRate",
       "Cache hit rate is low - review cache strategy and TTL settings",
     );
   }
 
   if (metrics.cacheMetrics.totalSize > 100 * 1024 * 1024) {
     // 100MB
-    recommendations.push(
-      "Cache size is large - implement cache cleanup strategy",
-    );
+    add("cacheSize", "Cache size is large - implement cache cleanup strategy");
   }
 
   if (metrics.errorMetrics.criticalErrors > 0) {
-    recommendations.push(
+    add(
+      "criticalErrors",
       "Critical errors present - prioritize fixing and set up monitoring alerts",
     );
   }
 
   if (recommendations.length === 0) {
-    recommendations.push(
+    add(
+      "healthy",
       "System is performing well - continue current monitoring and maintenance practices",
     );
   }
 
-  return recommendations;
+  return { recommendations, recommendationCodes };
 }
 
 export default app;

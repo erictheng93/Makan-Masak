@@ -108,7 +108,9 @@
 
       <ul
         v-else-if="compact"
-        class="divide-y divide-ios-separator border-t border-ios-separator"
+        class="divide-y divide-ios-separator border-t border-ios-separator transition-opacity"
+        :class="isLoading && 'opacity-60'"
+        :aria-busy="isLoading"
         data-testid="coupon-cards"
       >
         <li
@@ -138,9 +140,15 @@
             <button
               type="button"
               class="btn-secondary btn-sm"
+              :disabled="statsPending === coupon.id"
+              :aria-busy="statsPending === coupon.id"
               @click="viewCouponStats(coupon)"
             >
-              {{ t("coupons.actions.stats") }}
+              {{
+                statsPending === coupon.id
+                  ? t("common.loading")
+                  : t("coupons.actions.stats")
+              }}
             </button>
             <button
               type="button"
@@ -180,7 +188,12 @@
         </li>
       </ul>
 
-      <div v-else class="ui-table-scroll">
+      <div
+        v-else
+        class="ui-table-scroll transition-opacity"
+        :class="isLoading && 'opacity-60'"
+        :aria-busy="isLoading"
+      >
         <table>
           <thead>
             <tr>
@@ -256,9 +269,15 @@
                   <button
                     type="button"
                     class="btn-ghost btn-sm"
+                    :disabled="statsPending === coupon.id"
+                    :aria-busy="statsPending === coupon.id"
                     @click="viewCouponStats(coupon)"
                   >
-                    {{ t("coupons.actions.stats") }}
+                    {{
+                      statsPending === coupon.id
+                        ? t("common.loading")
+                        : t("coupons.actions.stats")
+                    }}
                   </button>
                   <button
                     type="button"
@@ -488,6 +507,7 @@ const fetchCoupons = async () => {
       pagination: body.pagination,
     };
   } catch (error) {
+    markErrorHandled(error); // shown by LoadError
     if (request !== latestFetch) return;
     loadError.value = true;
     console.error("Failed to fetch coupons:", error);
@@ -550,6 +570,27 @@ const patchCoupon = (id: Coupon["id"], patch: Partial<Coupon>) => {
   };
 };
 
+// Show a new coupon from the reply when it belongs on the page being read;
+// the list is newest first.
+const insertCoupon = (coupon: Coupon | undefined) => {
+  if (!coupon?.id || !couponsData.value || currentPage.value !== 1) return;
+  const { search, status, discountType } = filters.value;
+  const needle = search.toLowerCase();
+  if (status && status !== getCouponStatus(coupon)) return;
+  if (discountType && discountType !== coupon.discountType) return;
+  if (
+    needle &&
+    !coupon.name.toLowerCase().includes(needle) &&
+    !coupon.code.toLowerCase().includes(needle)
+  )
+    return;
+  const others = couponsData.value.data.filter((c) => c.id !== coupon.id);
+  couponsData.value = {
+    data: [coupon, ...others].slice(0, pageSize),
+    pagination: { total: couponsData.value.pagination.total + 1 },
+  };
+};
+
 const undoToast = useUndoToast();
 
 const saveAction = useAsyncAction(
@@ -564,8 +605,11 @@ const saveAction = useAsyncAction(
         if (updated?.id === editing.id) patchCoupon(editing.id, updated);
         else void fetchCoupons();
       } else {
-        await rows.track(() => api.post("/coupons", couponData));
-        void fetchCoupons();
+        const res = await rows.track(() =>
+          api.post<Coupon>("/coupons", couponData),
+        );
+        insertCoupon(res?.data?.data);
+        void fetchCoupons(); // the server settles page and order
       }
     } catch (error) {
       if (extractApiErrorCode(error) !== "COUPON_CODE_EXISTS") throw error;
@@ -600,8 +644,10 @@ const closeDistributeModal = () => {
   distributingCoupon.value = null;
 };
 
+const statsPending = ref<Coupon["id"] | null>(null);
 const viewCouponStats = async (coupon: Coupon) => {
   try {
+    statsPending.value = coupon.id;
     const response = await api.get<{
       coupon: Coupon;
       stats: CouponDetailStats;
@@ -611,6 +657,8 @@ const viewCouponStats = async (coupon: Coupon) => {
     showStatsModal.value = true;
   } catch {
     toast.error(t("coupons.messages.statsFailed"));
+  } finally {
+    statsPending.value = null;
   }
 };
 

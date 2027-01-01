@@ -345,4 +345,58 @@ describe("ReviewsView", () => {
       true,
     );
   });
+
+  it("shows only the newest filter's rows when an older reply lands last", async () => {
+    const wrapper = await mountView();
+    let resolveOld!: (value: ReviewListResult) => void;
+    list
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (resolveOld = resolve)),
+      )
+      .mockResolvedValueOnce(listResult([review({ customerName: "新" })]));
+
+    await wrapper
+      .get('[data-testid="reviews-filter-rating-1"]')
+      .trigger("click");
+    expect(wrapper.get("ul").attributes("aria-busy")).toBe("true");
+    await wrapper
+      .get('[data-testid="reviews-filter-rating-5"]')
+      .trigger("click");
+    await flushPromises();
+    resolveOld(listResult([review({ customerName: "舊" })]));
+    await flushPromises();
+
+    const card = wrapper.get('[data-testid="review-card"]');
+    expect(card.text()).toContain("新");
+    expect(card.text()).not.toContain("舊");
+  });
+
+  it("does not leave unfiltered rows under a filter that failed to load", async () => {
+    const wrapper = await mountView();
+    list.mockRejectedValueOnce(new Error("boom"));
+
+    await wrapper
+      .get('[data-testid="reviews-filter-rating-4"]')
+      .trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="reviews-list-error"]').exists()).toBe(
+      true,
+    );
+    expect(wrapper.findAll('[data-testid="review-card"]')).toHaveLength(0);
+  });
+
+  it("says when the end date is before the start date", async () => {
+    const wrapper = await mountView();
+    await wrapper
+      .get('[data-testid="reviews-filter-from"]')
+      .setValue("2026-10-05");
+    await wrapper
+      .get('[data-testid="reviews-filter-to"]')
+      .setValue("2026-10-01");
+
+    expect(wrapper.get('[data-testid="reviews-range-invalid"]').text()).toBe(
+      "結束日期早於開始日期。",
+    );
+  });
 });

@@ -334,18 +334,22 @@ watch([searchQuery, roleFilter, statusFilter, roster], () => {
 // Figures that help today; the counts per role sit in the role filter.
 const rosterStats = computed(() => {
   const staff = props.usersWithStatus ?? [];
+  // A failed load knows nothing, which is not the same as zero people.
+  const unknown = Boolean(props.loadError) && !staff.length;
+  const count = (of: (u: EmployeeWithStatus) => unknown) =>
+    unknown ? "—" : staff.filter(of).length;
   return [
     {
       label: t("employees.attendance.totalActive"),
-      value: staff.filter((u) => u.status === "active").length,
+      value: count((u) => u.status === "active"),
     },
     {
       label: t("employees.stats.currentlyWorking"),
-      value: staff.filter((u) => u.clockInStatus?.isClockedIn).length,
+      value: count((u) => u.clockInStatus?.isClockedIn),
     },
     {
       label: t("employees.stats.onLeaveToday"),
-      value: staff.filter((u) => u.leaveStatus?.isOnLeave).length,
+      value: count((u) => u.leaveStatus?.isOnLeave),
     },
   ];
 });

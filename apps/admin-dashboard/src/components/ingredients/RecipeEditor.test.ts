@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { config, mount } from "@vue/test-utils";
+import { config, flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import RecipeEditor from "./RecipeEditor.vue";
 import type { RecipeEntryResponse } from "@makanmasak/shared-types";
@@ -55,6 +55,40 @@ describe("RecipeEditor", () => {
     expect(save.attributes("disabled")).toBeDefined();
     await save.trigger("click");
     expect(wrapper.emitted("save")).toBeUndefined();
+  });
+
+  it("flags a quantity of 0 beside the field instead of sending it", async () => {
+    const wrapper = mountEditor({
+      initialEntries: [{ ...entry(), quantityPerServing: 0 }],
+    });
+
+    await wrapper.findAll("button").at(-1)!.trigger("click");
+
+    expect(wrapper.emitted("save")).toBeUndefined();
+    expect(wrapper.text()).toContain("ingredients.recipeQuantityRequired");
+    expect(wrapper.get("#recipe-quantity-1").attributes("aria-invalid")).toBe(
+      "true",
+    );
+  });
+
+  it("moves focus to the quantity of an added ingredient", async () => {
+    const wrapper = mount(RecipeEditor, {
+      attachTo: document.body,
+      props: {
+        menuItemId: 10,
+        menuItemName: "Fried rice",
+        initialEntries: [],
+        availableIngredients: [
+          { id: 7, name: "Egg", unit: "pc", category: null },
+        ] as never,
+      },
+    });
+    await wrapper.get("#recipe-search").setValue("egg");
+    await wrapper.get("ul button").trigger("click");
+    await flushPromises();
+
+    expect(document.activeElement?.id).toBe("recipe-quantity-7");
+    wrapper.unmount();
   });
 
   it("emits the entered rows on save when idle", async () => {

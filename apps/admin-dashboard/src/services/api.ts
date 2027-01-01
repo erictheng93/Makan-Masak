@@ -87,9 +87,9 @@ export function createAdminAuthFailureHandler() {
     loginRedirectRequested = true;
     // Carry the current page across so a mid-session 401 does not silently
     // relocate the user to their role's landing page once they log back in.
-    location.assign(
-      loginUrlFor(`${location.pathname}${location.search ?? ""}`),
-    );
+    const url = loginUrlFor(`${location.pathname}${location.search ?? ""}`);
+    // The login page says why they are there; a normal logout carries no flag.
+    location.assign(`${url}${url.includes("?") ? "&" : "?"}reason=expired`);
   };
 }
 

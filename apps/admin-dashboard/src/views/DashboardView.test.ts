@@ -190,4 +190,17 @@ describe("DashboardView", () => {
     expect(waiting.text()).toContain("dashboard.waitingOrders");
     expect(waiting.text()).toContain("3");
   });
+
+  it("sends the waiting-list shortcut to the waiting list", () => {
+    const wrapper = shallowMount(DashboardView);
+    const { quickLinks } = wrapper.vm as unknown as {
+      quickLinks: Array<{ to: string; label: string }>;
+    };
+
+    expect(quickLinks).toContainEqual({
+      to: "/dashboard/seating/waiting-list",
+      label: "dashboard.waitingManagement",
+    });
+    wrapper.unmount();
+  });
 });

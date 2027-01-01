@@ -138,3 +138,76 @@ describe("SchedulingTab remove shift", () => {
     expect(grid().props("schedules")).toHaveLength(1);
   });
 });
+
+const morning = {
+  id: 1,
+  name: "Morning",
+  startTime: "09:00",
+  endTime: "17:00",
+};
+const gridOf = (wrapper: ReturnType<typeof shallowMount>) =>
+  wrapper.findComponent({ name: "SchedulingCalendarGrid" });
+
+describe("SchedulingTab calendar rows", () => {
+  it("hides cancelled shifts and keeps a row for a deleted template", async () => {
+    vi.mocked(schedulingService.getShiftTemplates).mockResolvedValueOnce([
+      morning,
+    ] as never);
+    vi.mocked(schedulingService.getSchedules).mockResolvedValueOnce({
+      data: [
+        {
+          id: 1,
+          employeeId: "u1",
+          workDate: "2026-01-01",
+          status: "cancelled",
+        },
+        {
+          id: 2,
+          employeeId: "u1",
+          workDate: "2026-01-01",
+          shiftTemplateId: 9,
+          shiftTemplate: { ...morning, id: 9, name: "Gone" },
+        },
+      ],
+    } as never);
+    const wrapper = shallowMount(SchedulingTab);
+    await flushPromises();
+
+    expect(gridOf(wrapper).props("schedules")).toEqual([
+      expect.objectContaining({ id: 2 }),
+    ]);
+    expect(gridOf(wrapper).props("shiftTemplates")).toEqual([
+      expect.objectContaining({ id: 1 }),
+      expect.objectContaining({ id: 9, isActive: false }),
+    ]);
+  });
+
+  it("ignores a slow answer for a week that is no longer shown", async () => {
+    vi.mocked(schedulingService.getShiftTemplates).mockResolvedValue([
+      morning,
+    ] as never);
+    const week = (id: number) => ({
+      data: [{ id, employeeId: "u1", workDate: "2026-01-01" }],
+    });
+    let answer!: (value: never) => void;
+    vi.mocked(schedulingService.getSchedules)
+      .mockReset()
+      .mockResolvedValueOnce(week(1) as never);
+    const wrapper = shallowMount(SchedulingTab);
+    await flushPromises();
+
+    vi.mocked(schedulingService.getSchedules)
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      .mockResolvedValueOnce(week(3) as never);
+    await wrapper.get('[data-testid="nav-next"]').trigger("click");
+    await flushPromises();
+    await wrapper.get('[data-testid="nav-prev"]').trigger("click");
+    await flushPromises();
+    answer(week(2) as never);
+    await flushPromises();
+
+    expect(gridOf(wrapper).props("schedules")).toEqual([
+      expect.objectContaining({ id: 3 }),
+    ]);
+  });
+});

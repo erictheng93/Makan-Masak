@@ -89,7 +89,14 @@
         <p v-if="!hasFilters">{{ t("auditLog.emptyHint") }}</p>
       </div>
 
-      <template v-else>
+      <!-- The old rows stay while the next ones load, marked as stale. -->
+      <div
+        v-else
+        data-testid="audit-list"
+        :aria-busy="isLoading"
+        class="transition-opacity"
+        :class="{ 'opacity-50': isLoading }"
+      >
         <section v-for="day in days" :key="day.date">
           <h2
             data-testid="audit-day"
@@ -148,7 +155,7 @@
             </li>
           </ul>
         </section>
-      </template>
+      </div>
 
       <nav
         v-if="!isLoading && !errorMessage && (page > 1 || hasMore)"

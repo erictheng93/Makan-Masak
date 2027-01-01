@@ -184,3 +184,20 @@ describe("CategoryPanel compact (phone)", () => {
     expect(wrapper.emitted("delete-category")?.[0]).toEqual([categories[1]]);
   });
 });
+
+it("reorders with buttons, without dragging", async () => {
+  const wrapper = mountPanel([
+    buildCategory({ id: 1 }),
+    buildCategory({ id: 2 }),
+  ]);
+  expect(
+    wrapper.get('[data-testid="category-up-1"]').attributes("disabled"),
+  ).toBeDefined();
+
+  await wrapper.get('[data-testid="category-down-1"]').trigger("click");
+
+  expect(wrapper.emitted("reorder")?.[0]?.[0]).toEqual([
+    expect.objectContaining({ id: 2 }),
+    expect.objectContaining({ id: 1 }),
+  ]);
+});

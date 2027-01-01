@@ -50,6 +50,13 @@
           </option>
         </select>
       </div>
+      <p
+        v-if="!canClaim"
+        data-testid="delivery-role-hint"
+        class="px-4 pb-2 text-sm text-ios-secondary"
+      >
+        {{ t("serviceView.claimRoleHint") }}
+      </p>
 
       <div v-if="!ordersLoaded" class="space-y-3 p-4" aria-busy="true">
         <div v-for="n in 3" :key="n" class="ui-skeleton h-28" />
@@ -133,7 +140,7 @@
           </div>
           <div class="flex flex-col gap-2 sm:w-48">
             <button
-              v-if="order.status === 'ready' && !order.localPhase"
+              v-if="canClaim && order.status === 'ready' && !order.localPhase"
               type="button"
               class="btn-primary btn-lg"
               :disabled="rowWrites.isPending(order.id)"
@@ -148,6 +155,7 @@
             </button>
             <button
               v-else-if="
+                canDeliver &&
                 order.localPhase === 'delivering' &&
                 order.assignedTo === String(authStore.user?.id)
               "
@@ -242,6 +250,7 @@ import { useI18n } from "@/i18n";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import { useRowWrites } from "@/composables/useRowWrites";
 import { useAuthStore } from "@/stores/auth";
+import { ROLE_STATUS_PERMISSIONS } from "@makanmasak/shared-types";
 import { api, unwrapApiData } from "@/services/api";
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
 import { useLiveOrderRefresh } from "@/composables/useLiveOrderRefresh";
@@ -290,6 +299,13 @@ const now = ref(Date.now());
 const ordersLoaded = ref(false);
 const loadFailed = ref(false);
 const rowWrites = useRowWrites<string>();
+// POST /orders/:id/delivery-claim is requireRole([0, 3]).
+const canClaim = computed(() => [0, 3].includes(authStore.user?.role ?? -1));
+const canDeliver = computed(() =>
+  Boolean(
+    ROLE_STATUS_PERMISSIONS[authStore.user?.role ?? -1]?.includes("delivered"),
+  ),
+);
 const selectedTable = ref("");
 const todayDelivered = ref(0);
 const deliveryEfficiency = ref(0);

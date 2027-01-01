@@ -44,6 +44,7 @@ const asNumberArray = (value: unknown): number[] | undefined =>
 export interface QueueItem {
   id: string;
   queueNumber: number;
+  queueDisplay: string;
   restaurantId: string;
   customerName: string | null;
   customerPhone?: string; // 修改欄位名稱
@@ -131,6 +132,9 @@ function mapQueueItem(entry: QueueRecord): QueueItem {
   return {
     id: asString(entry.id ?? entry.queueId),
     queueNumber: asNumber(entry.queueNumber),
+    queueDisplay:
+      asString(entry.queueDisplay) ||
+      `${asString(entry.queueLetter)}${asNumber(entry.queueNumber)}`,
     restaurantId: asString(entry.restaurantId),
     customerName:
       typeof entry.customerName === "string" ? entry.customerName : null,
@@ -260,6 +264,8 @@ export const queueService = {
       estimatedWaitMinutes: number;
       currentPosition: number;
       checkInCode: string;
+      queueDisplay?: string;
+      alreadyJoined?: boolean;
     }>
   > {
     const response = await apiClient.post<{
@@ -268,6 +274,8 @@ export const queueService = {
       estimatedWaitMinutes: number;
       currentPosition: number;
       checkInCode: string;
+      queueDisplay?: string;
+      alreadyJoined?: boolean;
     }>("/queue/join", data);
     return response.data;
   },
@@ -316,6 +324,7 @@ export const queueService = {
     success: boolean;
     data?: QueueItem;
     error?: string;
+    skipped?: Array<{ queueDisplay: string; partySize: number }>;
   }> {
     const response = await apiClient.post(
       `/queue/${restaurantId}/call-next`,
@@ -331,6 +340,11 @@ export const queueService = {
       success: payload.success,
       error,
       data: isRecord(payload.data) ? mapQueueItem(payload.data) : undefined,
+      skipped: isRecord(payload.data)
+        ? (payload.data.skipped as
+            | Array<{ queueDisplay: string; partySize: number }>
+            | undefined)
+        : undefined,
     };
   },
 

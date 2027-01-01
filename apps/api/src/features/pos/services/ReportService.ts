@@ -120,6 +120,29 @@ export class ReportService {
       const cardSales = amountFromCents(shift.cardSalesCents) ?? 0;
       const digitalSales = amountFromCents(shift.digitalSalesCents) ?? 0;
 
+      // 本班收到的款：一般 POS 收款把班次記在 metadata.pos.shiftId，市集收銀台
+      // 記在 metadata 最外層。開班前下的單在本班收款也要算進來。
+      // 每次重建：.limit() 會改到 builder 本身。
+      const paidInShift = () =>
+        this.db
+          .select({ orderId: paymentTransactions.orderId })
+          .from(paymentTransactions)
+          .where(
+            and(
+              eq(paymentTransactions.restaurantId, restaurantId),
+              gte(paymentTransactions.createdAt, startedAt),
+              sql`COALESCE(json_extract(${paymentTransactions.metadata}, '$.pos.shiftId'), CASE WHEN json_extract(${paymentTransactions.metadata}, '$.source') = 'pos_market_checkout' THEN json_extract(${paymentTransactions.metadata}, '$.shiftId') END) = ${shiftId}`,
+              inArray(paymentTransactions.status, [
+                "paid",
+                "refunded",
+                "partial_refunded",
+              ]),
+            ),
+          );
+      // 舊資料沒有記班次：本班有銷售額卻連不到任何收款時，退回以下單時間認定。
+      const [linkedPayment] = await paidInShift().limit(1);
+      const isLegacyShift = !linkedPayment && (shift.totalSalesCents ?? 0) > 0;
+
       const [orderStats] = await this.db
         .select({
           totalOrders: sql<number>`COUNT(*)`,
@@ -140,8 +163,13 @@ export class ReportService {
             // created_at_ms 是 timestamp_ms 欄位，交給 gte/lte 由 Drizzle 把
             // Date 轉成整數毫秒。先前手寫 sql`${orders.createdAt} >= ${startedAt}`
             // 會把 Date 物件原封不動綁進去，D1 直接回 D1_TYPE_ERROR。
-            gte(orders.createdAt, startedAt),
-            lte(orders.createdAt, endedAt),
+            // IN 子查詢讓分次付款的同一張單只算一次。
+            isLegacyShift
+              ? and(
+                  gte(orders.createdAt, startedAt),
+                  lte(orders.createdAt, endedAt),
+                )
+              : inArray(orders.id, paidInShift()),
             // 班次營收同樣只算收到錢的單，否則交班對帳會把沒結帳、
             // 已取消的單當成應收現金 (#354)。部分退款的單仍有收入。
             revenueReportableOrder(),

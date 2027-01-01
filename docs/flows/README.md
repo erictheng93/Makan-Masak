@@ -55,6 +55,7 @@
 | 營運管理流程 | [06-merchant-operations-management.md](./06-merchant-operations-management.md) |
 | 人事流程 | [07-merchant-workforce.md](./07-merchant-workforce.md) |
 | 分析與設定 | [08-merchant-analytics-and-settings.md](./08-merchant-analytics-and-settings.md) |
+| 店主流程與按鈕總表（所有頁面的每個按鈕） | [17-merchant-owner-controls.md](./17-merchant-owner-controls.md) |
 
 ### 現場作業（Kitchen · Service · Cashier，role 2／3／4）
 

@@ -230,6 +230,7 @@ export interface PerformanceReport {
     errorsByType: ErrorTypeAnalysis[];
   };
   recommendations: string[];
+  recommendationCodes?: string[];
 }
 
 export interface ErrorTypeAnalysis {

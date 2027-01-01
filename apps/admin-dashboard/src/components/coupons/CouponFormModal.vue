@@ -5,7 +5,7 @@
     size="lg"
     form
     persistent
-    @close="$emit('close')"
+    @close="requestClose"
     @submit="handleSubmit"
   >
     <div
@@ -400,7 +400,15 @@
     </div>
 
     <template #footer>
-      <button type="button" class="btn-secondary" @click="$emit('close')">
+      <p
+        v-if="!isFormValid"
+        id="coupon-submit-hint"
+        data-testid="coupon-submit-hint"
+        class="w-full text-xs text-ios-secondary sm:me-auto sm:w-auto"
+      >
+        {{ t("couponForm.requiredHint") }}
+      </p>
+      <button type="button" class="btn-secondary" @click="requestClose">
         {{ t("common.cancel") }}
       </button>
       <button
@@ -408,6 +416,7 @@
         data-testid="coupon-submit"
         class="btn-primary"
         :disabled="saving || !isFormValid"
+        :aria-describedby="isFormValid ? undefined : 'coupon-submit-hint'"
       >
         {{
           saving
@@ -429,6 +438,8 @@ import { useDateFormatter } from "@/composables/useDateFormatter";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import ListPagination from "@/components/common/ListPagination.vue";
 import { api } from "@/services/api";
+import { useDiscardGuard } from "@/components/menu/discardGuard";
+import { markErrorHandled } from "@/utils/errorHandler";
 import type { Coupon } from "@makanmasak/shared-types";
 
 const { t } = useI18n();
@@ -548,7 +559,8 @@ const loadCouponOptions = async (page = 1) => {
     );
     optionsTotal.value = response.data.pagination.total;
     optionsPage.value = page;
-  } catch {
+  } catch (error) {
+    markErrorHandled(error);
     if (requestedScope === scope.value) optionsError.value = true;
   } finally {
     optionsLoading.value = false;
@@ -638,6 +650,14 @@ const resetForm = () => {
   }
 };
 
+// What the form held when it opened, to tell whether anything was typed.
+let opened = "";
+const snapshot = () => JSON.stringify([form.value, scope.value]);
+const discard = useDiscardGuard();
+const requestClose = async () => {
+  if (await discard(snapshot() !== opened)) emit("close");
+};
+
 const handleSubmit = () => {
   if (!isFormValid.value || props.saving) return;
 
@@ -681,6 +701,7 @@ watch(
 // Initialize
 onMounted(() => {
   resetForm();
+  opened = snapshot();
   void loadCouponOptions();
 });
 </script>
