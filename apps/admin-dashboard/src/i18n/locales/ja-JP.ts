@@ -279,6 +279,8 @@ const jaJP: Messages = {
       itemName: "メニュー名",
       price: "価格",
       category: "カテゴリ",
+      duplicateItem: "同じ名前の料理がすでにあります。",
+      duplicateCategory: "同じ名前のカテゴリがすでにあります。",
       saveNext: "保存して次の料理を追加",
       selectCategory: "カテゴリを選択",
       image: "Item image",

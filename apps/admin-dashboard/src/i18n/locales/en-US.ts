@@ -282,6 +282,8 @@ const enUS: Messages = {
       inventoryCount: "Inventory count (blank means unlimited)",
       minInventoryAlert: "Low inventory alert",
       category: "Category",
+      duplicateItem: "Another item already has this name.",
+      duplicateCategory: "Another category already has this name.",
       saveNext: "Save and add another",
       selectCategory: "Select Category",
       image: "Item image",

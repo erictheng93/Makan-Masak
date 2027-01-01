@@ -37,6 +37,21 @@ function mountForm(editingCategory: CategoryData | null = null) {
 }
 
 describe("CategoryEditForm", () => {
+  it("warns about other categories with the same name without blocking save", async () => {
+    const editingCategory = buildCategory();
+    const wrapper = mount(CategoryEditForm, {
+      props: {
+        editingCategory,
+        categories: [editingCategory, buildCategory({ id: 2, name: "Drinks" })],
+      },
+    });
+    expect(wrapper.text()).not.toContain("menu.form.duplicateCategory");
+    await wrapper.get("#category-name").setValue(" drinks ");
+    expect(wrapper.text()).toContain("menu.form.duplicateCategory");
+    await wrapper.get("form").trigger("submit");
+    expect(wrapper.emitted("save")).toHaveLength(1);
+  });
+
   /**
    * Regression coverage for #83: categories could be hidden through the API but
    * nothing in the dashboard could turn visibility back on.

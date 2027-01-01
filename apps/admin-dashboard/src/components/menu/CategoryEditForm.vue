@@ -25,6 +25,13 @@
           :placeholder="t('menu.form.categoryNamePlaceholder')"
           class="w-full"
         />
+        <p
+          v-if="duplicateCategoryName"
+          role="status"
+          class="mt-1 text-sm text-ios-orange"
+        >
+          {{ t("menu.form.duplicateCategory") }}
+        </p>
       </div>
 
       <div class="grid grid-cols-[1fr_6rem] gap-3">
@@ -123,7 +130,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import { useDiscardGuard } from "./discardGuard";
 import { useI18n } from "@/i18n";
@@ -133,6 +140,7 @@ const { t } = useI18n();
 
 const props = defineProps<{
   editingCategory?: CategoryData | null;
+  categories?: CategoryData[];
   saving?: boolean;
 }>();
 
@@ -156,6 +164,18 @@ const form = ref({
   description: "",
   sortOrder: 0,
   isVisible: true,
+});
+
+const duplicateCategoryName = computed(() => {
+  const name = form.value.name.trim().toLowerCase();
+  return (
+    name &&
+    props.categories?.some(
+      (category) =>
+        category.id !== props.editingCategory?.id &&
+        category.name.trim().toLowerCase() === name,
+    )
+  );
 });
 
 const isEditing = ref(false);

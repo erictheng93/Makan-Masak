@@ -308,6 +308,23 @@ describe("MenuView", () => {
     expect(wrapper.find('[data-testid="item-modal"]').exists()).toBe(true);
   });
 
+  it("warns about other dishes with the same name without blocking save", async () => {
+    const existing = menuItem();
+    menuItems.value = [
+      existing,
+      menuItem({ id: 2, name: "Curry", categoryId: 2 }),
+    ];
+    const wrapper = mountMenuView();
+    await editItem(wrapper, existing);
+    expect(wrapper.text()).not.toContain("menu.form.duplicateItem");
+    await wrapper
+      .get('[data-testid="menu-item-name-input"]')
+      .setValue(" curry ");
+    expect(wrapper.text()).toContain("menu.form.duplicateItem");
+    await wrapper.get('[data-testid="item-modal"] form').trigger("submit");
+    expect(saveMenuItem).toHaveBeenCalledOnce();
+  });
+
   describe("closing the dish form", () => {
     const confirmation = useConfirmModal();
     const open = (wrapper: ReturnType<typeof mountMenuView>) =>

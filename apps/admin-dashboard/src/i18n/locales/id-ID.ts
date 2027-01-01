@@ -281,6 +281,8 @@ const idID: Messages = {
       itemName: "Nama Menu",
       price: "Harga",
       category: "Kategori",
+      duplicateItem: "Nama ini sudah digunakan oleh menu lain.",
+      duplicateCategory: "Nama ini sudah digunakan oleh kategori lain.",
       saveNext: "Simpan dan tambah menu berikutnya",
       selectCategory: "Pilih Kategori",
       image: "Item image",

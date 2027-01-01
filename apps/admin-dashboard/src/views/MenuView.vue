@@ -441,6 +441,7 @@
     <CategoryEditForm
       v-if="showCategoryEditForm"
       :editing-category="editingCategory"
+      :categories="categories"
       :saving="isSavingCategory"
       @save="handleSaveCategory"
       @cancel="cancelCategoryEdit"
@@ -591,6 +592,13 @@
                 autofocus
                 class="w-full"
               />
+              <p
+                v-if="duplicateItemName"
+                role="status"
+                class="mt-1 text-sm text-ios-orange"
+              >
+                {{ t("menu.form.duplicateItem") }}
+              </p>
             </div>
             <div>
               <div class="flex flex-wrap items-center justify-between gap-1">
@@ -1820,6 +1828,17 @@ const menuItemImportPreview = computed(() => {
     categories.value,
     currencyCode.value,
     selectedCategoryId.value,
+  );
+});
+const duplicateItemName = computed(() => {
+  const name = menuItemForm.value.name.trim().toLowerCase();
+  return (
+    name &&
+    menuItems.value.some(
+      (item) =>
+        item.id !== editingMenuItem.value?.id &&
+        item.name.trim().toLowerCase() === name,
+    )
   );
 });
 const menuItemNames = computed(

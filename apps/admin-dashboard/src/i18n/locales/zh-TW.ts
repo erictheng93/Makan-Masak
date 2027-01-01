@@ -276,6 +276,8 @@ const zhTWCore = {
       itemName: "菜品名稱",
       price: "價格",
       category: "分類",
+      duplicateItem: "菜單中已有同名菜品，請確認是否要使用相同名稱。",
+      duplicateCategory: "已有同名分類，請確認是否要使用相同名稱。",
       saveNext: "儲存並新增下一道",
       selectCategory: "選擇分類",
       image: "菜品圖片",

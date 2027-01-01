@@ -273,6 +273,8 @@ const zhCN: Messages = {
       itemName: "菜品名称",
       price: "价格",
       category: "分类",
+      duplicateItem: "菜单中已有同名菜品，请确认是否要使用相同名称。",
+      duplicateCategory: "已有同名分类，请确认是否要使用相同名称。",
       saveNext: "保存并新增下一道",
       selectCategory: "选择分类",
       image: "菜品图片",

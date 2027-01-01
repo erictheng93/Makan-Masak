@@ -280,6 +280,8 @@ const viVN: Messages = {
       itemName: "Tên món",
       price: "Giá",
       category: "Danh mục",
+      duplicateItem: "Đã có món khác cùng tên.",
+      duplicateCategory: "Đã có danh mục khác cùng tên.",
       saveNext: "Lưu và thêm món tiếp theo",
       selectCategory: "Chọn danh mục",
       image: "Item image",
