@@ -52,9 +52,8 @@ vi.mock("@makanmasak/shared/utils/user-facing-error", () => ({
 
 config.global.stubs = { teleport: true };
 
-vi.mock("vue-toastification", () => ({
-  useToast: () => ({ success: vi.fn(), error: vi.fn() }),
-}));
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock("vue-toastification", () => ({ useToast: () => toast }));
 
 function ingredient(id: number, name: string): IngredientDefinitionResponse {
   return {
@@ -244,4 +243,75 @@ it("pulls the next page's rows up after a delete", async () => {
     .vm.$emit("delete", ingredient(1, "Flour"));
   await flushPromises();
   expect(ingredientApi.list).toHaveBeenCalledOnce();
+});
+
+describe("IngredientsView slow replies", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    ingredientApi.list.mockResolvedValue({
+      items: [ingredient(1, "Flour")],
+      total: 1,
+    });
+    ingredientApi.listAll.mockResolvedValue([]);
+    ingredientApi.getCategories.mockResolvedValue([]);
+    ingredientApi.listMenuItems.mockResolvedValue([
+      { id: 10, name: "Slow dish" },
+      { id: 11, name: "Fast dish" },
+    ]);
+    ingredientApi.getMissingRecipes.mockResolvedValue([]);
+    ingredientApi.getRecipe.mockResolvedValue([]);
+  });
+
+  it("locks the dish list while a recipe loads and drops an abandoned one", async () => {
+    let release!: (entries: unknown[]) => void;
+    ingredientApi.getRecipe.mockImplementationOnce(
+      () => new Promise((resolve) => (release = resolve)),
+    );
+    const wrapper = mountView();
+    await flushPromises();
+    await openDish(wrapper);
+
+    const other = () => wrapper.get('[data-testid="edit-recipe-11"]');
+    expect(other().attributes("disabled")).toBeDefined();
+    expect(
+      wrapper.get('[data-testid="edit-recipe-10"]').attributes("aria-busy"),
+    ).toBe("true");
+
+    // Closed and reopened while the first reply is still out.
+    await wrapper
+      .findAllComponents({ name: "AppDialog" })[0]!
+      .vm.$emit("close");
+    await wrapper.get('[data-testid="open-recipes"]').trigger("click");
+    await flushPromises();
+    await other().trigger("click");
+    await flushPromises();
+    release([]);
+    await flushPromises();
+
+    expect(
+      wrapper.getComponent({ name: "RecipeEditor" }).props("menuItemId"),
+    ).toBe(11);
+  });
+
+  it("confirms a saved recipe", async () => {
+    ingredientApi.setRecipe.mockResolvedValueOnce(undefined);
+    const wrapper = mountView();
+    await flushPromises();
+    await openDish(wrapper);
+    await wrapper.get('[data-testid="stub-save"]').trigger("click");
+    await flushPromises();
+
+    expect(toast.success).toHaveBeenCalledWith("ingredients.toast.recipeSaved");
+  });
+
+  it("marks the old rows busy while a filter reloads", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    ingredientApi.list.mockReturnValueOnce(new Promise(() => {}));
+    await wrapper.get('[data-testid="low-stock-filter"]').setValue(true);
+
+    expect(
+      wrapper.get('[data-testid="ingredient-results"]').attributes("aria-busy"),
+    ).toBe("true");
+  });
 });

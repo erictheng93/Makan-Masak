@@ -91,6 +91,8 @@ interface MenuItemFormState {
 interface MenuViewInternals {
   menuItemForm: MenuItemFormState;
   usesSharedOptionGroups: boolean;
+  itemOptionGroups: Array<{ sortOrder: number }>;
+  toggleStatus: (item: MenuItemData) => Promise<void>;
   editMenuItem: (item: MenuItemData) => void;
   handleImageFileSelected: (event: Event) => Promise<void>;
 }
@@ -98,6 +100,7 @@ interface MenuViewInternals {
 const importMenuItems = vi.fn();
 const createImageAssistedCategories = vi.fn();
 const saveMenuItem = vi.fn();
+const toggleMenuItemStatus = vi.fn();
 const fetchMenu = vi.fn();
 const push = vi.fn();
 const imageUploadMocks = vi.hoisted(() => ({
@@ -129,6 +132,7 @@ vi.mock("@/i18n", () => ({
 vi.mock("vue-router", () => ({
   useRoute: () => ({ query: routeQuery }),
   useRouter: () => ({ push }),
+  RouterLink: { template: "<a><slot /></a>" },
 }));
 
 vi.mock("@/composables/useCurrency", async (importOriginal) => {
@@ -171,7 +175,7 @@ vi.mock("@/composables/useMenuManagement", () => ({
     importMenuItems,
     createImageAssistedCategories,
     deleteMenuItem: vi.fn(),
-    toggleMenuItemStatus: vi.fn(),
+    toggleMenuItemStatus,
     restaurantId: computed(() => MANAGED_RESTAURANT_ID),
   }),
 }));
@@ -1004,6 +1008,74 @@ describe("MenuView", () => {
   // Issue #85: the API refuses a save whose version is stale (409
   // MENU_ITEM_MODIFIED). A generic error toast would leave the owner with no
   // idea what happened or what to do about it.
+  describe("own availability switch under an open form", () => {
+    const flip = async (changes: Partial<MenuItemData>) => {
+      const item = menuItem({ updatedAt: 1 });
+      menuItems.value = [item];
+      const wrapper = mountMenuView();
+      await editItem(wrapper, item);
+      toggleMenuItemStatus.mockImplementationOnce(async () => {
+        menuItems.value = [menuItem({ updatedAt: 2, ...changes })];
+        return true;
+      });
+      await wrapper.vm.toggleStatus(item);
+      return wrapper;
+    };
+
+    it("takes the new version and availability without becoming dirty", async () => {
+      const wrapper = await flip({ isAvailable: false });
+
+      expect(wrapper.vm.menuItemForm).toMatchObject({
+        updatedAt: 2,
+        isAvailable: false,
+      });
+      await wrapper
+        .get('[data-testid="item-modal"] header button')
+        .trigger("click");
+      await flushPromises();
+      expect(wrapper.find('[data-testid="item-modal"]').exists()).toBe(false);
+    });
+
+    it("keeps the old version when something else moved, so the 409 still fires", async () => {
+      const wrapper = await flip({ isAvailable: false, price: 9900 });
+
+      expect(wrapper.vm.menuItemForm).toMatchObject({
+        updatedAt: 1,
+        isAvailable: true,
+      });
+    });
+  });
+
+  it("waits for a switch still being sent before saving the dish", async () => {
+    const item = menuItem({ updatedAt: 1 });
+    menuItems.value = [item];
+    saveMenuItem.mockResolvedValue("failed");
+    const wrapper = mountMenuView();
+    await editItem(wrapper, item);
+    let answer = () => {};
+    toggleMenuItemStatus.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = () => {
+            menuItems.value = [menuItem({ updatedAt: 2, isAvailable: false })];
+            resolve(true);
+          };
+        }),
+    );
+    void wrapper.vm.toggleStatus(item);
+    await wrapper.get('[data-testid="item-modal"] form').trigger("submit");
+    await flushPromises();
+    expect(saveMenuItem).not.toHaveBeenCalled();
+
+    answer();
+    await flushPromises();
+    expect(saveMenuItem).toHaveBeenCalledOnce();
+    expect(saveMenuItem).toHaveBeenCalledWith(
+      expect.objectContaining({ updatedAt: 2 }),
+      item.id,
+    );
+  });
+
   describe("concurrent edit prompt (#85)", () => {
     it("offers to reload the item instead of reporting a generic failure", async () => {
       saveMenuItem.mockResolvedValue("conflict");
@@ -1483,7 +1555,8 @@ describe("MenuView", () => {
         unknown
       >;
       expect(payload.options).toBeUndefined();
-      expect(saveItemGroups).toHaveBeenCalledWith(existing.id, linked());
+      // Untouched links are not written again.
+      expect(saveItemGroups).not.toHaveBeenCalled();
     });
 
     it("keeps the modal open when the links fail to save", async () => {
@@ -1495,9 +1568,13 @@ describe("MenuView", () => {
 
       await editItem(wrapper, existing);
       await flushPromises();
+      wrapper.vm.itemOptionGroups[0]!.sortOrder = 1;
       await wrapper.get('[data-testid="item-modal"] form').trigger("submit");
       await flushPromises();
 
+      expect(saveItemGroups).toHaveBeenCalledWith(existing.id, [
+        expect.objectContaining({ groupId: "group-sweet", sortOrder: 1 }),
+      ]);
       expect(wrapper.find('[data-testid="item-modal"]').exists()).toBe(true);
     });
 
@@ -1514,6 +1591,7 @@ describe("MenuView", () => {
 
       await editItem(wrapper, existing);
       await flushPromises();
+      wrapper.vm.itemOptionGroups[0]!.sortOrder = 1;
       await wrapper.get('[data-testid="item-modal"] form').trigger("submit");
       await flushPromises();
 
@@ -1521,6 +1599,23 @@ describe("MenuView", () => {
       expect(saveMenuItem).toHaveBeenCalledWith(expect.anything(), 1, {
         quiet: true,
       });
+    });
+
+    it("holds the switch to shared groups until the links have arrived", async () => {
+      const wrapper = mountMenuView();
+      let answer!: (links: unknown) => void;
+      fetchItemGroups.mockImplementationOnce(
+        () => new Promise((resolve) => (answer = resolve)),
+      );
+      await editItem(wrapper, menuItem());
+      const button = () =>
+        wrapper.get('[data-testid="switch-to-shared-groups"]');
+      expect(button().attributes("disabled")).toBeDefined();
+
+      answer([]);
+      await flushPromises();
+      await button().trigger("click");
+      expect(wrapper.vm.usesSharedOptionGroups).toBe(true);
     });
 
     it("ignores links that arrive after another item was opened", async () => {

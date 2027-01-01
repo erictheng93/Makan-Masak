@@ -134,6 +134,8 @@ const { t } = useI18n();
 const props = defineProps<{
   editingCategory?: CategoryData | null;
   saving?: boolean;
+  /** Puts a new category after the existing ones. */
+  nextSortOrder?: number;
 }>();
 
 const emit = defineEmits<{
@@ -186,7 +188,7 @@ watch(
         name: "",
         nameEn: "",
         description: "",
-        sortOrder: 0,
+        sortOrder: props.nextSortOrder ?? 0,
         isVisible: true,
       };
     }

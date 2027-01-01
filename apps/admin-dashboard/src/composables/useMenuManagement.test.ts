@@ -494,7 +494,7 @@ describe("useMenuManagement", () => {
     });
   });
   describe("write latency (optimistic toggle, patch-not-refetch)", () => {
-    it("flips availability immediately, ignores a second tap, and skips the refetch", async () => {
+    it("flips availability immediately and skips the refetch", async () => {
       const { menuItems, fetchMenu, toggleMenuItemStatus } =
         useMenuManagement();
       await fetchMenu();
@@ -506,9 +506,6 @@ describe("useMenuManagement", () => {
 
       const first = toggleMenuItemStatus(menuItems.value[0]);
       expect(menuItems.value[0].isAvailable).toBe(false);
-      await toggleMenuItemStatus(menuItems.value[0]);
-      expect(apiMocks.put).toHaveBeenCalledOnce();
-
       finish({ data: { success: true, data: { updatedAt: 99 } } });
       await first;
       expect(menuItems.value[0]).toMatchObject({
@@ -516,6 +513,47 @@ describe("useMenuManagement", () => {
         updatedAt: 99,
       });
       expect(apiMocks.get).not.toHaveBeenCalled();
+    });
+
+    it("sends a second tap's state after the first reply, never two at once", async () => {
+      const { menuItems, fetchMenu, toggleMenuItemStatus } =
+        useMenuManagement();
+      await fetchMenu();
+      let finish!: (value: unknown) => void;
+      apiMocks.put.mockImplementationOnce(
+        () => new Promise((resolve) => (finish = resolve)),
+      );
+      apiMocks.put.mockRejectedValueOnce(new Error("boom"));
+
+      const first = toggleMenuItemStatus(menuItems.value[0]);
+      await expect(toggleMenuItemStatus(menuItems.value[0])).resolves.toBe(
+        false,
+      );
+      expect(menuItems.value[0].isAvailable).toBe(true);
+      expect(apiMocks.put).toHaveBeenCalledOnce();
+      finish({ data: { success: true } });
+      await first;
+
+      expect(apiMocks.put).toHaveBeenLastCalledWith("/menu/items/11", {
+        isAvailable: true,
+      });
+      // The second write failed: back to what the server last confirmed.
+      expect(menuItems.value[0].isAvailable).toBe(false);
+    });
+
+    it("sends nothing more when the taps cancel out", async () => {
+      const { menuItems, fetchMenu, toggleMenuItemStatus } =
+        useMenuManagement();
+      await fetchMenu();
+      apiMocks.put.mockClear();
+
+      const first = toggleMenuItemStatus(menuItems.value[0]);
+      void toggleMenuItemStatus(menuItems.value[0]);
+      void toggleMenuItemStatus(menuItems.value[0]);
+      await first;
+
+      expect(apiMocks.put).toHaveBeenCalledOnce();
+      expect(menuItems.value[0].isAvailable).toBe(false);
     });
 
     it("reverts the toggle and reports an error when the write fails", async () => {

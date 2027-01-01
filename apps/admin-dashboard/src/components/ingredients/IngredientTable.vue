@@ -73,7 +73,9 @@
           <td class="text-ios-secondary">{{ item.category || "-" }}</td>
           <td class="text-ios-secondary">{{ item.supplier || "-" }}</td>
           <td class="whitespace-nowrap !text-end">
-            {{ item.costPerUnit != null ? formatPrice(item.costPerUnit) : "-" }}
+            {{
+              item.costPerUnit != null ? formatUnitCost(item.costPerUnit) : "-"
+            }}
           </td>
           <td
             class="whitespace-nowrap !text-end font-medium"
@@ -130,6 +132,7 @@ import { PencilIcon, TrashIcon } from "@heroicons/vue/24/outline";
 import { useI18n } from "@/i18n";
 import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import { useCurrency } from "@/composables/useCurrency";
+import { getCurrencyConfig } from "@makanmasak/utils/currency";
 import type { IngredientDefinitionResponse } from "@makanmasak/shared-types";
 
 const { t } = useI18n();
@@ -138,7 +141,7 @@ defineProps<{
   items: IngredientDefinitionResponse[];
 }>();
 
-const { formatPrice } = useCurrency();
+const { currencyCode } = useCurrency();
 const isCompact = useIsCompactViewport();
 
 defineEmits<{
@@ -146,6 +149,22 @@ defineEmits<{
   delete: [item: IngredientDefinitionResponse];
   adjust: [item: IngredientDefinitionResponse];
 }>();
+
+/**
+ * A unit cost is a rate, not a payable amount: NT$12.5 a kg must not read as
+ * NT$13. Stored as cents, so two decimals is all it can hold.
+ */
+function formatUnitCost(amount: number): string {
+  const config = getCurrencyConfig(currencyCode.value)!;
+  const figure = new Intl.NumberFormat(config.locale, {
+    minimumFractionDigits: config.decimals,
+    maximumFractionDigits: 2,
+  }).format(amount);
+  const space = config.space ? " " : "";
+  return config.position === "before"
+    ? `${config.symbol}${space}${figure}`
+    : `${figure}${space}${config.symbol}`;
+}
 
 /**
  * At or below the threshold counts as low. The old strict `<` rendered an
@@ -171,7 +190,7 @@ function details(item: IngredientDefinitionResponse): string {
     item.category,
     item.supplier,
     item.costPerUnit != null
-      ? `${t("ingredients.costPerUnit")} ${formatPrice(item.costPerUnit)}`
+      ? `${t("ingredients.costPerUnit")} ${formatUnitCost(item.costPerUnit)}`
       : null,
     item.minStockLevel != null
       ? `${t("ingredients.minStock")} ${item.minStockLevel}`

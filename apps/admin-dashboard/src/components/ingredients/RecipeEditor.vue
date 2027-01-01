@@ -39,7 +39,9 @@
           entry.ingredientName
         }}</span>
         <input
+          :id="`recipe-quantity-${entry.ingredientId}`"
           v-model.number="entry.quantityPerServing"
+          :aria-invalid="checked && !hasQuantity(entry)"
           type="number"
           step="0.01"
           min="0.01"
@@ -66,6 +68,13 @@
         >
           <TrashIcon class="h-4 w-4" aria-hidden="true" />
         </button>
+        <p
+          v-if="checked && !hasQuantity(entry)"
+          class="ui-field-error w-full"
+          role="alert"
+        >
+          {{ t("ingredients.recipeQuantityRequired") }}
+        </p>
       </div>
     </div>
 
@@ -102,7 +111,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import { TrashIcon } from "@heroicons/vue/24/outline";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import { useDiscardGuard } from "@/components/menu/discardGuard";
@@ -190,6 +199,17 @@ function addIngredient(ing: IngredientDefinitionResponse) {
   });
   searchQuery.value = "";
   searchResults.value = [];
+  void focusQuantity(ing.id);
+}
+
+/** Set by a refused save, so a new row is not in error before it is typed in. */
+const checked = ref(false);
+const hasQuantity = (entry: { quantityPerServing: number }) =>
+  Number(entry.quantityPerServing) > 0;
+
+async function focusQuantity(ingredientId: number) {
+  await nextTick();
+  document.getElementById(`recipe-quantity-${ingredientId}`)?.focus();
 }
 
 function removeEntry(index: number) {
@@ -204,6 +224,12 @@ async function close() {
 }
 
 function handleSave() {
+  const missing = entries.value.find((entry) => !hasQuantity(entry));
+  checked.value = !!missing;
+  if (missing) {
+    void focusQuantity(missing.ingredientId);
+    return;
+  }
   emit(
     "save",
     entries.value.map((e) => ({

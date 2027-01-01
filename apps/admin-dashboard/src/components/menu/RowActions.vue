@@ -28,6 +28,8 @@
       :data-testid="removeTestid"
       :aria-label="removeLabel ?? t('common.delete')"
       :title="removeLabel ?? t('common.delete')"
+      :disabled="removeBusy"
+      :aria-busy="removeBusy"
       @click="$emit('remove')"
     >
       <TrashIcon class="h-4 w-4" aria-hidden="true" />
@@ -50,6 +52,7 @@ defineProps<{
   downTestid?: string;
   removeTestid?: string;
   removeLabel?: string;
+  removeBusy?: boolean;
 }>();
 defineEmits<{ move: [delta: number]; remove: [] }>();
 

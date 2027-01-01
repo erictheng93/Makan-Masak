@@ -99,3 +99,31 @@ describe("IngredientForm optional numeric fields", () => {
     expect(payload.minStockLevel).toBeUndefined();
   });
 });
+
+describe("IngredientForm stock that movements took below zero", () => {
+  const stockField = (wrapper: ReturnType<typeof mount>) =>
+    wrapper.get<HTMLInputElement>("#ingredient-currentStock");
+
+  it("stays saveable and leaves the untouched balance alone", async () => {
+    const wrapper = mount(IngredientForm, {
+      props: { ingredient: ingredient({ currentStock: -987 }) },
+    });
+
+    expect(stockField(wrapper).element.checkValidity()).toBe(true);
+    await wrapper.find("form").trigger("submit");
+    const payload = wrapper.emitted("save")![0]![0] as Record<string, unknown>;
+    expect(payload.currentStock).toBeUndefined();
+  });
+
+  it("still refuses a newly typed negative, and sends a changed balance", async () => {
+    const wrapper = mount(IngredientForm, {
+      props: { ingredient: ingredient({ currentStock: 10 }) },
+    });
+    await stockField(wrapper).setValue("-1");
+    expect(stockField(wrapper).element.checkValidity()).toBe(false);
+
+    await stockField(wrapper).setValue("12");
+    await wrapper.find("form").trigger("submit");
+    expect(wrapper.emitted("save")![0]![0]).toMatchObject({ currentStock: 12 });
+  });
+});

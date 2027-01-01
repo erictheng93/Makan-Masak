@@ -244,6 +244,19 @@ describe("OptionGroupsView", () => {
     );
   });
 
+  it("fills in a valid publicId for a new group and choice", async () => {
+    get.mockResolvedValue({ data: { success: true, data: [group()] } });
+    const wrapper = mount(OptionGroupsView);
+    await flushPromises();
+
+    await wrapper.get('[data-testid="add-group"]').trigger("click");
+    expect(wrapper.vm.groupForm.publicId).toMatch(/^group-[0-9a-f]{8}$/);
+    await wrapper
+      .get('[data-testid="add-choice-group-sweet"]')
+      .trigger("click");
+    expect(wrapper.vm.choiceForm.publicId).toMatch(/^choice-[0-9a-f]{8}$/);
+  });
+
   // publicId is the cart contract and kind decides the container: neither may
   // be edited, so the form must not even offer them.
   it("does not offer publicId or kind when editing", async () => {
