@@ -993,4 +993,71 @@ describe("DailyPnlView", () => {
       true,
     );
   });
+
+  it("dims the old day while the next loads, and drops it if that fails", async () => {
+    const wrapper = await mountView();
+    let fail!: (cause: unknown) => void;
+    getDaily.mockImplementationOnce(
+      () => new Promise((_, reject) => (fail = reject)),
+    );
+
+    await wrapper.get('[data-testid="pnl-date"]').setValue("2026-01-02");
+    expect(wrapper.get('[data-testid="pnl-day"]').attributes("aria-busy")).toBe(
+      "true",
+    );
+    expect(wrapper.find('[data-testid="pnl-statement"]').exists()).toBe(true);
+
+    fail(new Error("boom"));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="pnl-statement"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="pnl-error"]').exists()).toBe(true);
+  });
+
+  it("lists a new expense from the reply and leaves the totals to the server", async () => {
+    const today = new Date();
+    const day = [today.getFullYear(), today.getMonth() + 1, today.getDate()]
+      .map((part) => String(part).padStart(2, "0"))
+      .join("-");
+    getDaily.mockResolvedValueOnce(statement({ date: day }));
+    const wrapper = await mountView();
+    getDaily.mockImplementationOnce(() => new Promise(() => {}));
+    addExpense.mockResolvedValueOnce({
+      id: "exp-2",
+      category: "labor",
+      amountCents: 30_000,
+      note: null,
+      createdAtMs: 1,
+    });
+
+    await wrapper.get('[data-testid="pnl-expense-amount"]').setValue("300");
+    await wrapper.get('[data-testid="pnl-expense-form"]').trigger("submit");
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="pnl-expense-exp-2"]').exists()).toBe(
+      true,
+    );
+    expect(wrapper.get('[data-testid="pnl-expenses-total"]').text()).toContain(
+      "NT$2,000",
+    );
+  });
+
+  it("keeps the chosen range across a visit to one day", async () => {
+    const earlier = new Date(Date.now() - 10 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const wrapper = await mountView();
+    await wrapper.get('[data-testid="pnl-mode-range"]').trigger("click");
+    await flushPromises();
+    await wrapper.get('[data-testid="pnl-range-from"]').setValue(earlier);
+    await flushPromises();
+
+    await wrapper.get('[data-testid="pnl-mode-day"]').trigger("click");
+    await wrapper.get('[data-testid="pnl-mode-range"]').trigger("click");
+    await flushPromises();
+
+    expect(
+      wrapper.get<HTMLInputElement>('[data-testid="pnl-range-from"]').element
+        .value,
+    ).toBe(earlier);
+  });
 });

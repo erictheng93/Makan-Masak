@@ -881,6 +881,33 @@ describe("MembersView writes against the drawer", () => {
       false,
     );
   });
+
+  it("dims the rows while a new order is being read", async () => {
+    const wrapper = await mountView();
+    list.mockImplementationOnce(() => new Promise(() => {}));
+
+    await wrapper.get("#member-sort").trigger("change");
+
+    expect(wrapper.get(".ui-table-scroll").attributes("aria-busy")).toBe(
+      "true",
+    );
+  });
+
+  it("asks before dropping a typed note, and keeps it when told to", async () => {
+    const wrapper = await mountView();
+    await openFirstMember(wrapper);
+    await wrapper.get('[data-testid="member-note-input"]').setValue("窗邊");
+    confirmModal.mockResolvedValueOnce(false);
+
+    await wrapper.get('[data-testid="member-detail-close"]').trigger("click");
+    await flushPromises();
+
+    expect(confirmModal).toHaveBeenCalledOnce();
+    expect(
+      wrapper.get<HTMLTextAreaElement>('[data-testid="member-note-input"]')
+        .element.value,
+    ).toBe("窗邊");
+  });
 });
 
 describe("MembersView search ordering", () => {

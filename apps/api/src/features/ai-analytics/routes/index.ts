@@ -129,7 +129,8 @@ routes.post(
     });
 
     if (!testResult.success) {
-      throw badRequest(`Provider test failed: ${testResult.error}`);
+      console.warn("AI provider test failed:", testResult.error);
+      throw badRequest("Provider test failed", "AI_PROVIDER_TEST_FAILED");
     }
 
     await service.saveConfig(data);
@@ -160,7 +161,10 @@ routes.post(
     const data = c.get("validatedBody");
     const service = new AIAnalyticsService(c.env.DB, encryptionSettings(c.env));
     const result = await service.testProvider(data);
-    return c.json(result);
+    if (result.success) return c.json(result);
+    // The provider's message stays in the log; clients translate the code.
+    console.warn("AI provider test failed:", result.error);
+    return c.json({ success: false, error: "AI_PROVIDER_TEST_FAILED" });
   },
 );
 

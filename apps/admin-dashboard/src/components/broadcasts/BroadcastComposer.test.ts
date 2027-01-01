@@ -180,4 +180,18 @@ describe("BroadcastComposer in market mode", () => {
       expect.objectContaining({ page: 1 }),
     );
   });
+
+  it("refuses a link the server would reject, next to the field", async () => {
+    const wrapper = await mountMarket();
+    await wrapper.get('[data-testid="broadcast-title"]').setValue("t");
+    await wrapper.get('[data-testid="broadcast-body"]').setValue("b");
+    await wrapper.get('[data-testid="broadcast-url"]').setValue("not a url");
+
+    expect(wrapper.get('[data-testid="broadcast-url-error"]').text()).toContain(
+      "https://",
+    );
+    expect(
+      wrapper.get('[data-testid="broadcast-submit"]').attributes("disabled"),
+    ).toBeDefined();
+  });
 });

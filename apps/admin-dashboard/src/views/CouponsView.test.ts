@@ -516,4 +516,37 @@ describe("CouponsView", () => {
       wrapper.getComponent({ name: "CouponFormModal" }).props("restaurantId"),
     ).toBeUndefined();
   });
+
+  it("shows a new coupon from the reply before the list is read again", async () => {
+    const wrapper = mountCoupons();
+    await flushPromises();
+    vi.mocked(api.get).mockImplementation(() => new Promise(() => {}));
+    vi.mocked(api.post).mockResolvedValue({
+      data: { data: { ...coupon(), id: 9, name: "Fresh one" } },
+    } as never);
+
+    await wrapper.get('[data-testid="open-create-coupon"]').trigger("click");
+    await flushPromises();
+    await wrapper.get('[data-testid="coupon-form-save"]').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Fresh one");
+    expect(wrapper.get(".ui-table-scroll").attributes("aria-busy")).toBe(
+      "true",
+    );
+  });
+
+  it("marks the stats button busy until the figures arrive", async () => {
+    const wrapper = mountCoupons();
+    await flushPromises();
+    vi.mocked(api.get).mockImplementation(() => new Promise(() => {}));
+    const button = wrapper
+      .findAll("button")
+      .find((b) => b.text() === "coupons.actions.stats")!;
+
+    await button.trigger("click");
+
+    expect(button.attributes("aria-busy")).toBe("true");
+    expect(button.attributes("disabled")).toBeDefined();
+  });
 });

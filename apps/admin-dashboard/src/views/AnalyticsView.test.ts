@@ -189,4 +189,22 @@ describe("AnalyticsView loading", () => {
     await flushPromises();
     expect(wrapper.findAll(".ui-stat-value")[1].text()).toBe("700");
   });
+
+  it("keeps the old figures, marked busy, while another period loads", async () => {
+    vi.mocked(api.get).mockImplementation(async (url: string) =>
+      url.includes("performance")
+        ? ok({ ...performance, totalOrders: 15 })
+        : answer(url),
+    );
+    const wrapper = shallowMount(AnalyticsView);
+    await flushPromises();
+    vi.mocked(api.get).mockImplementation(() => new Promise(() => {}));
+
+    await wrapper.get("select").setValue("year");
+
+    expect(wrapper.findAll(".ui-stat-value")[1].text()).toBe("15");
+    expect(wrapper.get("dl.ui-stat-strip").attributes("aria-busy")).toBe(
+      "true",
+    );
+  });
 });

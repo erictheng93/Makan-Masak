@@ -41,3 +41,32 @@ it("does not call an unanswered analysis an empty one", async () => {
   expect(none).toHaveBeenCalledWith("restaurant-1", "30d", 10);
   expect(wrapper.text()).toContain("productAnalytics.noData");
 });
+
+it("ignores an older time range that answers last", async () => {
+  error.value = null;
+  const row = (name: string) =>
+    [
+      { menuItemId: 1, menuItemName: name, categories: [], trendScore: 0 },
+    ] as never;
+  let resolveOld!: (value: never) => void;
+  none
+    .mockImplementationOnce(async () => [])
+    .mockImplementationOnce(async () => [])
+    .mockImplementationOnce(async () => []);
+  const wrapper = mount(ProductAnalyticsView, {
+    global: { stubs: { RouterLink: true } },
+  });
+  await flushPromises();
+  none.mockImplementationOnce(
+    () => new Promise((resolve) => (resolveOld = resolve)),
+  );
+  await wrapper.get("select").setValue("90d");
+  none.mockImplementationOnce(async () => row("seven"));
+  await wrapper.get("select").setValue("7d");
+  await flushPromises();
+  resolveOld(row("ninety"));
+  await flushPromises();
+
+  expect(wrapper.text()).toContain("seven");
+  expect(wrapper.text()).not.toContain("ninety");
+});
