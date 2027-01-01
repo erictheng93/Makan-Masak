@@ -217,18 +217,6 @@
         />
       </div>
 
-      <label class="flex items-center justify-between gap-3 sm:col-span-2">
-        <span class="text-sm font-medium">
-          {{ t("shiftTemplates.form.isActive") }}
-        </span>
-        <input
-          v-model="form.isActive"
-          type="checkbox"
-          role="switch"
-          class="ui-switch"
-        />
-      </label>
-
       <p v-if="error" role="alert" class="ui-field-error sm:col-span-2">
         {{ error }}
       </p>
@@ -275,7 +263,6 @@ const props = defineProps<Props>();
 
 export type ShiftTemplateSaveData = CreateShiftTemplateData & {
   restaurantId: string;
-  isActive: boolean;
 };
 
 const emit = defineEmits<{
@@ -311,7 +298,6 @@ const defaultForm = () => ({
   overtimeMultiplier: 1.5,
   colorCode: chartSeriesColor(0),
   icon: "",
-  isActive: true,
 });
 
 const form = ref(defaultForm());
@@ -367,17 +353,6 @@ const calculatedHours = computed(() => {
   return (totalMinutes / 60).toFixed(1);
 });
 
-const isFormValid = computed(() => {
-  return (
-    form.value.name &&
-    form.value.startTime &&
-    form.value.endTime &&
-    form.value.minEmployees > 0 &&
-    form.value.maxEmployees >= form.value.minEmployees &&
-    applicableDaysArray.value.length > 0
-  );
-});
-
 // Methods
 const timeToMinutes = (time: string): number => {
   const [hours, minutes] = time.split(":").map(Number);
@@ -407,7 +382,6 @@ const resetForm = () => {
       overtimeMultiplier: props.template.overtimeMultiplier,
       colorCode: props.template.colorCode,
       icon: props.template.icon || "",
-      isActive: props.template.isActive,
     };
 
     // Parse applicable days
@@ -427,18 +401,21 @@ const handleSubmit = () => {
   if (props.saving) return;
   error.value = null;
 
-  if (!isFormValid.value) {
-    error.value = t("common.fillRequired");
-    return;
-  }
-
-  if (form.value.minEmployees > form.value.maxEmployees) {
-    error.value = t("shiftTemplates.errors.minExceedsMax");
-    return;
-  }
-
-  if (applicableDaysArray.value.length === 0) {
-    error.value = t("shiftTemplates.errors.noDaysSelected");
+  // Name the field that is wrong, not just "fill in the required fields".
+  const { name, startTime, endTime, minEmployees, maxEmployees } = form.value;
+  const problem = !name
+    ? "shiftTemplates.form.nameRequired"
+    : !startTime || !endTime
+      ? "scheduleForm.errorSetTime"
+      : !(minEmployees > 0)
+        ? "common.fillRequired"
+        : minEmployees > maxEmployees
+          ? "shiftTemplates.errors.minExceedsMax"
+          : applicableDaysArray.value.length === 0
+            ? "shiftTemplates.errors.noDaysSelected"
+            : null;
+  if (problem) {
+    error.value = t(problem);
     return;
   }
 

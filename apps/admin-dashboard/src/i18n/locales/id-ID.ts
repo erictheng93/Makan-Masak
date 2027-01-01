@@ -448,6 +448,8 @@ const idID: Messages = {
     },
   },
   orders: {
+    partiallyRefunded: "Dikembalikan sebagian",
+    cancelledNotice: "Pesanan {number} dibatalkan",
     stats: {
       pending: "Menunggu",
       preparing: "Sedang berjalan",
@@ -667,9 +669,17 @@ const idID: Messages = {
       qrGenerateFailed: "Gagal membuat kode QR, silakan coba lagi",
       deleteSuccess: "Meja berhasil dihapus",
       deleteFailed: "Gagal menghapus meja",
+      statusChanged: "Status meja {number} diperbarui",
     },
   },
   scheduling: {
+    scheduleConflict: "Tidak bisa dijadwalkan: {reasons}",
+    conflictReason: {
+      overlapping_shifts: "shift bertabrakan",
+      insufficient_rest:
+        "istirahat setelah shift sebelumnya kurang dari 11 jam",
+      leave_conflict: "cuti sudah disetujui pada hari itu",
+    },
     title: "Jadwal Kerja Karyawan",
     calendar: "Tampilan Kalender",
     calendarView: {
@@ -823,7 +833,6 @@ const idID: Messages = {
       colorLabel: "Tag Warna",
       description: "Deskripsi",
       descriptionPlaceholder: "Deskripsi shift...",
-      isActive: "Aktifkan template ini",
       shiftType: "Tipe Shift",
       includeBreak: "Termasuk waktu istirahat",
       breakStart: "Mulai Istirahat",
@@ -907,6 +916,9 @@ const idID: Messages = {
     },
   },
   swapRequests: {
+    replacement: "Karyawan pengganti",
+    selectReplacement: "Pilih karyawan pengganti",
+    invalidReplacement: "Karyawan ini tidak bisa mengambil shift tersebut",
     title: "Permintaan Tukar Shift",
     create: "Ajukan Tukar Shift",
     approve: "Setujui",
@@ -1276,6 +1288,15 @@ const idID: Messages = {
     cancelTitle: "Batalkan Reservasi",
     seatedSuccess: "Ditandai sebagai berhasil duduk",
     confirmTitle: "Konfirmasi Reservasi",
+    noShow: "Tidak datang",
+    complete: "Selesai",
+    noShowTitle: "Tandai tidak datang",
+    noShowPrompt:
+      "Tamu ini tidak datang? Meja yang ditahan akan dilepas dan tidak bisa dibatalkan.",
+    noShowSuccess: "Ditandai tidak datang",
+    noShowError: "Gagal menandai tidak datang",
+    completeSuccess: "Reservasi selesai",
+    completeError: "Gagal menyelesaikan reservasi",
   },
   waitingList: {
     emptyHint:
@@ -1371,6 +1392,13 @@ const idID: Messages = {
     cancelTitle: "Batalkan Daftar Tunggu",
     cancelAction: "Membatalkan",
     expireTitle: "Daftar Tunggu Kedaluwarsa",
+    invalidPhone: "Masukkan nomor ponsel 10 digit berawalan 09",
+    alreadyJoined:
+      "Nomor ini sudah mengantre (tiket {number}, {name}, {count} orang). Tidak ada yang ditambahkan.",
+    noTableFor: "Tidak ada meja kosong untuk {count} orang",
+    skipped: "Dilewati: {list}",
+    overLargestTable:
+      "Meja terbesar untuk {count} orang; rombongan ini mungkin tidak bisa ditempatkan.",
   },
   seating: {
     tableList: "Daftar meja",
@@ -1538,6 +1566,21 @@ const idID: Messages = {
         dbQueryTime: "Waktu Query Basis Data",
       },
       recommendations: {
+        apiSlow:
+          "Rata-rata waktu respons API tinggi. Pertimbangkan untuk mengoptimalkannya.",
+        apiErrorRate:
+          "Tingkat galat API tinggi. Periksa log galat dan perbaiki masalah umum.",
+        dbSlow:
+          "Kueri basis data lambat. Optimalkan kueri atau tambahkan indeks.",
+        dbSlowShare:
+          "Banyak kueri lambat. Tinjau dan optimalkan kueri basis data.",
+        cacheHitRate:
+          "Tingkat cache hit rendah. Tinjau strategi cache dan TTL.",
+        cacheSize: "Cache besar. Terapkan pembersihan cache.",
+        criticalErrors:
+          "Ada galat kritis. Perbaiki lebih dulu dan pasang peringatan pemantauan.",
+        healthy:
+          "Sistem berjalan baik. Lanjutkan pemantauan dan pemeliharaan saat ini.",
         title: "Rekomendasi Optimasi",
         loading: "Memuat laporan kinerja...",
       },
@@ -1547,6 +1590,22 @@ const idID: Messages = {
       lastHour: "Jam Terakhir",
     },
     errors: {
+      types: {
+        api_error: "Galat API",
+        api_exception: "Pengecualian API",
+        slow_request: "Respons lambat",
+        uptime_check_failed: "Pemeriksaan uptime gagal",
+        database_error: "Galat basis data",
+        cache_performance: "Kinerja cache",
+        health_check: "Pemeriksaan kesehatan gagal",
+        memory_leak: "Penggunaan memori tinggi",
+        cpu_intensive: "Penggunaan CPU tinggi",
+        auth_error: "Galat autentikasi",
+        validation_error: "Galat validasi",
+        timeout_error: "Waktu habis",
+        network_error: "Galat jaringan",
+        unknown_error: "Galat tidak dikenal",
+      },
       title: "Analisis Kesalahan",
       statistics: "Statistik Tipe Kesalahan",
       details: "Detail Kesalahan",
@@ -2133,6 +2192,7 @@ const idID: Messages = {
       from: "Dari tanggal",
       to: "Sampai tanggal",
       reset: "Hapus filter",
+      invalidRange: "Tanggal akhir lebih awal dari tanggal mulai.",
     },
     card: {
       guest: "Tamu",
@@ -2184,6 +2244,7 @@ const idID: Messages = {
         "Menjangkau pelanggan yang mengikuti pasar toko ini tetapi belum mengikuti tokonya (mereka bisa menonaktifkannya).",
       submit: "Tinjau dan kirim",
       sending: "Mengirim…",
+      urlInvalid: "Tautan harus diawali https:// atau /",
     },
     quota: {
       remaining: "Sisa {remaining} dari {limit} hari ini",
@@ -2207,6 +2268,8 @@ const idID: Messages = {
       failed: "Gagal dikirim",
       skipped: "Dilewati",
       note: "Orang terjangkau menghitung orang; berhasil, gagal dan dilewati menghitung perangkat — satu orang dengan dua ponsel terhitung dua kali. Dilewati biasanya karena jam tenang pelanggan.",
+      noAudience:
+        "Belum ada pelanggan yang bisa menerima notifikasi, jadi pesan ini tidak sampai ke siapa pun.",
     },
     history: {
       heading: "Riwayat pengiriman",
@@ -2580,6 +2643,8 @@ const idID: Messages = {
     clearSearch: "Hapus pencarian",
   },
   auth: {
+    sessionExpired:
+      "Sesi Anda berakhir, silakan masuk lagi. Isian yang belum disimpan harus diketik ulang.",
     oauth: {
       divider: "Atau masuk dengan",
       google: "Masuk dengan Google",
@@ -3056,6 +3121,8 @@ const idID: Messages = {
         "{amount} telah dibayar untuk reservasi ini dan akan dikembalikan. Kredit kembali ke kartu pelanggan; uang tunai harus Anda serahkan sendiri kepada pelanggan.",
       cancelRefundFailed:
         'Reservasi sudah dibatalkan, tetapi kredit belum dikembalikan. Gunakan "Coba lagi pengembalian dana" untuk mengulang.',
+      cancelConfirm: "Batalkan pemesanan ini? Tidak bisa dibatalkan.",
+      noShowConfirm: "Tandai tidak datang? Tidak bisa dibatalkan.",
     },
     showAll: "Tampilkan semua tanggal dan status",
   },
@@ -3196,6 +3263,8 @@ const idID: Messages = {
   },
   leaves: {
     manage: {
+      typeCreated: "Jenis cuti ditambahkan",
+      typeDeleted: "Jenis cuti dihapus",
       types: "Jenis cuti",
       apply: "Ajukan cuti",
       retry: "Coba lagi",
@@ -3217,7 +3286,7 @@ const idID: Messages = {
       accrualAmount: "Jumlah hari",
       requiresApproval: "Perlu persetujuan",
       save: "Simpan",
-      deleteConfirm: "Hapus jenis cuti ini?",
+      deleteConfirm: 'Hapus jenis cuti "{name}"?',
       createFailed: "Tidak dapat menambahkan jenis cuti",
       deleteFailed: "Tidak dapat menghapus jenis cuti",
     },
@@ -3285,6 +3354,8 @@ const idID: Messages = {
       noticeTag: "pemberitahuan",
     },
     messages: {
+      approveSuccess: "Pengajuan cuti disetujui",
+      rejectSuccess: "Pengajuan cuti ditolak",
       loadFailed: "Gagal memuat data cuti.",
       initFailed: "Gagal menyiapkan data cuti.",
       submitSuccess: "Pengajuan cuti berhasil dikirim!",
@@ -3318,6 +3389,27 @@ const idID: Messages = {
     },
   },
   cashier: {
+    pendingRefunds: {
+      title: "Pengembalian dana menunggu persetujuan",
+      approve: "Setujui",
+      reject: "Tolak",
+      confirmApprove:
+        "Setujui pengembalian {amount} ({method}) untuk pesanan {number}? Tidak dapat dibatalkan.",
+      confirmApproveClosed:
+        "Setujui pengembalian {amount} ({method}) untuk pesanan {number}? Shift pengaju sudah berakhir, jadi uang tunai diambil dari shift {register} yang sedang berjalan.",
+      needsShift:
+        "Uang tunai ini diambil dari {register}. Buka shift di sana dulu, lalu setujui.",
+      confirmReject:
+        "Tolak pengembalian {amount} ({method}) untuk pesanan {number}?",
+      approved: "Pengembalian dana disetujui",
+      rejected: "Pengembalian dana ditolak",
+      failed: "Gagal memproses pengembalian dana. Muat ulang lalu coba lagi.",
+    },
+    chooseRegister: "Pilih kasir",
+    chooseRegisterHint:
+      "Beberapa kasir sedang buka shift. Pilih kasir terlebih dahulu.",
+    removeDiscount: "Hapus diskon",
+    receiptPrinted: "Struk dikirim untuk dicetak",
     title: "Kasir",
     subtitle: "Proses pembayaran dan pengembalian pesanan",
     shift: "Shift Saat Ini",
@@ -3483,6 +3575,14 @@ const idID: Messages = {
     countedCash: "Uang tunai dihitung",
   },
   settings: {
+    validation: {
+      required: "Isi kolom ini.",
+      nonNegative: "Masukkan angka 0 atau lebih.",
+      currencyStep: "Jumlah harus kelipatan {step}.",
+      positiveInteger: "Masukkan bilangan bulat 1 atau lebih.",
+      percent: "Masukkan angka dari 0 sampai 100.",
+      displayOrder: "Masukkan bilangan bulat dari 0 sampai 1000.",
+    },
     bookingSlots: {
       title: "Kapasitas reservasi",
       subtitle:
@@ -3856,7 +3956,7 @@ const idID: Messages = {
     },
     confirms: {
       resetDefaults:
-        "Apakah Anda yakin ingin mengembalikan semua pengaturan ke default? Tindakan ini tidak dapat dibatalkan.",
+        "Setel ulang preferensi konsol ke bawaan? Yang disetel ulang: bahasa antarmuka, keluar otomatis, pengingat waktu persiapan dan waktu bawaan, masa simpan pesanan, pengaturan meja, notifikasi, dan keamanan. Data restoran, jam buka, mata uang, zona waktu, pajak, biaya, dan opsi pemesanan tidak berubah. Berlaku setelah Anda menyimpan.",
       regenerateQR:
         "Buat ulang kode QR? Semua stiker yang sudah dicetak langsung berhenti berfungsi dan perlu dicetak ulang.",
       regenerateQRAction: "Diperbarui",
@@ -4085,14 +4185,20 @@ const idID: Messages = {
       shareCodeGenerated: "Kode berbagi baru dibuat: {shareCode}",
       splitBillInDev: "Bagi tagihan sedang dalam pengembangan..",
       exportInDev: "Ekspor laporan sedang dalam pengembangan..",
+      exported: "Laporan diekspor",
     },
     prompts: {
       enterShareCode: "Masukkan kode berbagi grup:",
     },
     whatsappMessage:
       "Mari pesan bersama!\nKode berbagi: {shareCode}\nTautan: {shareUrl}",
+    finalizeNeedsItems: "Belum ada item, jadi pesanan belum bisa diselesaikan.",
+    generateShareCodeConfirm:
+      "Membuat kode berbagi akan membuat pesanan grup baru. Lanjutkan?",
   },
   serviceView: {
+    claimRoleHint:
+      "Hanya staf pengantar yang dapat mengambil pengantaran. Anda dapat melihat pesanan yang menunggu di sini.",
     title: "Stasiun Layanan",
     refresh: "Segarkan",
     readyForDelivery: "Siap Diantar",
@@ -4130,6 +4236,14 @@ const idID: Messages = {
     actionFailed: "Gagal. Coba lagi.",
   },
   pos: {
+    cashOutOverTitle: "Melebihi uang di laci",
+    cashOutOverMessage:
+      "Pengeluaran {amount} melebihi perkiraan uang di laci {expected}. Tetap lanjutkan?",
+    registerHasOpenShift:
+      "Kasir ini masih memiliki shift aktif. Akhiri shift terlebih dahulu.",
+    drawerCountHint:
+      "Hanya mencatat jumlah hitungan; saldo laci tidak berubah.",
+    orderNotFound: "Pesanan tidak ditemukan. Periksa nomor pesanan.",
     title: "Sistem POS",
     subtitle: "Sistem manajemen titik penjualan lengkap",
     tabs: {
@@ -4215,7 +4329,7 @@ const idID: Messages = {
     operationType: "Jenis Operasi",
     cashIn: "Kas Masuk",
     cashOut: "Kas Keluar",
-    drawerCount: "Hitung Laci",
+    drawerCount: "Catatan hitung laci",
     refund: "Pengembalian",
     description: "Deskripsi",
     descriptionPlaceholder: "Masukkan deskripsi",
@@ -4234,12 +4348,13 @@ const idID: Messages = {
       maintenance: "Pemeliharaan",
     },
     transactionType: {
+      closing: "Hitungan tutup shift",
       opening: "Shift dibuka",
       sale: "Pembayaran Penjualan",
       refund: "Pengembalian",
       cashIn: "Kas Masuk",
       cashOut: "Kas Keluar",
-      drawerCount: "Hitung Laci",
+      drawerCount: "Catatan hitung laci",
     },
     alerts: {
       paymentSuccess: "Pembayaran berhasil diproses",
@@ -4521,6 +4636,7 @@ const idID: Messages = {
         "Karyawan yang dihapus muncul di sini dan bisa dipulihkan kapan saja.",
     },
     modal: {
+      fullNameRequired: "Masukkan nama lengkap",
       hourlyRateLabel: "Upah per jam ({symbol}, opsional)",
       hourlyRateHint:
         "Dipakai untuk biaya tenaga kerja di laba rugi; kosongkan untuk memakai tarif templat shift.",
@@ -4585,6 +4701,7 @@ const idID: Messages = {
       createdSignIn: "Karyawan dibuat. Mereka masuk melalui {url}",
     },
     errors: {
+      usernameTaken: "Nama pengguna ini sudah dipakai",
       hourlyRatePrecision:
         "Upah per jam tidak sesuai satuan terkecil mata uang ini.",
       saveFailed: "Gagal menyimpan",
@@ -5143,6 +5260,7 @@ const idID: Messages = {
       switchModeTitle: "Detail Tabel Mode Pengalihan",
       regenerateTitle: "Regenerasi Detail Tabel",
     },
+    title: "Detail meja",
   },
   seatManagement: {
     title: "Manajemen Kursi",
@@ -5197,6 +5315,9 @@ const idID: Messages = {
         "Apakah Anda yakin ingin membuat ulang kode QR untuk semua kursi?",
       regenerateAllSuccess: "Semua kode QR dibuat ulang",
       printFailed: "Gagal menyiapkan kode QR kursi untuk dicetak",
+      numberTaken: "Meja ini sudah punya nomor kursi itu.",
+      updateSuccess: "Kursi diperbarui",
+      deleteSuccess: "Kursi dihapus",
     },
   },
   qrRotation: {
@@ -5310,6 +5431,7 @@ const idID: Messages = {
     update: "Perbarui",
     createBtn: "Buat",
     endBeforeStart: "Waktu berakhir harus setelah waktu mulai.",
+    requiredHint: "Isi kolom bertanda *, dengan diskon di atas 0.",
   },
   couponDistribute: {
     title: "Bagikan kupon",
@@ -5872,7 +5994,7 @@ const idID: Messages = {
     notesLabel: "Catatan (opsional)",
     notesPlaceholder: "Masukkan catatan absensi...",
     noSchedule: "Tidak ada jadwal hari ini",
-    noScheduleHint: "Anda tidak memiliki shift terjadwal hari ini",
+    noScheduleHint: "Tidak ada shift terjadwal hari ini",
     processing: "Memproses...",
     recentRecords: "Catatan Absensi Terbaru",
     loadError: "Gagal memuat jadwal hari ini",
@@ -6104,6 +6226,8 @@ const idID: Messages = {
     bulkImportParsed: "Berhasil mengurai {count} bahan, siap diimpor",
     bulkImportParseError: "Gagal mengurai data CSV",
     bulkImportFailed: "Impor bahan baku gagal",
+    recipeQuantityRequired: "Masukkan jumlah lebih dari 0",
+    bulkImportNumberError: 'Baris {line}: "{column}" bukan angka',
     recipeSaveFailed: "Gagal menyimpan resep",
     editRecipe: "Edit Resep",
     addIngredientToRecipe: "Tambah Bahan",
@@ -6123,6 +6247,7 @@ const idID: Messages = {
       saved: "Bahan disimpan",
       deleted: "“{name}” dihapus",
       imported: "{count} bahan diimpor",
+      recipeSaved: "Resep disimpan",
       stockAdjusted: "Stok diperbarui",
     },
     saveFailed: "Bahan gagal disimpan",
@@ -6180,6 +6305,8 @@ const idID: Messages = {
     loadFailed: "Tidak dapat memuat data prakiraan",
     generateFailed: "Tidak dapat membuat prakiraan",
     ingredientLoadFailed: "Tidak dapat memuat data prakiraan bahan",
+    notEnoughData: "Data belum cukup untuk memperkirakan rentang ini.",
+    rangeOrderError: "Tanggal mulai tidak boleh setelah tanggal akhir.",
     emptyForecastHistory:
       "Tidak ada item prakiraan. Selesaikan lebih banyak pesanan untuk membangun riwayat.",
     noSupplier: "Tanpa Pemasok",
@@ -6283,6 +6410,7 @@ const idID: Messages = {
       "Kueri serupa di-cache secara otomatis untuk menghemat biaya API",
     showKey: "Tampilkan",
     hideKey: "Sembunyikan",
+    providerTestFailed: "Kunci API atau model tidak benar",
   },
   productAnalytics: {
     title: "Analisis Produk",
@@ -6291,7 +6419,8 @@ const idID: Messages = {
     loadError: "Gagal memuat",
     loadFailed: "Tidak dapat memuat data analisis produk",
     noData: "Belum ada data analisis",
-    noDataHint: "Pilih rentang waktu dan tunggu data dimuat",
+    noDataHint:
+      "Tidak ada penjualan pada periode ini. Coba rentang yang lebih panjang.",
     trafficDrivers: "Penggerak Trafik",
     trafficDriversDesc: "Menu populer yang menarik pelanggan",
     bestsellers: "Terlaris",

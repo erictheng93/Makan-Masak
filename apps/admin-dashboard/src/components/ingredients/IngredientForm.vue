@@ -85,7 +85,7 @@
             v-model.number="form.currentStock"
             type="number"
             step="0.01"
-            min="0"
+            :min="stockChanged ? 0 : undefined"
             class="w-full"
           />
         </div>
@@ -118,7 +118,7 @@
 </template>
 
 <script setup lang="ts">
-import { reactive } from "vue";
+import { computed, reactive } from "vue";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import { useDiscardGuard } from "@/components/menu/discardGuard";
 import { useCurrency } from "@/composables/useCurrency";
@@ -179,13 +179,21 @@ function optionalStock(value: number | string | undefined) {
   return typeof value === "number" ? value : Number(value);
 }
 
+// Stock can go negative through movements, so an untouched balance must not
+// block the form. Nor is it sent: it would undo a movement made meanwhile.
+const stockChanged = computed(
+  () => optionalStock(form.currentStock) !== props.ingredient?.currentStock,
+);
+
 function handleSubmit() {
   if (props.submitting) return;
   emit("save", {
     ...form,
     costPerUnit: optionalNumber(form.costPerUnit),
     minStockLevel: optionalNumber(form.minStockLevel),
-    currentStock: optionalStock(form.currentStock),
+    currentStock: stockChanged.value
+      ? optionalStock(form.currentStock)
+      : undefined,
   });
 }
 

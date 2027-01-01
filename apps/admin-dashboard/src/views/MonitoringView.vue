@@ -207,6 +207,7 @@
           <select
             v-if="activeTab === 'performance'"
             v-model="reportDays"
+            :disabled="reportLoading"
             :aria-label="t('monitoring.performance.selectPeriod')"
             @change="loadPerformanceReport"
           >
@@ -295,7 +296,10 @@
         <template v-if="activeTab === 'performance'">
           <div
             v-if="performanceReport"
-            class="divide-y divide-ios-separator border-t border-ios-separator"
+            data-testid="performance-report"
+            :aria-busy="reportLoading"
+            class="divide-y divide-ios-separator border-t border-ios-separator transition-opacity"
+            :class="{ 'opacity-50': reportLoading }"
           >
             <div v-for="group in reportGroups" :key="group.title" class="p-4">
               <h3 class="mb-3 text-sm font-semibold">{{ group.title }}</h3>
@@ -336,10 +340,7 @@
                 {{ t("monitoring.performance.recommendations.title") }}
               </h3>
               <ul class="list-inside list-disc space-y-1 text-sm">
-                <li
-                  v-for="(item, index) in performanceReport.recommendations"
-                  :key="index"
-                >
+                <li v-for="(item, index) in recommendations" :key="index">
                   {{ item }}
                 </li>
               </ul>
@@ -385,7 +386,7 @@
                 class="flex justify-between gap-4 p-4 text-sm"
               >
                 <span class="min-w-0 [overflow-wrap:anywhere]">
-                  {{ error.type }}
+                  {{ errorTypeName(error.type) }}
                 </span>
                 <span class="text-ios-secondary">
                   {{ t("monitoring.errors.occurredTimes") }} {{ error.count }}
@@ -669,10 +670,28 @@ const errorBarChartData = computed(() => {
   if (!overview.value?.topErrors) return [];
 
   return overview.value.topErrors.map((error) => ({
-    label: error.type,
+    label: errorTypeName(error.type),
     value: error.count,
     color: CHART_METRIC_COLORS.cancellations,
   }));
+});
+
+/** Types the API does not know about are shown as it sent them. */
+function errorTypeName(type: string) {
+  const key = `monitoring.errors.types.${type}`;
+  const name = t(key);
+  return name === key ? type : name;
+}
+
+/** An API from before `recommendationCodes` only sends the English text. */
+const recommendations = computed(() => {
+  const report = performanceReport.value;
+  if (!report) return [];
+  return (
+    report.recommendationCodes?.map((code) =>
+      t(`monitoring.performance.recommendations.${code}`),
+    ) ?? report.recommendations
+  );
 });
 
 // ============================================================================
@@ -747,14 +766,29 @@ async function loadAlertRules() {
   alertRules.value = response.rules;
 }
 
+const reportLoading = ref(false);
+/** The period of the report on screen. */
+let shownDays = reportDays.value;
+let latestReport = 0;
+
 async function loadPerformanceReport() {
+  const request = ++latestReport;
+  const days = reportDays.value;
+  reportLoading.value = true;
   try {
-    performanceReport.value = await monitoringService.getPerformanceReport({
-      days: reportDays.value,
-    });
+    const report = await monitoringService.getPerformanceReport({ days });
+    if (request !== latestReport) return;
+    performanceReport.value = report;
+    shownDays = days;
   } catch (error) {
+    if (request !== latestReport) return;
+    // The figures still belong to the old period, so must the select.
+    reportDays.value = shownDays;
+    markErrorHandled(error);
     console.error("Failed to load performance report:", error);
     toast.error(t("monitoring.notifications.performanceReportFailed"));
+  } finally {
+    if (request === latestReport) reportLoading.value = false;
   }
 }
 

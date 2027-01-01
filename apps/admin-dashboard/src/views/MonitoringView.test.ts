@@ -500,3 +500,39 @@ describe("MonitoringView alert rule writes", () => {
     expect(toastMock.error).toHaveBeenCalledOnce();
   });
 });
+
+describe("MonitoringView report period and wording", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    currentUserRole.value = 1;
+    service.getOverview.mockResolvedValue({
+      ...buildOverview(),
+      topErrors: [{ type: "api_error", count: 2 }],
+    });
+    service.getPerformanceReport.mockResolvedValue(buildPerformanceReport());
+  });
+
+  it("puts the period back when the report for it fails to load", async () => {
+    const wrapper = mount(MonitoringView, {
+      global: {
+        stubs: {
+          MultiMetricChart: true,
+          MetricBarChart: true,
+          MetricTrendChart: true,
+          CreateAlertRuleModal: true,
+          AlertNotificationPanel: true,
+        },
+      },
+    });
+    await flushPromises();
+    service.getPerformanceReport.mockRejectedValueOnce(new Error("boom"));
+    const select = wrapper.get<HTMLSelectElement>("select");
+    await select.setValue(1);
+    await flushPromises();
+
+    expect(service.getPerformanceReport).toHaveBeenLastCalledWith({ days: 1 });
+    expect(select.element.selectedOptions[0].text).toBe(
+      "monitoring.performance.last7Days",
+    );
+  });
+});

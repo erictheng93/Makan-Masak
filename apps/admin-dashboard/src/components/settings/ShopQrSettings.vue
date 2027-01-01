@@ -47,7 +47,11 @@
             maxlength="50"
             :placeholder="t('settings.qrcode.displayNameExample')"
             class="w-full"
+            :aria-invalid="!!fieldErrors['settings.displayName']"
           />
+          <p v-if="fieldErrors['settings.displayName']" class="ui-field-error">
+            {{ fieldErrors["settings.displayName"] }}
+          </p>
           <p class="mt-1 text-xs text-ios-secondary">
             {{ t("settings.qrcode.displayNameHint") }}
           </p>
@@ -63,7 +67,11 @@
             maxlength="100"
             :placeholder="t('settings.qrcode.instructionsExample')"
             class="w-full"
+            :aria-invalid="!!fieldErrors['settings.instructions']"
           />
+          <p v-if="fieldErrors['settings.instructions']" class="ui-field-error">
+            {{ fieldErrors["settings.instructions"] }}
+          </p>
           <p class="mt-1 text-xs text-ios-secondary">
             {{ t("settings.qrcode.instructionsHint") }}
           </p>
@@ -210,6 +218,7 @@ import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import SettingSwitch from "@/components/settings/SettingSwitch.vue";
 import { useI18n } from "@/i18n";
 import { api } from "@/services/api";
+import { parseApiError } from "@/composables/useAsyncAction";
 import { printQRCodeSheet, toPrintableDataUrl } from "@/utils/qrPrintSheet";
 
 const props = defineProps<{
@@ -271,6 +280,7 @@ const shopQrPreviewUrl = computed(
  */
 const shopQrPayload = computed(() => shopQR.qrUrl || shopQR.qrCode);
 
+const fieldErrors = ref<Record<string, string>>({});
 const isGeneratingQR = ref(false);
 const isRegeneratingQR = ref(false);
 const isSavingShopSettings = ref(false);
@@ -380,6 +390,7 @@ const saveShopSettings = async () => {
       toast.error(t("settings.alerts.fulfillmentRequired"));
       return;
     }
+    fieldErrors.value = {};
     const sent = JSON.stringify(shopQR.settings);
     await api.put(`/restaurants/${restaurantId}/shop-mode`, {
       enabled: shopQR.enabled,
@@ -390,6 +401,7 @@ const saveShopSettings = async () => {
     toast.success(t("settings.alerts.settingsSaved"));
   } catch (error) {
     console.error("Failed to save shop settings:", error);
+    fieldErrors.value = parseApiError(error).fieldErrors;
     toast.error(t("settings.alerts.saveFailed"));
   } finally {
     isSavingShopSettings.value = false;

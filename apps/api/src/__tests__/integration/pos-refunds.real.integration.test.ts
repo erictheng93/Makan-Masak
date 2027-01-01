@@ -301,4 +301,69 @@ describe("POS and payment refunds — real D1", () => {
       paymentRefunds: 1,
     });
   });
+
+  it("lists the shop's refunds waiting for approval until they are decided", async () => {
+    const shop = await setup();
+    const pending = await posRefund(shop, 100, { requireApproval: true });
+    const service = new RefundService(testApp.env.DB);
+
+    await expect(service.getPendingRefunds(shop.restaurantId)).resolves.toEqual(
+      [
+        expect.objectContaining({
+          id: pending.data!.refundId,
+          orderNumber: expect.any(String),
+          amount: 100,
+          refundMethod: "cash",
+          reasonCode: "customer_request",
+          requestedBy: expect.any(String),
+          requestedAt: expect.any(Date),
+          shiftClosed: false,
+          registerName: expect.any(String),
+        }),
+      ],
+    );
+    await expect(service.getPendingRefunds("other-shop")).resolves.toEqual([]);
+
+    await service.approveRefund(pending.data!.refundId, shop.ownerId);
+    await expect(service.getPendingRefunds(shop.restaurantId)).resolves.toEqual(
+      [],
+    );
+  });
+
+  it("pays an approval out of the register's open shift once the original closed", async () => {
+    const shop = await setup();
+    const pending = await posRefund(shop, 100, { requireApproval: true });
+    const refundId = pending.data!.refundId;
+    const service = new RefundService(testApp.env.DB);
+    await run(`UPDATE cash_shifts SET status = 'closed' WHERE id = 'shift-1'`);
+
+    await expect(
+      service.approveRefund(refundId, shop.ownerId),
+    ).resolves.toMatchObject({ success: false, code: "SHIFT_REQUIRED" });
+    expect(await state(shop)).toMatchObject({ processing: 1, movements: 0 });
+
+    await run(
+      `INSERT INTO cash_shifts (id, register_id, operator_id, started_at_ms, status)
+       VALUES ('shift-2', 'reg-1', ?, ?, 'active')`,
+      shop.ownerId,
+      Date.now(),
+    );
+    await expect(
+      service.approveRefund(refundId, shop.ownerId),
+    ).resolves.toEqual({ success: true });
+
+    expect(await state(shop)).toMatchObject({
+      refunded: 10000,
+      processing: 0,
+      shiftRefunds: null,
+    });
+    const movement = await testApp.env.DB.prepare(
+      `SELECT m.shift_id AS shiftId, m.amount_cents AS cents,
+              (SELECT total_refunds_cents FROM cash_shifts WHERE id = 'shift-2') AS shiftRefunds
+         FROM cash_movements m`,
+    ).all();
+    expect(movement.results).toEqual([
+      { shiftId: "shift-2", cents: -10000, shiftRefunds: 10000 },
+    ]);
+  });
 });

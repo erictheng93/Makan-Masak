@@ -401,10 +401,19 @@ export class ReservationService extends BaseService {
         conditions.push(
           sql`${reservations.customerId} = ${filters.customerId}`,
         );
-      if (filters.customerPhone)
+      if (filters.customerPhone) {
+        // Stored as E.164, typed as 0912…, +886… or only a part of it: match
+        // the digits without the trunk zero anywhere in the number.
+        const typed = filters.customerPhone.trim();
+        const digits = /^\+?[\d\s\-().]+$/.test(typed)
+          ? typed.replace(/\D/g, "").replace(/^0+/, "")
+          : "";
         conditions.push(
-          sql`${reservations.customerPhone} = ${filters.customerPhone}`,
+          digits
+            ? sql`instr(${reservations.customerPhone}, ${digits}) > 0`
+            : sql`${reservations.customerPhone} = ${typed}`,
         );
+      }
       if (filters.status) {
         if (Array.isArray(filters.status)) {
           const list = sql.join(
@@ -577,7 +586,7 @@ export class ReservationService extends BaseService {
         await this.businessTimezone.offsetMinutes(restaurantId),
       ) < Date.now()
     ) {
-      throw badRequest("無法訂位過去的時間");
+      throw badRequest("無法訂位過去的時間", "RESERVATION_TIME_IN_PAST");
     }
 
     let tableId = data.tableId ?? existing.tableId;
@@ -1319,6 +1328,7 @@ export class ReservationService extends BaseService {
 
       const result = await this.db.get<{
         total_reservations: number;
+        pending_count: number;
         confirmed_count: number;
         completed_count: number;
         no_show_count: number;
@@ -1329,6 +1339,7 @@ export class ReservationService extends BaseService {
       }>(sql`
         SELECT
           COUNT(*) as total_reservations,
+          SUM(CASE WHEN ${reservations.status} = 'pending' THEN 1 ELSE 0 END) as pending_count,
           SUM(CASE WHEN ${reservations.status} = 'confirmed' THEN 1 ELSE 0 END) as confirmed_count,
           SUM(CASE WHEN ${reservations.status} = 'completed' THEN 1 ELSE 0 END) as completed_count,
           SUM(CASE WHEN ${reservations.status} = 'no_show' THEN 1 ELSE 0 END) as no_show_count,
@@ -1344,6 +1355,7 @@ export class ReservationService extends BaseService {
         restaurantId,
         date,
         totalReservations: result?.total_reservations || 0,
+        pendingCount: result?.pending_count || 0,
         confirmedCount: result?.confirmed_count || 0,
         completedCount: result?.completed_count || 0,
         noShowCount: result?.no_show_count || 0,
@@ -1496,7 +1508,7 @@ export class ReservationService extends BaseService {
       return { available: true };
     } catch (error) {
       console.error("Error checking slot availability:", error);
-      return { available: false, reason: "查詢錯誤" };
+      throw error;
     }
   }
 

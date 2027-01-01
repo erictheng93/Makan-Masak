@@ -34,7 +34,14 @@
               type="url"
               class="w-full"
               :placeholder="channel.placeholder"
+              :aria-invalid="!!fieldErrors[`messagingChannels.${channel.key}`]"
             />
+            <p
+              v-if="fieldErrors[`messagingChannels.${channel.key}`]"
+              class="ui-field-error"
+            >
+              {{ fieldErrors[`messagingChannels.${channel.key}`] }}
+            </p>
           </div>
         </div>
 
@@ -70,7 +77,14 @@
                   type="text"
                   maxlength="200"
                   class="w-full"
+                  :aria-invalid="!!fieldErrors[`${faq.localId}.question`]"
                 />
+                <p
+                  v-if="fieldErrors[`${faq.localId}.question`]"
+                  class="ui-field-error"
+                >
+                  {{ fieldErrors[`${faq.localId}.question`] }}
+                </p>
               </div>
               <div>
                 <label class="label" :for="`faq-a-${faq.localId}`">
@@ -82,7 +96,14 @@
                   rows="3"
                   maxlength="1000"
                   class="w-full"
+                  :aria-invalid="!!fieldErrors[`${faq.localId}.answer`]"
                 />
+                <p
+                  v-if="fieldErrors[`${faq.localId}.answer`]"
+                  class="ui-field-error"
+                >
+                  {{ fieldErrors[`${faq.localId}.answer`] }}
+                </p>
               </div>
               <div class="grid grid-cols-[minmax(0,1fr)_6rem] gap-4">
                 <div>
@@ -108,7 +129,14 @@
                     min="0"
                     max="1000"
                     class="w-full"
+                    :aria-invalid="!!fieldErrors[`${faq.localId}.displayOrder`]"
                   />
+                  <p
+                    v-if="fieldErrors[`${faq.localId}.displayOrder`]"
+                    class="ui-field-error"
+                  >
+                    {{ fieldErrors[`${faq.localId}.displayOrder`] }}
+                  </p>
                 </div>
               </div>
               <div class="flex items-center justify-between gap-4">
@@ -148,6 +176,7 @@ import SettingSwitch from "@/components/settings/SettingSwitch.vue";
 import SettingsSaveBar from "@/components/settings/SettingsSaveBar.vue";
 import { useI18n } from "@/i18n";
 import { api } from "@/services/api";
+import { parseApiError } from "@/composables/useAsyncAction";
 import LoadError from "@makanmasak/shared/components/LoadError.vue";
 
 const props = defineProps<{ restaurantId?: string | null }>();
@@ -206,6 +235,9 @@ const contactProfile = reactive({
   } as Record<ContactChannelKey, string>,
   faqs: [] as ContactFaqForm[],
 });
+
+/** `messagingChannels.<key>`, or `<faq localId>.<field>`. */
+const fieldErrors = ref<Record<string, string>>({});
 
 const loadState = ref<"loading" | "ready" | "error">("loading");
 const isSaving = ref(false);
@@ -285,6 +317,32 @@ const load = async (sent?: string) => {
 };
 
 const save = async () => {
+  // A row with nothing typed in it is dropped; a half-filled one is not.
+  const faqs = contactProfile.faqs.filter((faq) =>
+    [faq.question, faq.answer, faq.keywordsText].some((text) => text.trim()),
+  );
+  const errors: Record<string, string> = {};
+  for (const faq of faqs) {
+    for (const field of ["question", "answer"] as const) {
+      if (!faq[field].trim()) {
+        errors[`${faq.localId}.${field}`] = t("settings.validation.required");
+      }
+    }
+    const order: unknown = faq.displayOrder;
+    if (
+      typeof order !== "number" ||
+      !Number.isInteger(order) ||
+      order < 0 ||
+      order > 1000
+    ) {
+      errors[`${faq.localId}.displayOrder`] = t(
+        "settings.validation.displayOrder",
+      );
+    }
+  }
+  fieldErrors.value = errors;
+  if (Object.keys(errors).length) return;
+
   try {
     const restaurantId = props.restaurantId;
     if (!restaurantId) return;
@@ -300,24 +358,31 @@ const save = async () => {
           ])
           .filter(([, value]) => value),
       ),
-      faqs: contactProfile.faqs
-        .filter((faq) => faq.question.trim() && faq.answer.trim())
-        .map((faq) => ({
-          question: faq.question.trim(),
-          answer: faq.answer.trim(),
-          keywords: faq.keywordsText
-            .split(",")
-            .map((keyword) => keyword.trim())
-            .filter(Boolean),
-          displayOrder: faq.displayOrder,
-          isActive: faq.isActive,
-        })),
+      faqs: faqs.map((faq) => ({
+        question: faq.question.trim(),
+        answer: faq.answer.trim(),
+        keywords: faq.keywordsText
+          .split(",")
+          .map((keyword) => keyword.trim())
+          .filter(Boolean),
+        displayOrder: faq.displayOrder,
+        isActive: faq.isActive,
+      })),
     });
     await load(sent);
     toast.success(t("settings.contact.saveSuccess"));
   } catch (error) {
     console.error("Failed to save contact profile:", error);
     toast.error(t("settings.contact.saveFailed"));
+    // The API counts FAQs in the order sent; the rows are known by localId.
+    fieldErrors.value = Object.fromEntries(
+      Object.entries(parseApiError(error).fieldErrors).map(([field, text]) => [
+        field.replace(/^faqs\.(\d+)\./, (whole, index) =>
+          faqs[Number(index)] ? `${faqs[Number(index)].localId}.` : whole,
+        ),
+        text,
+      ]),
+    );
   } finally {
     isSaving.value = false;
   }

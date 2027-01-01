@@ -20,6 +20,16 @@ vi.mock("@/i18n", async () => {
   };
 });
 
+vi.mock("@/composables/useEmployeeList", async () => {
+  const { ref } = await import("vue");
+  return {
+    useEmployeeList: () => ({
+      users: ref([{ id: "user-2", username: "amy", isActive: true }]),
+      fetchUsers: vi.fn(),
+    }),
+  };
+});
+
 vi.mock("vue-toastification", () => ({
   useToast: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }),
 }));
@@ -41,6 +51,7 @@ const getConflicts = vi.fn();
 const getSwapRequests = vi.fn();
 const getClockedInEmployees = vi.fn();
 const rejectSwapRequest = vi.fn();
+const approveSwapRequest = vi.fn();
 const resolveConflict = vi.fn();
 const deleteSchedule = vi.fn();
 
@@ -58,7 +69,7 @@ vi.mock("@/services/schedulingService", () => ({
     createShiftTemplate: vi.fn(),
     updateShiftTemplate: vi.fn(),
     deleteShiftTemplate: vi.fn(),
-    approveSwapRequest: vi.fn(),
+    approveSwapRequest: (...args: unknown[]) => approveSwapRequest(...args),
     rejectSwapRequest: (...args: unknown[]) => rejectSwapRequest(...args),
     resolveConflict: (...args: unknown[]) => resolveConflict(...args),
   },
@@ -125,7 +136,11 @@ describe("SchedulingView", () => {
     );
     expect(getShiftTemplates).toHaveBeenCalledWith("restaurant-1");
     expect(getConflicts).toHaveBeenCalledOnce();
-    expect(getSwapRequests).toHaveBeenCalledOnce();
+    // One read per status, so the approved and rejected filters have rows.
+    expect(getSwapRequests).toHaveBeenCalledTimes(4);
+    expect(getSwapRequests).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "approved" }),
+    );
     expect(getClockedInEmployees).toHaveBeenCalledOnce();
   });
 
@@ -168,6 +183,50 @@ describe("SchedulingView", () => {
   });
 });
 
+it("asks who takes an open swap request before approving it", async () => {
+  vi.spyOn(console, "error").mockImplementationOnce(() => {});
+  approveSwapRequest.mockRejectedValueOnce(new Error("busy"));
+  approveSwapRequest.mockResolvedValue({});
+  getSwapRequests.mockResolvedValue({
+    data: [
+      buildSwapRequest({
+        requestType: "cover",
+        requesterEmployeeId: "user-1",
+        targetEmployeeId: null,
+      }),
+    ],
+  });
+  const wrapper = mount(SchedulingView, {
+    global: { stubs: { teleport: true } },
+  });
+  await flushPromises();
+  await wrapper
+    .findAll("nav button")
+    .find((button) => button.text().includes("swapRequests.title"))!
+    .trigger("click");
+  await wrapper
+    .findAll("button")
+    .find((button) => button.text() === "swapRequests.approve")!
+    .trigger("click");
+  await flushPromises();
+
+  expect(approveSwapRequest).not.toHaveBeenCalled();
+  await wrapper.get("#swap-replacement").setValue("user-2");
+  const submit = async () => {
+    wrapper
+      .get("#swap-replacement")
+      .element.closest("form")!
+      .dispatchEvent(new Event("submit"));
+    await flushPromises();
+  };
+  await submit();
+  // Refused: the dialog stays, so somebody else can be picked.
+  expect(wrapper.find("#swap-replacement").exists()).toBe(true);
+  await submit();
+  expect(approveSwapRequest).toHaveBeenCalledWith("swap-1", "user-2");
+  expect(wrapper.find("#swap-replacement").exists()).toBe(false);
+});
+
 // "No conflicts" and "nobody is working" must not be how a failed request reads.
 it.each([
   ["conflicts", getConflicts],
@@ -180,7 +239,7 @@ it.each([
   await flushPromises();
   await wrapper.get('[role="alert"] button').trigger("click");
   await flushPromises();
-  expect(call).toHaveBeenCalledTimes(2);
+  expect(call).toHaveBeenCalledTimes(call === getSwapRequests ? 8 : 2);
   expect(call).toHaveBeenLastCalledWith(expect.anything());
   expect(wrapper.find('[role="alert"]').exists()).toBe(false);
 });

@@ -522,15 +522,46 @@ describe("GroupOrdersView finalization recovery", () => {
     vi.mocked(groupOrdersService.generateShareCode).mockReturnValue(
       new Promise(() => {}),
     );
+    confirm.mockResolvedValue(true);
     const wrapper = mount(GroupOrdersView);
     await flushPromises();
     const button = wrapper.get('[data-testid="generate-share-code"]');
 
     await button.trigger("click");
     await button.trigger("click");
+    await flushPromises();
 
     expect(button.attributes("disabled")).toBeDefined();
     expect(groupOrdersService.generateShareCode).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
+
+  it("cannot finalize an order with no items, and says why", async () => {
+    const wrapper = await mountSelectedOrder(
+      failedGroupOrder({
+        status: "active",
+        itemCount: 0,
+        finalizeFailure: undefined,
+      }),
+    );
+
+    expect(
+      wrapper.get('[data-testid="staff-finalize-group-1"]').attributes(),
+    ).toHaveProperty("disabled");
+    expect(wrapper.text()).toContain("groupOrders.finalizeNeedsItems");
+    wrapper.unmount();
+  });
+
+  it("asks before a share code creates an order", async () => {
+    confirm.mockResolvedValue(false);
+    const wrapper = mountView();
+    await flushPromises();
+
+    await wrapper.get('[data-testid="generate-share-code"]').trigger("click");
+    await flushPromises();
+
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(groupOrdersService.generateShareCode).not.toHaveBeenCalled();
     wrapper.unmount();
   });
 });

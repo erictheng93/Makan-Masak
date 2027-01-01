@@ -24,6 +24,7 @@
             }}
           </p>
           <button
+            v-if="template.isActive !== false"
             type="button"
             class="btn-ghost btn-icon"
             :aria-label="addLabel(template, col)"
@@ -120,7 +121,7 @@
             @dragover.prevent="onDragOver(template.id, col.dateStr)"
             @dragleave="onDragLeave"
             @drop.prevent="onDrop(template.id, col.dateStr, $event)"
-            @click="emit('cell-click', template.id, col.dateStr)"
+            @click="openCell(template, col.dateStr)"
           >
             <div class="flex flex-col gap-1">
               <div
@@ -161,6 +162,7 @@
                 </button>
               </div>
               <button
+                v-if="template.isActive !== false"
                 type="button"
                 class="flex w-full justify-center rounded-xl text-ios-secondary opacity-0 transition-opacity hover:bg-ios-bg focus-visible:opacity-100 group-hover/cell:opacity-100 [@media(hover:none)]:opacity-100"
                 :aria-label="addLabel(template, col)"
@@ -211,6 +213,10 @@ function employeeLabel(schedule: EmployeeSchedule): string {
   if (!name || !schedule.employee?.isArchived) return name;
   return `${name}（${t("users.roster.archived")}）`;
 }
+
+const openCell = (template: ShiftTemplate, dateStr: string) => {
+  if (template.isActive !== false) emit("cell-click", template.id, dateStr);
+};
 
 const props = defineProps<{
   schedules: EmployeeSchedule[];
@@ -301,7 +307,8 @@ function onDragLeave() {
 function onDrop(templateId: number, dateStr: string, event: DragEvent) {
   dragOverCell.value = null;
   const employeeIdStr = event.dataTransfer?.getData("employeeId");
-  if (!employeeIdStr) return;
+  const template = props.shiftTemplates.find((row) => row.id === templateId);
+  if (!employeeIdStr || template?.isActive === false) return;
   emit("assign", templateId, dateStr, employeeIdStr);
 }
 </script>

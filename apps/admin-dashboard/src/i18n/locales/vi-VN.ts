@@ -442,6 +442,8 @@ const viVN: Messages = {
     },
   },
   orders: {
+    partiallyRefunded: "Đã hoàn một phần",
+    cancelledNotice: "Đã hủy đơn {number}",
     stats: {
       pending: "Chờ xử lý",
       preparing: "Đang xử lý",
@@ -556,6 +558,12 @@ const viVN: Messages = {
       "Đơn chợ này có khoản hoàn tiền chưa được chỉ định cho quầy nào. Hãy nhờ quản trị viên nền tảng chỉ định trước khi hoàn tiền.",
   },
   scheduling: {
+    scheduleConflict: "Không thể xếp lịch: {reasons}",
+    conflictReason: {
+      overlapping_shifts: "trùng ca làm",
+      insufficient_rest: "thời gian nghỉ sau ca trước chưa đủ 11 giờ",
+      leave_conflict: "đã được duyệt nghỉ phép vào ngày đó",
+    },
     title: "Lịch Làm Việc Nhân Viên",
     calendar: "Xem lịch",
     calendarView: {
@@ -709,7 +717,6 @@ const viVN: Messages = {
       colorLabel: "Nhãn màu",
       description: "Mô tả",
       descriptionPlaceholder: "Mô tả ca làm...",
-      isActive: "Kích hoạt mẫu này",
       shiftType: "Loại ca",
       includeBreak: "Bao gồm giờ nghỉ",
       breakStart: "Bắt đầu nghỉ",
@@ -793,6 +800,9 @@ const viVN: Messages = {
     },
   },
   swapRequests: {
+    replacement: "Nhân viên thay ca",
+    selectReplacement: "Chọn nhân viên nhận ca",
+    invalidReplacement: "Nhân viên này không thể nhận ca đó",
     title: "Quản Lý Yêu Cầu Đổi Ca",
     create: "Yêu cầu đổi ca",
     approve: "Phê duyệt",
@@ -1153,6 +1163,15 @@ const viVN: Messages = {
     cancelTitle: "Hủy đặt chỗ",
     confirmAction: "Xác nhận",
     confirmTitle: "Xác nhận đặt chỗ",
+    noShow: "Không đến",
+    complete: "Hoàn tất",
+    noShowTitle: "Đánh dấu không đến",
+    noShowPrompt:
+      "Khách không đến? Bàn đã giữ sẽ được giải phóng và không thể hoàn tác.",
+    noShowSuccess: "Đã đánh dấu không đến",
+    noShowError: "Không thể đánh dấu không đến",
+    completeSuccess: "Đã hoàn tất đặt bàn",
+    completeError: "Không thể hoàn tất đặt bàn",
   },
   waitingList: {
     emptyHint: "Khách lấy số hoặc được nhân viên thêm sẽ hiện ở đây.",
@@ -1247,6 +1266,13 @@ const viVN: Messages = {
     cancelAction: "Hủy bỏ",
     expireTitle: "Danh sách chờ hết hạn",
     expireAction: "Hết hạn",
+    invalidPhone: "Nhập số di động 10 chữ số bắt đầu bằng 09",
+    alreadyJoined:
+      "Số này đã trong hàng chờ (số {number}, {name}, {count} người). Chưa thêm mới.",
+    noTableFor: "Không có bàn trống cho {count} người",
+    skipped: "Đã bỏ qua: {list}",
+    overLargestTable:
+      "Bàn lớn nhất ngồi {count} người; nhóm này có thể không xếp được.",
   },
   seating: {
     tableList: "Danh sách bàn",
@@ -1413,6 +1439,18 @@ const viVN: Messages = {
         dbQueryTime: "Thời gian truy vấn cơ sở dữ liệu",
       },
       recommendations: {
+        apiSlow: "Thời gian phản hồi API trung bình cao. Nên tối ưu.",
+        apiErrorRate:
+          "Tỷ lệ lỗi API cao. Xem nhật ký lỗi và sửa các lỗi thường gặp.",
+        dbSlow:
+          "Truy vấn cơ sở dữ liệu chậm. Tối ưu truy vấn hoặc thêm chỉ mục.",
+        dbSlowShare: "Nhiều truy vấn chậm. Rà soát và tối ưu truy vấn.",
+        cacheHitRate: "Tỷ lệ trúng bộ nhớ đệm thấp. Xem lại chiến lược và TTL.",
+        cacheSize: "Bộ nhớ đệm lớn. Nên thiết lập dọn dẹp.",
+        criticalErrors:
+          "Có lỗi nghiêm trọng. Ưu tiên sửa và thiết lập cảnh báo giám sát.",
+        healthy:
+          "Hệ thống hoạt động tốt. Tiếp tục giám sát và bảo trì như hiện tại.",
         title: "Đề xuất tối ưu hóa",
         loading: "Đang tải báo cáo hiệu suất...",
       },
@@ -1422,6 +1460,22 @@ const viVN: Messages = {
       last15Minutes: "15 phút cuối cùng",
     },
     errors: {
+      types: {
+        api_error: "Lỗi API",
+        api_exception: "Ngoại lệ API",
+        slow_request: "Phản hồi chậm",
+        uptime_check_failed: "Kiểm tra hoạt động thất bại",
+        database_error: "Lỗi cơ sở dữ liệu",
+        cache_performance: "Hiệu năng bộ nhớ đệm",
+        health_check: "Kiểm tra sức khỏe thất bại",
+        memory_leak: "Dùng bộ nhớ cao",
+        cpu_intensive: "Dùng CPU cao",
+        auth_error: "Lỗi xác thực",
+        validation_error: "Lỗi kiểm tra dữ liệu",
+        timeout_error: "Hết thời gian chờ",
+        network_error: "Lỗi mạng",
+        unknown_error: "Lỗi không xác định",
+      },
       title: "Phân tích lỗi",
       statistics: "Thống kê loại lỗi",
       details: "Chi tiết lỗi",
@@ -2007,6 +2061,7 @@ const viVN: Messages = {
       from: "Từ ngày",
       to: "Đến ngày",
       reset: "Xóa bộ lọc",
+      invalidRange: "Ngày kết thúc sớm hơn ngày bắt đầu.",
     },
     card: {
       guest: "Khách vãng lai",
@@ -2057,6 +2112,7 @@ const viVN: Messages = {
         "Gửi thêm cho khách theo dõi chợ của cửa hàng nhưng chưa theo dõi cửa hàng (họ có thể tự tắt).",
       submit: "Xem lại và gửi",
       sending: "Đang gửi…",
+      urlInvalid: "Liên kết phải bắt đầu bằng https:// hoặc /",
     },
     quota: {
       remaining: "Hôm nay còn {remaining} / {limit} tin",
@@ -2079,6 +2135,8 @@ const viVN: Messages = {
       failed: "Gửi thất bại",
       skipped: "Bỏ qua",
       note: "Số người nhận đếm theo người; thành công, thất bại và bỏ qua đếm theo thiết bị — một người có hai điện thoại sẽ tính hai lần. Bỏ qua thường là do giờ im lặng của khách.",
+      noAudience:
+        "Chưa có khách hàng nào nhận được thông báo, nên tin này không đến ai.",
     },
     history: {
       heading: "Lịch sử gửi",
@@ -2451,6 +2509,8 @@ const viVN: Messages = {
     clearSearch: "Xóa tìm kiếm",
   },
   auth: {
+    sessionExpired:
+      "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại. Nội dung chưa lưu cần nhập lại.",
     oauth: {
       divider: "Hoặc đăng nhập bằng",
       google: "Đăng nhập bằng Google",
@@ -2927,6 +2987,8 @@ const viVN: Messages = {
         "Đặt chỗ này đã thanh toán {amount} và sẽ được hoàn lại. Tín dụng trả về thẻ của khách; tiền mặt bạn cần tự trả lại cho khách.",
       cancelRefundFailed:
         'Đặt chỗ đã hủy nhưng tín dụng chưa được hoàn lại. Nhấn "Thử hoàn tiền lại" để thử lại.',
+      cancelConfirm: "Hủy lịch hẹn này? Không thể hoàn tác.",
+      noShowConfirm: "Đánh dấu không đến? Không thể hoàn tác.",
     },
     showAll: "Hiện mọi ngày và trạng thái",
   },
@@ -3067,6 +3129,8 @@ const viVN: Messages = {
   },
   leaves: {
     manage: {
+      typeCreated: "Đã thêm loại nghỉ phép",
+      typeDeleted: "Đã xóa loại nghỉ phép",
       types: "Loại nghỉ phép",
       apply: "Xin nghỉ phép",
       retry: "Thử lại",
@@ -3088,7 +3152,7 @@ const viVN: Messages = {
       accrualAmount: "Số ngày được cấp",
       requiresApproval: "Cần phê duyệt",
       save: "Lưu",
-      deleteConfirm: "Xóa loại nghỉ phép này?",
+      deleteConfirm: 'Xóa loại nghỉ phép "{name}"?',
       createFailed: "Không thể thêm loại nghỉ phép",
       deleteFailed: "Không thể xóa loại nghỉ phép",
     },
@@ -3156,6 +3220,8 @@ const viVN: Messages = {
       noticeTag: "thông báo",
     },
     messages: {
+      approveSuccess: "Đã duyệt đơn nghỉ phép",
+      rejectSuccess: "Đã từ chối đơn nghỉ phép",
       loadFailed: "Không tải được dữ liệu nghỉ phép.",
       initFailed: "Không khởi tạo được dữ liệu nghỉ phép.",
       submitSuccess: "Gửi yêu cầu nghỉ phép thành công!",
@@ -3293,9 +3359,29 @@ const viVN: Messages = {
       qrGenerateFailed: "Tạo mã QR thất bại, vui lòng thử lại",
       deleteSuccess: "Đã xóa bàn thành công",
       deleteFailed: "Xóa bàn thất bại",
+      statusChanged: "Đã cập nhật bàn {number}",
     },
   },
   cashier: {
+    pendingRefunds: {
+      title: "Hoàn tiền chờ duyệt",
+      approve: "Duyệt",
+      reject: "Từ chối",
+      confirmApprove:
+        "Duyệt hoàn {amount} ({method}) cho đơn {number}? Không thể hoàn tác.",
+      confirmApproveClosed:
+        "Duyệt hoàn {amount} ({method}) cho đơn {number}? Ca gửi yêu cầu đã kết thúc nên tiền mặt sẽ trừ vào ca hiện tại của {register}.",
+      needsShift:
+        "Tiền mặt này lấy từ {register}. Hãy mở ca cho quầy đó rồi duyệt.",
+      confirmReject: "Từ chối hoàn {amount} ({method}) cho đơn {number}?",
+      approved: "Đã duyệt hoàn tiền",
+      rejected: "Đã từ chối hoàn tiền",
+      failed: "Không xử lý được hoàn tiền. Hãy tải lại và thử lại.",
+    },
+    chooseRegister: "Chọn quầy thu ngân",
+    chooseRegisterHint: "Nhiều quầy đang mở ca. Hãy chọn quầy trước.",
+    removeDiscount: "Bỏ giảm giá",
+    receiptPrinted: "Đã gửi lệnh in hóa đơn",
     title: "Thu ngân",
     subtitle: "Xử lý thanh toán và hoàn tiền đơn hàng",
     shift: "Ca hiện tại",
@@ -3460,6 +3546,14 @@ const viVN: Messages = {
     countedCash: "Tiền mặt đã đếm",
   },
   settings: {
+    validation: {
+      required: "Vui lòng điền mục này.",
+      nonNegative: "Nhập số từ 0 trở lên.",
+      currencyStep: "Số tiền phải là bội số của {step}.",
+      positiveInteger: "Nhập số nguyên từ 1 trở lên.",
+      percent: "Nhập số từ 0 đến 100.",
+      displayOrder: "Nhập số nguyên từ 0 đến 1000.",
+    },
     bookingSlots: {
       title: "Sức chứa đặt trước",
       subtitle: "Đặt số lượt nhận cho từng dịch vụ theo ngày và giờ.",
@@ -3830,7 +3924,7 @@ const viVN: Messages = {
     },
     confirms: {
       resetDefaults:
-        "Bạn có chắc muốn đặt lại tất cả cài đặt về mặc định? Không thể hoàn tác.",
+        "Đặt lại tùy chọn trang quản trị về mặc định? Phạm vi: ngôn ngữ giao diện, tự đăng xuất, nhắc thời gian chuẩn bị và thời gian mặc định, số ngày lưu đơn, cài đặt bàn, thông báo và bảo mật. Thông tin nhà hàng, giờ mở cửa, tiền tệ, múi giờ, thuế, phí và tùy chọn nhận đơn không thay đổi. Chỉ có hiệu lực sau khi bạn lưu.",
       regenerateQR:
         "Tạo lại mã QR? Mọi sticker đã in sẽ ngừng hoạt động ngay và cần in lại.",
       resetDefaultsAction: "Cài lại",
@@ -4058,14 +4152,20 @@ const viVN: Messages = {
       shareCodeGenerated: "Đã tạo mã chia sẻ mới: {shareCode}",
       splitBillInDev: "Chia hóa đơn đang phát triển...",
       exportInDev: "Xuất báo cáo đang phát triển...",
+      exported: "Đã xuất báo cáo",
     },
     prompts: {
       enterShareCode: "Nhập mã chia sẻ nhóm:",
     },
     whatsappMessage:
       "Cùng đặt hàng nhé!\nMã chia sẻ: {shareCode}\nLiên kết: {shareUrl}",
+    finalizeNeedsItems: "Chưa có món nào nên không thể hoàn tất đơn.",
+    generateShareCodeConfirm:
+      "Tạo mã chia sẻ sẽ tạo một đơn nhóm mới. Tiếp tục?",
   },
   serviceView: {
+    claimRoleHint:
+      "Chỉ nhân viên phục vụ được nhận giao món. Bạn có thể xem các đơn đang chờ tại đây.",
     title: "Trạm phục vụ",
     refresh: "Làm mới",
     readyForDelivery: "Sẵn sàng phục vụ",
@@ -4103,6 +4203,12 @@ const viVN: Messages = {
     actionFailed: "Thao tác không thành công. Hãy thử lại.",
   },
   pos: {
+    cashOutOverTitle: "Vượt quá tiền trong két",
+    cashOutOverMessage:
+      "Chi {amount} vượt quá tiền mặt dự kiến trong két {expected}. Vẫn thực hiện?",
+    registerHasOpenShift: "Quầy này đang mở ca. Hãy kết ca trước.",
+    drawerCountHint: "Chỉ ghi lại số tiền đã đếm, không thay đổi số dư két.",
+    orderNotFound: "Không tìm thấy đơn hàng. Hãy kiểm tra mã đơn.",
     title: "Hệ thống POS",
     subtitle: "Hệ thống quản lý điểm bán hàng toàn diện",
     tabs: {
@@ -4187,7 +4293,7 @@ const viVN: Messages = {
     operationType: "Loại thao tác",
     cashIn: "Nhập tiền",
     cashOut: "Xuất tiền",
-    drawerCount: "Kiểm kê ngăn tiền",
+    drawerCount: "Ghi nhận kiểm két",
     refund: "Hoàn tiền",
     description: "Mô tả",
     descriptionPlaceholder: "Nhập mô tả",
@@ -4206,12 +4312,13 @@ const viVN: Messages = {
       maintenance: "Bảo trì",
     },
     transactionType: {
+      closing: "Kiểm két kết ca",
       opening: "Mở ca",
       sale: "Thanh toán",
       refund: "Hoàn tiền",
       cashIn: "Nhập tiền",
       cashOut: "Xuất tiền",
-      drawerCount: "Kiểm kê ngăn tiền",
+      drawerCount: "Ghi nhận kiểm két",
     },
     alerts: {
       paymentSuccess: "Thanh toán thành công",
@@ -4493,6 +4600,7 @@ const viVN: Messages = {
         "Nhân viên bị gỡ sẽ xuất hiện ở đây và có thể khôi phục bất cứ lúc nào.",
     },
     modal: {
+      fullNameRequired: "Nhập họ và tên",
       hourlyRateLabel: "Lương theo giờ ({symbol}, tùy chọn)",
       hourlyRateHint:
         "Dùng cho chi phí nhân sự trong báo cáo lãi lỗ; để trống sẽ dùng mức của mẫu ca.",
@@ -4557,6 +4665,7 @@ const viVN: Messages = {
       createdSignIn: "Đã tạo nhân viên. Họ đăng nhập tại {url}",
     },
     errors: {
+      usernameTaken: "Tên đăng nhập này đã được sử dụng",
       hourlyRatePrecision:
         "Lương theo giờ không khớp đơn vị nhỏ nhất của loại tiền này.",
       saveFailed: "Lưu thất bại",
@@ -5115,6 +5224,7 @@ const viVN: Messages = {
       switchModeTitle: "Chi tiết bảng chuyển đổi chế độ",
       regenerateTitle: "Tạo lại chi tiết bảng",
     },
+    title: "Chi tiết bàn",
   },
   seatManagement: {
     title: "Quản lý ghế",
@@ -5167,6 +5277,9 @@ const viVN: Messages = {
       regenerateAllConfirm: "Bạn có chắc muốn tạo lại mã QR cho tất cả ghế?",
       regenerateAllSuccess: "Đã tạo lại tất cả mã QR",
       printFailed: "Không thể chuẩn bị mã QR ghế để in",
+      numberTaken: "Bàn này đã có số ghế đó.",
+      updateSuccess: "Đã cập nhật ghế",
+      deleteSuccess: "Đã xóa ghế",
     },
   },
   qrRotation: {
@@ -5277,6 +5390,7 @@ const viVN: Messages = {
     update: "Cập nhật",
     createBtn: "Tạo",
     endBeforeStart: "Thời điểm kết thúc phải sau thời điểm bắt đầu.",
+    requiredHint: "Hãy điền các mục có dấu *, mức giảm phải lớn hơn 0.",
   },
   couponDistribute: {
     title: "Phát hành phiếu giảm giá",
@@ -5836,7 +5950,7 @@ const viVN: Messages = {
     notesLabel: "Ghi chú (tùy chọn)",
     notesPlaceholder: "Nhập ghi chú chấm công...",
     noSchedule: "Không có lịch hôm nay",
-    noScheduleHint: "Bạn không có ca làm việc hôm nay",
+    noScheduleHint: "Không có ca làm việc hôm nay",
     processing: "Đang xử lý...",
     recentRecords: "Bản ghi chấm công gần đây",
     loadError: "Tải lịch hôm nay thất bại",
@@ -6068,6 +6182,8 @@ const viVN: Messages = {
     bulkImportParsed: "Đã phân tích {count} nguyên liệu, sẵn sàng nhập",
     bulkImportParseError: "Không thể phân tích dữ liệu CSV",
     bulkImportFailed: "Nhập nguyên liệu thất bại",
+    recipeQuantityRequired: "Nhập định lượng lớn hơn 0",
+    bulkImportNumberError: 'Dòng {line}: "{column}" không phải là số',
     recipeSaveFailed: "Lưu công thức thất bại",
     editRecipe: "Sửa công thức",
     addIngredientToRecipe: "Thêm nguyên liệu",
@@ -6087,6 +6203,7 @@ const viVN: Messages = {
       saved: "Đã lưu nguyên liệu",
       deleted: "Đã xóa “{name}”",
       imported: "Đã nhập {count} nguyên liệu",
+      recipeSaved: "Đã lưu công thức",
       stockAdjusted: "Đã cập nhật tồn kho",
     },
     saveFailed: "Không lưu được nguyên liệu",
@@ -6143,6 +6260,8 @@ const viVN: Messages = {
     loadFailed: "Không thể tải dữ liệu dự báo",
     generateFailed: "Không thể tạo dự báo",
     ingredientLoadFailed: "Không thể tải dữ liệu dự báo nguyên liệu",
+    notEnoughData: "Chưa đủ dữ liệu để dự báo khoảng thời gian này.",
+    rangeOrderError: "Ngày bắt đầu không được sau ngày kết thúc.",
     emptyForecastHistory:
       "Không có mục dự báo. Hãy hoàn thành thêm đơn hàng để tạo lịch sử dữ liệu.",
     noSupplier: "Không có NCC",
@@ -6243,6 +6362,7 @@ const viVN: Messages = {
       "Truy vấn tương tự được cache tự động để tiết kiệm chi phí API",
     showKey: "Hiện",
     hideKey: "Ẩn",
+    providerTestFailed: "Khóa API hoặc mô hình không đúng",
   },
   productAnalytics: {
     title: "Phân tích sản phẩm",
@@ -6251,7 +6371,8 @@ const viVN: Messages = {
     loadError: "Tải thất bại",
     loadFailed: "Không thể tải dữ liệu phân tích sản phẩm",
     noData: "Chưa có dữ liệu phân tích",
-    noDataHint: "Chọn khoảng thời gian và đợi dữ liệu tải",
+    noDataHint:
+      "Không có dữ liệu bán hàng trong kỳ này. Hãy chọn khoảng dài hơn.",
     trafficDrivers: "Món thu hút",
     trafficDriversDesc: "Các món ăn phổ biến thu hút khách hàng",
     bestsellers: "Bán chạy nhất",

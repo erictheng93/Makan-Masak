@@ -187,6 +187,22 @@ describe("ReservationTab", () => {
     wrapper.unmount();
   });
 
+  it.each([
+    ["confirmed", "reservation.noShow"],
+    ["seated", "reservation.complete"],
+  ])("offers %s bookings %s, and shows their table", async (status, label) => {
+    vi.mocked(ReservationService.listReservations).mockResolvedValue({
+      success: true,
+      data: [buildReservation({ status, table: { number: "E2E-1" } })],
+    } as never);
+    const wrapper = mount(ReservationTab);
+    await flushPromises();
+
+    expect(wrapper.findAll("button").map((b) => b.text())).toContain(label);
+    expect(wrapper.get("tbody").text()).toContain("E2E-1");
+    wrapper.unmount();
+  });
+
   it("omits empty customerEmail when creating a reservation", async () => {
     vi.mocked(ReservationService.createReservation).mockResolvedValue({
       success: true,

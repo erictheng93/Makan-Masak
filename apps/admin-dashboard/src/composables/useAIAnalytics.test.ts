@@ -8,8 +8,10 @@ vi.mock("@/services/api", () => ({
 }));
 
 vi.mock("@/i18n", () => ({ t: (key: string) => key }));
+vi.mock("@/utils/errorHandler", () => ({ markErrorHandled: vi.fn() }));
 
 import { api } from "@/services/api";
+import { markErrorHandled } from "@/utils/errorHandler";
 import { useAIAnalytics } from "./useAIAnalytics";
 
 // The failure paths below are driven on purpose and the code logs each one.
@@ -58,6 +60,31 @@ describe("useAIAnalytics", () => {
     await expect(testProvider({} as never)).resolves.toEqual({
       success: false,
       error: "errorPresentation.permissionDenied",
+    });
+  });
+
+  it("shows a rejected key in our words and adds no toast", async () => {
+    const refused = {
+      response: {
+        status: 400,
+        data: { error: { code: "AI_PROVIDER_TEST_FAILED" } },
+      },
+    };
+    vi.mocked(api.post)
+      .mockRejectedValueOnce(refused)
+      .mockResolvedValueOnce({
+        data: { success: false, error: "invalid x-api-key" },
+      } as never);
+    const { saveConfig, testProvider } = useAIAnalytics();
+
+    await expect(saveConfig({} as never)).resolves.toEqual({
+      success: false,
+      message: "aiConfig.providerTestFailed",
+    });
+    expect(markErrorHandled).toHaveBeenCalledWith(refused);
+    await expect(testProvider({} as never)).resolves.toEqual({
+      success: false,
+      error: "aiConfig.providerTestFailed",
     });
   });
 });

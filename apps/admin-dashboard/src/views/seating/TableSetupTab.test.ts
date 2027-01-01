@@ -450,6 +450,26 @@ describe("TableSetupTab", () => {
     expect(wrapper.find("#table-count").exists()).toBe(false);
   });
 
+  it("leaves the status alone when an edit did not touch it", async () => {
+    vi.mocked(api.put).mockResolvedValue({ data: { success: true } } as never);
+    const wrapper = await mountTab([buildTable()]);
+    const vm = wrapper.vm as unknown as {
+      tables: Array<Record<string, unknown>>;
+      tableForm: { tableName: string };
+      editTable: (table: Record<string, unknown>) => void;
+      saveTable: () => Promise<void>;
+    };
+    vm.editTable(vm.tables[0]);
+    vm.tableForm.tableName = "Window";
+    await vm.saveTable();
+
+    const payload = vi.mocked(api.put).mock.lastCall?.[1];
+    expect(payload).toMatchObject({ name: "Window" });
+    expect(payload).not.toHaveProperty("isOccupied");
+    expect(payload).not.toHaveProperty("isActive");
+    wrapper.unmount();
+  });
+
   it("chunks bulk QR regeneration into batches of 50", async () => {
     const manyTables = Array.from({ length: 55 }, (_, index) =>
       buildTable({ id: index + 1, number: `T${index + 1}` }),
@@ -632,6 +652,37 @@ describe("TableSetupTab", () => {
     await flushPromises();
     expect(button().attributes("disabled")).toBeUndefined();
     expect(api.get).toHaveBeenCalledTimes(getCalls);
+  });
+
+  it("names a taken table number at the field, and recounts after a delete", async () => {
+    const wrapper = await mountTab([buildTable()]);
+    const vm = wrapper.vm as unknown as {
+      tablePagination: { total: number };
+      saveTable: () => Promise<void>;
+      showTableModal: boolean;
+      tableForm: { tableNumber: string };
+    };
+    vm.showTableModal = true;
+    vm.tableForm.tableNumber = "A1";
+    vi.mocked(api.post).mockRejectedValueOnce({
+      response: {
+        status: 409,
+        data: { error: { code: "TABLE_NUMBER_TAKEN" } },
+      },
+    });
+    await vm.saveTable();
+    await flushPromises();
+    expect(wrapper.text()).toContain("tables.alert.numberTaken");
+    expect(toastMock.error).not.toHaveBeenCalled();
+
+    const before = vm.tablePagination.total;
+    vi.mocked(api.delete).mockResolvedValue({
+      data: { success: true },
+    } as never);
+    await wrapper.get('[data-testid="delete-table-11"]').trigger("click");
+    await flushPromises();
+    expect(vm.tablePagination.total).toBe(before - 1);
+    wrapper.unmount();
   });
 
   it("disables Add while saving and inserts the created table without refetching", async () => {

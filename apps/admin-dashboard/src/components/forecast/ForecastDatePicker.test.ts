@@ -31,6 +31,30 @@ describe("ForecastDatePicker", () => {
   });
   afterEach(() => vi.useRealTimers());
 
+  it("asks only for a complete, ordered custom range", async () => {
+    const wrapper = mount(ForecastDatePicker, {
+      props: { startDate: "2026-01-04", endDate: "2026-01-10" },
+    });
+    await wrapper.findAll("button").at(2)!.trigger("click");
+    const [start] = wrapper.findAll<HTMLInputElement>('input[type="date"]');
+    const type = async (value: string) => {
+      start!.element.value = value;
+      await start!.trigger("input");
+      await start!.trigger("change");
+    };
+
+    await type("");
+    await type("2026-01-20");
+    expect(wrapper.emitted("update:startDate")).toBeUndefined();
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      "forecast.rangeOrderError",
+    );
+
+    await type("2026-01-05");
+    expect(wrapper.emitted("update:startDate")).toEqual([["2026-01-05"]]);
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  });
+
   it("uses local tomorrow before 08:00, stable week bounds, and localized labels", async () => {
     vi.useFakeTimers();
     // 2026-01-03 01:00 Taipei = 2026-01-02T17:00Z. The old code formatted the

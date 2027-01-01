@@ -258,6 +258,9 @@ describe("UnifiedQueueService", () => {
     ).resolves.toEqual({
       success: false,
       error: "No available table for party size",
+      code: "NO_TABLE_AVAILABLE",
+      status: 409,
+      details: { partySize: entry.partySize },
     });
     // Neither a foreign entry nor an untabled one may be marked called.
     expect(waitingServiceFns.callWaiting).not.toHaveBeenCalled();

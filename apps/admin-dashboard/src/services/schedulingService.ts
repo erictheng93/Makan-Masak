@@ -388,11 +388,11 @@ class SchedulingService {
    */
   async approveSwapRequest(
     id: number,
-    managerId: UserId,
+    targetEmployeeId?: UserId,
   ): Promise<SwapRequest> {
     const response = await this.api.post<SwapRequest>(
       `/scheduling/swap-requests/${id}/approve`,
-      { managerId },
+      { targetEmployeeId },
     );
     return response.data.data!;
   }

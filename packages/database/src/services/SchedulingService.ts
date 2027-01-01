@@ -19,6 +19,7 @@ import {
 } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { D1Database } from "@cloudflare/workers-types";
+import { ApiError } from "@makanmasak/utils";
 import { BaseService, type CloudflareEnv } from "./base";
 import {
   shiftTemplates,
@@ -72,6 +73,18 @@ export interface ShiftTemplate {
   createdAt: Date;
   updatedAt: Date;
 }
+
+export type SwapRequestListItem = ScheduleSwapRequest & {
+  requesterName?: string;
+  targetEmployeeName?: string;
+  acceptedByName?: string;
+  originalShiftDate?: string;
+  originalStartTime?: string;
+  originalEndTime?: string;
+  targetShiftDate?: string;
+  targetStartTime?: string;
+  targetEndTime?: string;
+};
 
 export interface EmployeeSchedule {
   id: number;
@@ -454,7 +467,14 @@ export class SchedulingService extends BaseService {
     const templates = await this.db
       .select()
       .from(shiftTemplates)
-      .where(eq(shiftTemplates.restaurantId, restaurantId))
+      // A deleted template is soft-deleted: not listed, but shifts built from
+      // it still join it in getSchedules.
+      .where(
+        and(
+          eq(shiftTemplates.restaurantId, restaurantId),
+          eq(shiftTemplates.isActive, true),
+        ),
+      )
       .orderBy(asc(shiftTemplates.sortOrder), asc(shiftTemplates.name));
 
     // ponytail: all-time distinct headcount; add a date-range param if the
@@ -700,9 +720,7 @@ export class SchedulingService extends BaseService {
     // Check for conflicts (read operation — outside transaction)
     const conflicts = await this.checkScheduleConflicts(data);
     if (conflicts.conflicts.length > 0) {
-      throw new Error(
-        conflicts.conflicts.map((conflict) => conflict.message).join("; "),
-      );
+      throw this.scheduleConflictError(conflicts.conflicts);
     }
 
     const [scheduleRows] = await this.db.batch([
@@ -778,12 +796,37 @@ export class SchedulingService extends BaseService {
         shiftTemplateId: employeeSchedules.shiftTemplateId,
         status: employeeSchedules.status,
         hourlyRateCents: employeeSchedules.hourlyRateCents,
+        workDate: employeeSchedules.workDate,
+        startTime: employeeSchedules.startTime,
+        endTime: employeeSchedules.endTime,
+        scheduledHours: employeeSchedules.scheduledHours,
       })
       .from(employeeSchedules)
       .where(this.scheduleWhere(id, restaurantId))
       .limit(1);
     if (current) {
       const employeeId = safeData.employeeId ?? current.employeeId;
+      // Only a move (who or when) can create a conflict; notes and status
+      // stay editable on a shift that already has one.
+      const next = {
+        employeeId,
+        workDate: safeData.workDate ?? current.workDate,
+        startTime: safeData.startTime ?? current.startTime,
+        endTime: safeData.endTime ?? current.endTime,
+      };
+      const moved = (Object.keys(next) as (keyof typeof next)[]).some(
+        (key) => next[key] !== current[key],
+      );
+      if (moved && (safeData.status ?? current.status) !== "cancelled") {
+        const { conflicts } = await this.checkScheduleConflicts(
+          {
+            ...next,
+            scheduledHours: safeData.scheduledHours ?? current.scheduledHours,
+          },
+          [id],
+        );
+        if (conflicts.length > 0) throw this.scheduleConflictError(conflicts);
+      }
       const templateId =
         safeData.shiftTemplateId !== undefined
           ? safeData.shiftTemplateId
@@ -1304,13 +1347,28 @@ export class SchedulingService extends BaseService {
   // Conflict Detection Engine
   // ========================================
 
-  async checkScheduleConflicts(scheduleData: {
-    employeeId: string;
-    workDate: string;
-    startTime: string;
-    endTime: string;
-    scheduledHours: number;
-  }): Promise<ConflictCheckResult> {
+  private scheduleConflictError(
+    conflicts: DetectedSchedulingConflict[],
+  ): ApiError {
+    return new ApiError(
+      "SCHEDULE_CONFLICT",
+      conflicts.map((conflict) => conflict.message).join("; "),
+      409,
+      { reasons: [...new Set(conflicts.map((c) => c.conflictType))] },
+    );
+  }
+
+  async checkScheduleConflicts(
+    scheduleData: {
+      employeeId: string;
+      workDate: string;
+      startTime: string;
+      endTime: string;
+      scheduledHours: number;
+    },
+    /** Shifts that are being moved or given away, so they cannot clash. */
+    ignoreScheduleIds: number[] = [],
+  ): Promise<ConflictCheckResult> {
     const conflicts: DetectedSchedulingConflict[] = [];
     const warnings: DetectedSchedulingConflict[] = [];
     const info: DetectedSchedulingConflict[] = [];
@@ -1341,9 +1399,12 @@ export class SchedulingService extends BaseService {
         ),
       this.checkLeaveConflict(employeeId, workDate),
     ]);
-    const existingSchedules = rows.filter((row) => row.workDate === workDate);
+    const others = rows.filter((row) => !ignoreScheduleIds.includes(row.id));
+    const existingSchedules = others.filter((row) => row.workDate === workDate);
     const yesterday = day(-1);
-    const previousSchedules = rows.filter((row) => row.workDate === yesterday);
+    const previousSchedules = others.filter(
+      (row) => row.workDate === yesterday,
+    );
     for (const schedule of existingSchedules) {
       if (
         this.timesOverlap(
@@ -1383,7 +1444,7 @@ export class SchedulingService extends BaseService {
     const hours = (items: typeof rows) =>
       items.reduce((sum, row) => sum + row.scheduledHours, 0) + scheduledHours;
     const daily = hours(existingSchedules);
-    const weekly = hours(rows.filter((row) => row.workDate >= weekStart));
+    const weekly = hours(others.filter((row) => row.workDate >= weekStart));
     if (daily > 12)
       warnings.push({
         conflictType: "max_hours_exceeded",
@@ -1398,7 +1459,7 @@ export class SchedulingService extends BaseService {
         message: `Weekly hours exceeded: ${weekly} hours (maximum 46 hours)`,
         employeeIds: JSON.stringify([employeeId]),
       });
-    const workedDates = new Set(rows.map((row) => row.workDate));
+    const workedDates = new Set(others.map((row) => row.workDate));
     let consecutiveDays = 1;
     while (consecutiveDays <= 7 && workedDates.has(day(-consecutiveDays)))
       consecutiveDays++;
@@ -1679,6 +1740,8 @@ export class SchedulingService extends BaseService {
     requestId: number,
     managerId: string,
     restaurantId?: string,
+    /** The manager's pick when the request names nobody and nobody accepted. */
+    targetEmployeeId?: string,
   ): Promise<ScheduleSwapRequest> {
     // Re-load and validate the swap request. Reads happen up front; the roster
     // reassignment and the approval commit atomically via `db.batch` (D1 does
@@ -1715,12 +1778,48 @@ export class SchedulingService extends BaseService {
     }
 
     // An open request names nobody; whoever accepted it takes the shift.
-    const replacementId = request.targetEmployeeId ?? request.acceptedBy;
-    if (replacementId && request.requestType !== "drop") {
-      await this.assertEmployeesInRestaurant(
-        [replacementId],
-        request.restaurantId,
+    const named = request.targetEmployeeId ?? request.acceptedBy;
+    const replacementId = named ?? targetEmployeeId;
+    if (request.requestType !== "drop") {
+      if (!replacementId) {
+        throw new ApiError(
+          "SWAP_TARGET_REQUIRED",
+          `${request.requestType === "swap" ? "Swap" : "Cover"} request is missing a target employee`,
+          400,
+        );
+      }
+      const [replacement] = await this.db
+        .select({ isActive: users.isActive })
+        .from(users)
+        .where(
+          and(
+            eq(users.id, replacementId),
+            eq(users.restaurantId, request.restaurantId),
+            isNull(users.deletedAt),
+          ),
+        )
+        .limit(1);
+      if (
+        !replacement?.isActive ||
+        replacementId === request.requesterEmployeeId
+      ) {
+        throw new ApiError(
+          "SWAP_TARGET_INVALID",
+          "This employee cannot take the shift",
+          400,
+        );
+      }
+      const { conflicts } = await this.checkScheduleConflicts(
+        { ...requesterRow, employeeId: replacementId },
+        [
+          requesterRow.id,
+          ...(request.targetScheduleId ? [request.targetScheduleId] : []),
+        ],
       );
+      const blocking = conflicts.filter(
+        (c) => c.conflictType !== "insufficient_rest",
+      );
+      if (blocking.length > 0) throw this.scheduleConflictError(blocking);
     }
 
     // Build the schedule reassignment writes according to the request type.
@@ -1728,9 +1827,6 @@ export class SchedulingService extends BaseService {
     switch (request.requestType) {
       case "swap": {
         // Exchange the assigned employee between the two shifts.
-        if (!replacementId) {
-          throw new Error("Swap request is missing a target employee");
-        }
         if (request.targetScheduleId) {
           const [targetRow] = await this.db
             .select()
@@ -1787,10 +1883,10 @@ export class SchedulingService extends BaseService {
             this.db
               .update(employeeSchedules)
               .set({
-                employeeId: replacementId,
+                employeeId: replacementId!,
                 hourlyRateCents: await this.reassignedRateCents(
                   requesterRow,
-                  replacementId,
+                  replacementId!,
                 ),
                 updatedBy: managerId,
                 updatedAt: now,
@@ -1804,17 +1900,14 @@ export class SchedulingService extends BaseService {
       }
       case "cover": {
         // Someone else covers the shift — reassign to the target employee.
-        if (!replacementId) {
-          throw new Error("Cover request is missing a target employee");
-        }
         scheduleWrites.push(
           this.db
             .update(employeeSchedules)
             .set({
-              employeeId: replacementId,
+              employeeId: replacementId!,
               hourlyRateCents: await this.reassignedRateCents(
                 requesterRow,
-                replacementId,
+                replacementId!,
               ),
               updatedBy: managerId,
               updatedAt: now,
@@ -1851,6 +1944,9 @@ export class SchedulingService extends BaseService {
         approvedBy: managerId,
         approvedAt: now,
         updatedAt: now,
+        // Keep the manager's pick, so the request shows who took the shift.
+        ...(request.requestType !== "drop" &&
+          !named && { targetEmployeeId: replacementId }),
       })
       .where(this.swapRequestWhere(requestId, restaurantId))
       .returning() as BatchItem<"sqlite">;
@@ -2117,7 +2213,7 @@ export class SchedulingService extends BaseService {
 
   async getSwapRequests(
     filters: SwapRequestFilters,
-  ): Promise<{ items: ScheduleSwapRequest[]; total: number }> {
+  ): Promise<{ items: SwapRequestListItem[]; total: number }> {
     try {
       const { page = 1, limit = 20, ...restFilters } = filters;
       const { limit: pgLimit, offset } = this.createPagination(page, limit);
@@ -2171,11 +2267,78 @@ export class SchedulingService extends BaseService {
         .limit(pgLimit)
         .offset(offset);
 
-      return { items: requests as ScheduleSwapRequest[], total };
+      return {
+        items: await this.describeSwapRequests(
+          requests as ScheduleSwapRequest[],
+        ),
+        total,
+      };
     } catch (error) {
       console.error("Error getting swap requests:", error);
       throw error;
     }
+  }
+
+  /** Adds who and which shift to swap rows, in two batched reads. */
+  private async describeSwapRequests(
+    requests: ScheduleSwapRequest[],
+  ): Promise<SwapRequestListItem[]> {
+    if (requests.length === 0) return [];
+    const scheduleIds = [
+      ...new Set(
+        requests.flatMap((r) =>
+          [r.requesterScheduleId, r.targetScheduleId].filter(
+            (id): id is number => id != null,
+          ),
+        ),
+      ),
+    ];
+    const [names, shiftRows] = await Promise.all([
+      this.getEmployeeNames(
+        requests.flatMap((r) =>
+          [r.requesterEmployeeId, r.targetEmployeeId, r.acceptedBy].filter(
+            (id): id is string => !!id,
+          ),
+        ),
+      ),
+      Promise.all(
+        chunkForD1(scheduleIds, 1).map((ids) =>
+          this.db
+            .select({
+              id: employeeSchedules.id,
+              restaurantId: employeeSchedules.restaurantId,
+              workDate: employeeSchedules.workDate,
+              startTime: employeeSchedules.startTime,
+              endTime: employeeSchedules.endTime,
+            })
+            .from(employeeSchedules)
+            .where(inArray(employeeSchedules.id, ids)),
+        ),
+      ),
+    ]);
+    const shifts = new Map(shiftRows.flat().map((row) => [row.id, row]));
+    const name = (id: string | null) => (id ? names.get(id) : undefined);
+
+    return requests.map((r) => {
+      const shift = (id: number | null) => {
+        const row = id == null ? undefined : shifts.get(id);
+        return row?.restaurantId === r.restaurantId ? row : undefined;
+      };
+      const original = shift(r.requesterScheduleId);
+      const target = shift(r.targetScheduleId);
+      return {
+        ...r,
+        requesterName: name(r.requesterEmployeeId),
+        targetEmployeeName: name(r.targetEmployeeId),
+        acceptedByName: name(r.acceptedBy),
+        originalShiftDate: original?.workDate,
+        originalStartTime: original?.startTime,
+        originalEndTime: original?.endTime,
+        targetShiftDate: target?.workDate,
+        targetStartTime: target?.startTime,
+        targetEndTime: target?.endTime,
+      };
+    });
   }
 
   // ========================================
@@ -2427,9 +2590,9 @@ export class SchedulingService extends BaseService {
       const [[scheduleStats], shiftBreakdown] = await Promise.all([
         this.db
           .select({
-            totalSchedules: sql<number>`COUNT(*)`,
-            totalEmployees: sql<number>`COUNT(DISTINCT ${employeeSchedules.employeeId})`,
-            totalHours: sql<number>`SUM(${employeeSchedules.scheduledHours})`,
+            totalSchedules: sql<number>`SUM(CASE WHEN ${employeeSchedules.status} != 'cancelled' THEN 1 ELSE 0 END)`,
+            totalEmployees: sql<number>`COUNT(DISTINCT CASE WHEN ${employeeSchedules.status} != 'cancelled' THEN ${employeeSchedules.employeeId} END)`,
+            totalHours: sql<number>`SUM(CASE WHEN ${employeeSchedules.status} != 'cancelled' THEN ${employeeSchedules.scheduledHours} ELSE 0 END)`,
             scheduled: sql<number>`SUM(CASE WHEN ${employeeSchedules.status} = 'scheduled' THEN 1 ELSE 0 END)`,
             confirmed: sql<number>`SUM(CASE WHEN ${employeeSchedules.status} = 'confirmed' THEN 1 ELSE 0 END)`,
             completed: sql<number>`SUM(CASE WHEN ${employeeSchedules.status} = 'completed' THEN 1 ELSE 0 END)`,
@@ -2464,6 +2627,7 @@ export class SchedulingService extends BaseService {
             and(
               eq(employeeSchedules.restaurantId, restaurantId),
               eq(employeeSchedules.workDate, date),
+              sql`${employeeSchedules.status} != 'cancelled'`,
             ),
           )
           .groupBy(shiftTemplates.shiftType),
@@ -2471,7 +2635,7 @@ export class SchedulingService extends BaseService {
 
       return {
         date,
-        totalSchedules: Number(scheduleStats.totalSchedules),
+        totalSchedules: Number(scheduleStats.totalSchedules ?? 0),
         totalEmployees: Number(scheduleStats.totalEmployees),
         totalHours: Number(scheduleStats.totalHours),
         clockedIn: Number(scheduleStats.clockedIn),
@@ -2518,9 +2682,9 @@ export class SchedulingService extends BaseService {
       // Get weekly aggregated data
       const [weeklyStats] = await this.db
         .select({
-          totalSchedules: sql<number>`COUNT(*)`,
-          totalEmployees: sql<number>`COUNT(DISTINCT ${employeeSchedules.employeeId})`,
-          totalHours: sql<number>`SUM(${employeeSchedules.scheduledHours})`,
+          totalSchedules: sql<number>`SUM(CASE WHEN ${employeeSchedules.status} != 'cancelled' THEN 1 ELSE 0 END)`,
+          totalEmployees: sql<number>`COUNT(DISTINCT CASE WHEN ${employeeSchedules.status} != 'cancelled' THEN ${employeeSchedules.employeeId} END)`,
+          totalHours: sql<number>`SUM(CASE WHEN ${employeeSchedules.status} != 'cancelled' THEN ${employeeSchedules.scheduledHours} ELSE 0 END)`,
           totalOvertimeHours: sql<number>`SUM(${employeeSchedules.overtimeHours})`,
           confirmed: sql<number>`SUM(CASE WHEN ${employeeSchedules.status} = 'confirmed' THEN 1 ELSE 0 END)`,
           completed: sql<number>`SUM(CASE WHEN ${employeeSchedules.status} = 'completed' THEN 1 ELSE 0 END)`,

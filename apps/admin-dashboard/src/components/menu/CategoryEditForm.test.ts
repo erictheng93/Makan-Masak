@@ -127,3 +127,12 @@ describe("CategoryEditForm", () => {
     expect(wrapper.emitted("save")).toBeUndefined();
   });
 });
+
+it("puts a new category after the existing ones", async () => {
+  const wrapper = mount(CategoryEditForm, {
+    props: { editingCategory: null, nextSortOrder: 5 },
+  });
+  await wrapper.get("form").trigger("submit");
+
+  expect(wrapper.emitted("save")?.[0]?.[0]).toMatchObject({ sortOrder: 5 });
+});

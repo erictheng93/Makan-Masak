@@ -27,7 +27,7 @@
         type="button"
         data-testid="leaves-apply"
         class="btn-secondary"
-        :disabled="noTypes"
+        :disabled="!canApply"
         :aria-describedby="noTypes ? 'leaves-apply-reason' : undefined"
         @click="showRequestDialog = true"
       >
@@ -40,6 +40,15 @@
         class="basis-full text-xs text-ios-secondary sm:text-end"
       >
         {{ t("leaves.manage.noTypesHint") }}
+        <button
+          v-if="activeTab !== 'types'"
+          type="button"
+          data-testid="leaves-go-create-type"
+          class="btn-ghost btn-sm"
+          @click="activeTab = 'types'"
+        >
+          {{ t("leaves.manage.createType") }}
+        </button>
       </p>
     </div>
 
@@ -255,6 +264,7 @@ import { schedulingService } from "@/services/schedulingService";
 import { toLocalDateStr } from "@/utils/dateUtils";
 import { fetchAllPages } from "@/utils/fetchAllPages";
 import { ref, computed, onMounted } from "vue";
+import { useRoute } from "vue-router";
 import { CalendarOff, Plus } from "@lucide/vue";
 import { useToast } from "vue-toastification";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
@@ -295,7 +305,10 @@ const toast = useToast();
 const { confirm } = useConfirmModal();
 const { users, fetchUsers } = useEmployeeList();
 
-const activeTab = ref<TabKey>("queue");
+// My Leaves links an owner straight to the type form with ?tab=types.
+const activeTab = ref<TabKey>(
+  useRoute()?.query.tab === "types" ? "types" : "queue",
+);
 const isLoading = ref(false);
 const error = ref<string | null>(null);
 const loaded = ref(false);
@@ -323,7 +336,9 @@ const myBalances = computed(() => {
 const visibleTypes = computed(() =>
   leaveTypes.value.filter((type) => !writes.isPending(`type:${type.id}`)),
 );
-const noTypes = computed(() => visibleTypes.value.length === 0);
+const canApply = computed(() => visibleTypes.value.length > 0);
+/** Only a list that did load can be said to be empty. */
+const noTypes = computed(() => loaded.value && !canApply.value);
 
 const showError = (e: unknown, fallbackKey: string) =>
   toast.error(resolveUserFacingError(e, t, { fallbackKey }).message);
@@ -368,15 +383,17 @@ const handleCreateType = async () => {
     // server rejects anything else. Normalise here so an owner typing
     // "annual leave" gets ANNUAL_LEAVE rather than a validation error naming
     // a regex.
-    await leavesService.createLeaveType(String(restaurantId), {
-      ...typeForm.value,
-      code: typeForm.value.code
-        .trim()
-        .toUpperCase()
-        .replace(/[^A-Z_]+/g, "_")
-        .replace(/^_+|_+$/g, ""),
-      name: typeForm.value.name.trim(),
-    });
+    const created = await writes.track(() =>
+      leavesService.createLeaveType(String(restaurantId), {
+        ...typeForm.value,
+        code: typeForm.value.code
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z_]+/g, "_")
+          .replace(/^_+|_+$/g, ""),
+        name: typeForm.value.name.trim(),
+      }),
+    );
     typeForm.value = {
       code: "",
       name: "",
@@ -384,7 +401,9 @@ const handleCreateType = async () => {
       accrualAmount: 0,
       requiresApproval: true,
     };
-    await loadData();
+    leaveTypes.value = [...leaveTypes.value, created];
+    toast.success(t("leaves.manage.typeCreated"));
+    void loadData();
   } catch (e) {
     showError(e, "leaves.manage.createFailed");
   } finally {
@@ -395,7 +414,7 @@ const handleCreateType = async () => {
 const handleDeleteType = async (type: LeaveType) => {
   const confirmed = await confirm({
     title: t("common.delete"),
-    message: t("leaves.manage.deleteConfirm"),
+    message: t("leaves.manage.deleteConfirm", { name: type.name }),
     confirmLabel: t("common.delete"),
   });
   if (!confirmed) return;
@@ -407,6 +426,7 @@ const handleDeleteType = async (type: LeaveType) => {
       return;
     }
     leaveTypes.value = leaveTypes.value.filter((t) => t.id !== type.id);
+    toast.success(t("leaves.manage.typeDeleted"));
     void loadData();
   });
 };
@@ -521,6 +541,7 @@ const handleApprove = (requestId: number) =>
       notifyLeaveRequestsChanged();
       const req = allRequests.value.find((r) => r.id === requestId);
       if (req) req.status = "approved";
+      toast.success(t("leaves.messages.approveSuccess"));
       refreshBalances();
     } catch (e) {
       console.error("Failed to approve request:", e);
@@ -539,6 +560,7 @@ const handleReject = (requestId: number, reason?: string) =>
         req.status = "rejected";
         if (reason) req.rejectionReason = reason;
       }
+      toast.success(t("leaves.messages.rejectSuccess"));
       refreshBalances();
     } catch (e) {
       console.error("Failed to reject request:", e);
@@ -562,25 +584,37 @@ const handleLeaveRequest = async (formData: LeaveRequestFormData) => {
 
   submitting.value = true;
   try {
-    await leavesService.createRequest(String(restaurantId), {
-      leaveTypeId,
-      startDate: formData.startDate,
-      endDate: formData.endDate,
-      // The endpoint takes a period per end of the range; a single "period"
-      // key is not in its schema, so Zod stripped it and every half-day
-      // request was filed as a full day (#330).
-      startPeriod: formData.startPeriod || "full",
-      endPeriod: formData.endPeriod || "full",
-      reason: formData.reason,
-      // The dialog used to hand over File[] that nothing forwarded, so every
-      // documented request was filed with attachment_url = null (#343). The
-      // column is a single URL; pass it through, omitted when blank.
-      attachmentUrl: formData.attachmentUrl,
-    });
+    const created = await writes.track(() =>
+      leavesService.createRequest(String(restaurantId), {
+        leaveTypeId,
+        startDate: formData.startDate,
+        endDate: formData.endDate,
+        // The endpoint takes a period per end of the range; a single "period"
+        // key is not in its schema, so Zod stripped it and every half-day
+        // request was filed as a full day (#330).
+        startPeriod: formData.startPeriod || "full",
+        endPeriod: formData.endPeriod || "full",
+        reason: formData.reason,
+        // The dialog used to hand over File[] that nothing forwarded, so every
+        // documented request was filed with attachment_url = null (#343). The
+        // column is a single URL; pass it through, omitted when blank.
+        attachmentUrl: formData.attachmentUrl,
+      }),
+    );
     notifyLeaveRequestsChanged();
     showRequestDialog.value = false;
     toast.success(t("leaves.messages.submitSuccess"));
-    await loadData();
+    // The reply is the bare row; add the names the lists show.
+    const me = users.value.find((u) => u.id === created.employeeId);
+    mergeRequests([
+      {
+        ...created,
+        leaveType: leaveTypes.value.find((type) => type.id === leaveTypeId),
+        employee: me && { id: me.id, fullName: me.fullName || me.username },
+      } as LeaveRequest,
+      ...allRequests.value,
+    ]);
+    void loadData();
   } catch (e) {
     showError(e, "leaves.messages.submitFailed");
   } finally {

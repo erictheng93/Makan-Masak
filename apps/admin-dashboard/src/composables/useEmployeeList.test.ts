@@ -250,11 +250,31 @@ describe("useEmployeeList status lookup", () => {
     const before = listFetches().length;
     apiDelete.mockResolvedValue({ data: { success: true } });
 
-    await list.archiveUser(CHEF);
+    // A defined result is what lets the view announce the removal.
+    await expect(list.archiveUser(CHEF)).resolves.toBe(true);
 
     expect(apiDelete).toHaveBeenCalledWith(`/users/${CHEF}`);
     expect(list.users.value.map((u) => u.id)).not.toContain(CHEF);
     expect(listFetches()).toHaveLength(before);
+  });
+
+  it("shows the created employee from the reply, without waiting", async () => {
+    const list = useEmployeeList();
+    apiPost.mockResolvedValue({
+      data: { success: true, data: apiUser("new-id", "newbie") },
+    });
+    apiGet.mockReturnValue(new Promise(() => {}));
+
+    await list.createUser({
+      username: "newbie",
+      password: "not-a-real-password",
+      fullName: "newbie",
+      email: "",
+      role: 2,
+      status: "active",
+    });
+
+    expect(list.users.value.map((u) => u.id)).toContain("new-id");
   });
 
   it("omits a blank email instead of sending an empty string", async () => {

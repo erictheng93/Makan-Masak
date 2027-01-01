@@ -111,4 +111,33 @@ describe("AIInsightsDashboard", () => {
       "aiAnalytics.providerNotConfiguredTitle",
     );
   });
+
+  it("keeps the newest range's report when an older one finishes last", async () => {
+    const report = (executiveSummary: string) =>
+      ({ executiveSummary, insights: [] }) as never;
+    let resolveOld!: (value: never) => void;
+    generateReport
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (resolveOld = resolve)),
+      )
+      .mockImplementationOnce(async () => report("seven days"));
+    const wrapper = mount(AIInsightsDashboard, {
+      global: {
+        mocks: { $route: { path: "/dashboard/ai-analytics/insights" } },
+        stubs: {
+          ModuleGate: { props: ["module"], template: "<slot />" },
+          RouterLink: true,
+        },
+      },
+    });
+
+    await wrapper.get("select").setValue("90d");
+    await wrapper.get("select").setValue("7d");
+    await flushPromises();
+    resolveOld(report("ninety days"));
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("seven days");
+    expect(wrapper.text()).not.toContain("ninety days");
+  });
 });

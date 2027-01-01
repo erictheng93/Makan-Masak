@@ -33,6 +33,11 @@ apiGet.mockResolvedValue({ data: { data: [], pagination: { total: 0 } } });
 // AppDialog teleports to <body>.
 const global = { stubs: { teleport: true } };
 
+const confirm = vi.hoisted(() => vi.fn());
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
+  useConfirmModal: () => ({ confirm }),
+}));
+
 function coupon() {
   return {
     id: 1,
@@ -292,5 +297,35 @@ describe("CouponFormModal", () => {
       await editing.find("form").trigger("submit");
       expect(editing.emitted("save")![0][0]).not.toHaveProperty("restaurantId");
     });
+  });
+});
+
+describe("CouponFormModal unsaved input", () => {
+  it("says why it cannot be created and asks before discarding", async () => {
+    confirm.mockResolvedValue(false);
+    const wrapper = mount(CouponFormModal, {
+      global,
+      props: { restaurantId: "shop" },
+    });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="coupon-submit-hint"]').exists()).toBe(
+      true,
+    );
+    const cancel = () =>
+      wrapper
+        .findAll("button")
+        .find((b) => b.text() === "common.cancel")!
+        .trigger("click");
+
+    await wrapper.get('[data-testid="coupon-name"]').setValue("x");
+    await cancel();
+    await flushPromises();
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(wrapper.emitted("close")).toBeUndefined();
+
+    confirm.mockResolvedValue(true);
+    await cancel();
+    await flushPromises();
+    expect(wrapper.emitted("close")).toHaveLength(1);
   });
 });

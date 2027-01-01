@@ -433,6 +433,8 @@ const zhCN: Messages = {
     },
   },
   orders: {
+    partiallyRefunded: "已部分退款",
+    cancelledNotice: "订单 {number} 已取消",
     stats: {
       pending: "待处理",
       preparing: "进行中",
@@ -546,6 +548,12 @@ const zhCN: Messages = {
       "这笔市场结账有一笔退款尚未指定由哪个摊位负担，请先联系平台管理员处理，再办理退款。",
   },
   scheduling: {
+    scheduleConflict: "无法排班：{reasons}",
+    conflictReason: {
+      overlapping_shifts: "班次时间重叠",
+      insufficient_rest: "与前一班的休息时间不足 11 小时",
+      leave_conflict: "当天已批准请假",
+    },
     title: "员工排班",
     calendar: "日历视图",
     calendarView: {
@@ -697,7 +705,6 @@ const zhCN: Messages = {
       colorLabel: "颜色标记",
       description: "描述",
       descriptionPlaceholder: "班别说明...",
-      isActive: "启用此班次模板",
       shiftType: "班别类型",
       includeBreak: "含休息时间",
       breakStart: "休息开始",
@@ -780,6 +787,9 @@ const zhCN: Messages = {
     },
   },
   swapRequests: {
+    replacement: "接手员工",
+    selectReplacement: "请选择接手员工",
+    invalidReplacement: "这位员工无法接手这个班次",
     title: "换班申请管理",
     create: "申请换班",
     approve: "批准",
@@ -1135,6 +1145,14 @@ const zhCN: Messages = {
     cancelAction: "取消订位",
     confirmTitle: "确认订位",
     cancelTitle: "取消订位",
+    noShow: "未到店",
+    complete: "完成",
+    noShowTitle: "标记未到店",
+    noShowPrompt: "确定这位客人没有到店吗？保留的桌位会释出，且无法撤销。",
+    noShowSuccess: "已标记未到店",
+    noShowError: "标记未到店失败",
+    completeSuccess: "订位已完成",
+    completeError: "完成订位失败",
   },
   waitingList: {
     emptyHint: "顾客取号或由店员添加后，会列在这里。",
@@ -1229,6 +1247,12 @@ const zhCN: Messages = {
     expireAction: "标记过期",
     cancelTitle: "取消候位",
     expireTitle: "标记候位过期",
+    invalidPhone: "请输入 09 开头的 10 位手机号码",
+    alreadyJoined:
+      "此电话已在候位（号码 {number}，{name}，{count} 人），没有新增。",
+    noTableFor: "没有可坐 {count} 人的空桌",
+    skipped: "已跳过：{list}",
+    overLargestTable: "最大的桌子只坐 {count} 人，这组可能无法安排。",
   },
   seating: {
     tableList: "桌台列表",
@@ -1393,6 +1417,14 @@ const zhCN: Messages = {
         dbQueryTime: "数据库查询时间",
       },
       recommendations: {
+        apiSlow: "API 平均响应时间偏高，建议优化。",
+        apiErrorRate: "API 错误率偏高，请查看错误日志并修复常见问题。",
+        dbSlow: "数据库查询偏慢，建议优化查询或添加索引。",
+        dbSlowShare: "慢查询比例偏高，请检查并优化数据库查询。",
+        cacheHitRate: "缓存命中率偏低，请检查缓存策略与存活时间。",
+        cacheSize: "缓存容量偏大，建议建立清理机制。",
+        criticalErrors: "出现严重错误，请优先修复并设置监控告警。",
+        healthy: "系统运行良好，保持当前的监控与维护即可。",
         title: "优化建议",
         loading: "加载性能报告中...",
       },
@@ -1402,6 +1434,22 @@ const zhCN: Messages = {
       custom: "自订",
     },
     errors: {
+      types: {
+        api_error: "API 错误",
+        api_exception: "API 异常",
+        slow_request: "响应过慢",
+        uptime_check_failed: "可用性检查失败",
+        database_error: "数据库错误",
+        cache_performance: "缓存性能",
+        health_check: "健康检查失败",
+        memory_leak: "内存用量过高",
+        cpu_intensive: "CPU 用量过高",
+        auth_error: "身份验证错误",
+        validation_error: "数据校验错误",
+        timeout_error: "超时",
+        network_error: "网络错误",
+        unknown_error: "未知错误",
+      },
       title: "错误分析",
       statistics: "错误类型统计",
       details: "错误详情",
@@ -1972,6 +2020,7 @@ const zhCN: Messages = {
       from: "起始日期",
       to: "结束日期",
       reset: "清除筛选",
+      invalidRange: "结束日期早于开始日期。",
     },
     card: {
       guest: "访客",
@@ -2020,6 +2069,7 @@ const zhCN: Messages = {
         "也推给关注本店所在市场、但还没关注本店的顾客（他们可自行关闭）。",
       submit: "预览并发送",
       sending: "发送中…",
+      urlInvalid: "网址必须以 https:// 或 / 开头",
     },
     quota: {
       remaining: "今日剩余 {remaining} / {limit} 条",
@@ -2040,6 +2090,7 @@ const zhCN: Messages = {
       failed: "送达失败",
       skipped: "跳过",
       note: "触达人数算人，送达／失败／跳过算设备：同一个人有两部手机就会算两次。跳过多半是顾客设定的免打扰时段。",
+      noAudience: "目前没有可接收推送的顾客，这条消息没有发给任何人。",
     },
     history: {
       heading: "发送记录",
@@ -2407,6 +2458,7 @@ const zhCN: Messages = {
     clearSearch: "清除搜索",
   },
   auth: {
+    sessionExpired: "登录已过期，请重新登录。尚未保存的内容需要重新输入。",
     oauth: {
       divider: "或使用其他方式登录",
       google: "使用 Google 登录",
@@ -2863,6 +2915,8 @@ const zhCN: Messages = {
       cancelRefundConfirm:
         "此预约已付款 {amount}，取消后将会退款。储值会退回顾客的卡；现金请自行交还给顾客。",
       cancelRefundFailed: "预约已取消，但储值尚未退回。请点击“重试退款”。",
+      cancelConfirm: "确定要取消这笔预约吗？取消后无法撤销。",
+      noShowConfirm: "确定标记为未到吗？标记后无法撤销。",
     },
     showAll: "显示所有日期与状态",
   },
@@ -3003,6 +3057,8 @@ const zhCN: Messages = {
   },
   leaves: {
     manage: {
+      typeCreated: "已新增假别",
+      typeDeleted: "已删除假别",
       types: "假别设置",
       apply: "申请请假",
       retry: "重试",
@@ -3023,7 +3079,7 @@ const zhCN: Messages = {
       accrualAmount: "给假天数",
       requiresApproval: "需要审核",
       save: "保存",
-      deleteConfirm: "确定要删除这个假别吗？",
+      deleteConfirm: "确定要删除假别“{name}”吗？",
       createFailed: "新增假别失败",
       deleteFailed: "删除假别失败",
     },
@@ -3090,6 +3146,8 @@ const zhCN: Messages = {
       noticeTag: "提前",
     },
     messages: {
+      approveSuccess: "已批准请假申请",
+      rejectSuccess: "已拒绝请假申请",
       loadFailed: "载入请假资料失败",
       initFailed: "初始化请假资料失败",
       submitSuccess: "请假申请提交成功！",
@@ -3224,9 +3282,28 @@ const zhCN: Messages = {
       qrGenerateFailed: "QR 码生成失败，请稍后再试",
       deleteSuccess: "桌台已删除",
       deleteFailed: "桌台删除失败",
+      statusChanged: "桌 {number} 状态已更新",
     },
   },
   cashier: {
+    pendingRefunds: {
+      title: "待审退款",
+      approve: "批准",
+      reject: "拒绝",
+      confirmApprove:
+        "批准订单 {number} 的退款 {amount}（{method}）？批准后无法撤销。",
+      confirmApproveClosed:
+        "批准订单 {number} 的退款 {amount}（{method}）？提交退款的班次已结束，现金会从“{register}”当前的班次扣除。",
+      needsShift: "这笔现金要从“{register}”支出，请先为它开班再批准。",
+      confirmReject: "拒绝订单 {number} 的退款 {amount}（{method}）？",
+      approved: "退款已批准",
+      rejected: "退款已拒绝",
+      failed: "退款审核失败，请刷新后重试",
+    },
+    chooseRegister: "选择收银台",
+    chooseRegisterHint: "有多个收银台正在开班，请先选择收银台。",
+    removeDiscount: "移除折扣",
+    receiptPrinted: "收据已发送打印",
     title: "收银台",
     subtitle: "处理订单付款与退款",
     shift: "当前班次",
@@ -3384,6 +3461,14 @@ const zhCN: Messages = {
     countedCash: "清点现金",
   },
   settings: {
+    validation: {
+      required: "请填写此字段。",
+      nonNegative: "请输入 0 以上的数字。",
+      currencyStep: "金额必须是 {step} 的倍数。",
+      positiveInteger: "请输入 1 以上的整数。",
+      percent: "请输入 0 到 100 之间的数字。",
+      displayOrder: "请输入 0 到 1000 的整数。",
+    },
     bookingSlots: {
       title: "服务预约容量",
       subtitle: "设置每个可预约服务在指定日期与时段的可接容量。",
@@ -3736,7 +3821,8 @@ const zhCN: Messages = {
       printFailed: "无法打印 QR Code",
     },
     confirms: {
-      resetDefaults: "确定要将所有设置重置为默认值吗？此操作无法恢复。",
+      resetDefaults:
+        "要把后台偏好重置为默认值吗？重置范围：界面语言、自动登出、备餐提醒与默认备餐时间、订单保留天数、桌号设置、通知与安全设置。餐厅资料、营业时间、币种、时区、税率、费用与接单设置不会变动。点“保存设置”后才会生效。",
       regenerateQR:
         "确定要重新生成 QR Code 吗？已打印的旧 QR Code 会立即失效，需要重新打印并更换。",
       regenerateQRTitle: "重新产生 QR 码",
@@ -3951,13 +4037,18 @@ const zhCN: Messages = {
       shareCodeGenerated: "新分享码已生成: {shareCode}",
       splitBillInDev: "分账结算功能开发中..",
       exportInDev: "导出报表功能开发中..",
+      exported: "报表已导出",
     },
     prompts: {
       enterShareCode: "请输入团体分享码:",
     },
     whatsappMessage: "一起来点餐！\n订单分享码: {shareCode}\n链接: {shareUrl}",
+    finalizeNeedsItems: "还没有任何餐点，无法完成订单。",
+    generateShareCodeConfirm:
+      "生成分享码会同时创建一笔新的团体订单。要继续吗？",
   },
   serviceView: {
+    claimRoleHint: "配送认领仅限送餐人员，您可在此查看待送订单。",
     title: "送菜服务台",
     refresh: "刷新",
     readyForDelivery: "待配送",
@@ -3995,6 +4086,12 @@ const zhCN: Messages = {
     actionFailed: "操作失败，请重试。",
   },
   pos: {
+    cashOutOverTitle: "超过钱箱应有现金",
+    cashOutOverMessage:
+      "支出 {amount} 超过钱箱应有现金 {expected}，仍要执行吗？",
+    registerHasOpenShift: "这个收银台还在开班中，请先结束班次。",
+    drawerCountHint: "只记录清点金额，不会改变钱箱余额。",
+    orderNotFound: "找不到这笔订单，请确认订单编号。",
     title: "POS 系统",
     subtitle: "完整收银售点管理系统",
     tabs: {
@@ -4075,7 +4172,7 @@ const zhCN: Messages = {
     operationType: "操作类型",
     cashIn: "现金存入",
     cashOut: "现金支出",
-    drawerCount: "金额调整",
+    drawerCount: "点钞记录",
     refund: "退款",
     description: "说明",
     descriptionPlaceholder: "输入操作说明",
@@ -4094,12 +4191,13 @@ const zhCN: Messages = {
       maintenance: "维护中",
     },
     transactionType: {
+      closing: "交班点钞",
       opening: "开班",
       sale: "销售付款",
       refund: "退款",
       cashIn: "现金存入",
       cashOut: "现金支出",
-      drawerCount: "金额调整",
+      drawerCount: "点钞记录",
     },
     alerts: {
       paymentSuccess: "付款处理成功",
@@ -4375,6 +4473,7 @@ const zhCN: Messages = {
       archivedDescription: "移除员工后会出现在这里，可随时恢复。",
     },
     modal: {
+      fullNameRequired: "请输入全名",
       hourlyRateLabel: "时薪（{symbol}，选填）",
       hourlyRateHint: "用于损益表的人事成本；留空则使用班次设置的时薪。",
       editTitle: "编辑员工",
@@ -4437,6 +4536,7 @@ const zhCN: Messages = {
       createdSignIn: "已添加员工。员工请从 {url} 登录",
     },
     errors: {
+      usernameTaken: "这个账号已被使用",
       hourlyRatePrecision: "时薪不符合此币种的最小单位。",
       saveFailed: "保存失败",
       resetFailed: "重置密码失败",
@@ -4980,6 +5080,7 @@ const zhCN: Messages = {
       switchModeAction: "切换",
       switchModeTitle: "切换桌台模式",
     },
+    title: "桌台详情",
   },
   seatManagement: {
     title: "座位管理",
@@ -5031,6 +5132,9 @@ const zhCN: Messages = {
       regenerateAllConfirm: "确定要重新生成所有座位的 QR 码吗？",
       regenerateAllSuccess: "所有 QR 码已重新生成",
       printFailed: "准备座位 QR 打印数据失败",
+      numberTaken: "这张桌子已有相同的座位号码。",
+      updateSuccess: "座位已更新",
+      deleteSuccess: "座位已删除",
     },
   },
   qrRotation: {
@@ -5137,6 +5241,7 @@ const zhCN: Messages = {
     update: "更新",
     createBtn: "创建",
     endBeforeStart: "结束时间必须晚于开始时间。",
+    requiredHint: "请填写标有 * 的字段，折扣值须大于 0。",
   },
   couponDistribute: {
     title: "发放优惠券",
@@ -5670,7 +5775,7 @@ const zhCN: Messages = {
     notesLabel: "备注 (选填)",
     notesPlaceholder: "输入打卡备注...",
     noSchedule: "今天没有排班",
-    noScheduleHint: "你今天没有安排工作班次",
+    noScheduleHint: "今天没有安排工作班次",
     processing: "处理中...",
     recentRecords: "最近打卡记录",
     loadError: "无法加载今日排班数据",
@@ -5902,6 +6007,8 @@ const zhCN: Messages = {
     bulkImportParsed: "已解析 {count} 项食材，准备导入",
     bulkImportParseError: "CSV 数据解析失败",
     bulkImportFailed: "食材导入失败",
+    recipeQuantityRequired: "请输入大于 0 的用量",
+    bulkImportNumberError: "第 {line} 行的“{column}”不是数字",
     recipeSaveFailed: "配方保存失败",
     editRecipe: "编辑配方",
     addIngredientToRecipe: "新增食材",
@@ -5920,6 +6027,7 @@ const zhCN: Messages = {
       saved: "食材已保存",
       deleted: "“{name}”已删除",
       imported: "已导入 {count} 项食材",
+      recipeSaved: "配方已保存",
       stockAdjusted: "库存已更新",
     },
     saveFailed: "食材保存失败",
@@ -5975,6 +6083,8 @@ const zhCN: Messages = {
     loadFailed: "无法加载预测数据",
     generateFailed: "无法生成预测",
     ingredientLoadFailed: "无法加载食材预测数据",
+    notEnoughData: "这个范围的历史数据不足，无法生成预测。",
+    rangeOrderError: "开始日期不能晚于结束日期。",
     emptyForecastHistory:
       "尚未生成预测项目，请积累更多已完成订单以建立历史数据。",
     noSupplier: "无供应商",
@@ -6071,6 +6181,7 @@ const zhCN: Messages = {
     infoCachingDesc: "相似查询自动缓存以节省 API 费用",
     showKey: "显示",
     hideKey: "隐藏",
+    providerTestFailed: "API 密钥或模型不正确",
   },
   productAnalytics: {
     title: "产品分析",
@@ -6079,7 +6190,7 @@ const zhCN: Messages = {
     loadError: "加载失败",
     loadFailed: "无法加载产品分析数据",
     noData: "尚无分析数据",
-    noDataHint: "选择时间范围并等待数据加载",
+    noDataHint: "这段时间没有销售数据，请尝试更长的时间范围。",
     trafficDrivers: "流量引擎",
     trafficDriversDesc: "吸引顾客的热门菜品",
     bestsellers: "畅销菜品",

@@ -165,13 +165,13 @@
       </template>
     </AppDialog>
 
-    <!-- 核發結果：明文金鑰只在這一次拿得到，關掉就沒了 -->
+    <!-- 核發結果：明文金鑰只在這一次拿得到，關掉就沒了，所以 Esc 與 X 先問。 -->
     <AppDialog
       :open="issuedKey !== null"
       :title="t('printAgents.issued.title')"
       persistent
       data-testid="issued-key"
-      @close="issuedKey = null"
+      @close="closeIssuedKey"
     >
       <p class="text-sm text-ios-orange">
         {{ t("printAgents.issued.warning") }}
@@ -232,6 +232,17 @@ const isLoading = ref(true);
 const isIssuing = ref(false);
 const error = ref<string | null>(null);
 const issuedKey = ref<string | null>(null);
+
+async function closeIssuedKey() {
+  const saved = await confirm({
+    type: "warning",
+    title: t("printAgents.issued.title"),
+    message: t("printAgents.issued.warning"),
+    confirmLabel: t("printAgents.issued.done"),
+    cancelLabel: t("common.cancel"),
+  });
+  if (saved) issuedKey.value = null;
+}
 const isSubmitting = ref(false);
 const issueError = ref("");
 const rows = useRowWrites<PrintAgent["id"]>();

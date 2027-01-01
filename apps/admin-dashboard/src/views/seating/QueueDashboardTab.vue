@@ -80,8 +80,8 @@
             :key="item.id"
             class="flex items-start gap-4 p-4"
           >
-            <span class="w-12 shrink-0 text-2xl font-semibold tabular-nums">
-              {{ item.queueNumber }}
+            <span class="min-w-16 shrink-0 text-2xl font-semibold tabular-nums">
+              {{ item.queueDisplay || item.queueNumber }}
             </span>
             <div class="min-w-0 flex-1">
               <p class="flex flex-wrap items-center gap-x-2">
@@ -230,7 +230,7 @@
       :title="t('queue.addToQueue')"
       form
       persistent
-      @close="showAddDialog = false"
+      @close="closeAddDialog"
       @submit="submitAddToQueue"
     >
       <div class="space-y-4">
@@ -257,7 +257,12 @@
             type="tel"
             class="input"
             required
+            :aria-invalid="phoneError"
+            @input="phoneError = false"
           />
+          <p v-if="phoneError" class="ui-field-error" role="alert">
+            {{ t("waitingList.invalidPhone") }}
+          </p>
         </div>
         <div>
           <label class="label" for="queue-party">{{
@@ -272,6 +277,13 @@
               {{ n }} {{ t("queue.people") }}
             </option>
           </select>
+          <p
+            v-if="largestTable && newQueueItem.partySize > largestTable"
+            class="mt-1 text-sm text-ios-orange"
+            role="status"
+          >
+            {{ t("waitingList.overLargestTable", { count: largestTable }) }}
+          </p>
         </div>
         <div>
           <label class="label" for="queue-requests">{{
@@ -287,11 +299,7 @@
         </div>
       </div>
       <template #footer>
-        <button
-          type="button"
-          class="btn-secondary"
-          @click="showAddDialog = false"
-        >
+        <button type="button" class="btn-secondary" @click="closeAddDialog">
           {{ t("common.cancel") }}
         </button>
         <button type="submit" class="btn-primary" :disabled="submitting">
@@ -323,6 +331,9 @@ import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
 import { notifySeatingChanged } from "./seatingEvents";
 import { useRowWrites } from "@/composables/useRowWrites";
+import { useDiscardGuard } from "@/components/menu/discardGuard";
+import { markErrorHandled } from "@/utils/errorHandler";
+import { parseUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 
 const { t } = useI18n();
 const toast = useToast();
@@ -395,6 +406,15 @@ const filteredTables = computed(() =>
   ),
 );
 
+const largestTable = computed(() =>
+  Math.max(
+    0,
+    ...tables.value
+      .filter((table) => table.status !== "maintenance")
+      .map((table) => table.capacity),
+  ),
+);
+
 const getWaitTime = (since: string) =>
   Math.floor((Date.now() - new Date(since).getTime()) / 60_000);
 
@@ -407,7 +427,10 @@ const waitTone = (item: QueueItem) => {
 };
 
 const partyName = (item: QueueItem) =>
-  item.customerName || t("queue.customerNumber", { number: item.queueNumber });
+  item.customerName ||
+  t("queue.customerNumber", {
+    number: item.queueDisplay || item.queueNumber,
+  });
 
 const heldTable = (item: QueueItem) =>
   tables.value.find((table) => table.id === String(item.assignedTableId));
@@ -484,28 +507,54 @@ const markCalled = (called: QueueItem) => {
   );
 };
 
-const call = async (specificQueueId?: string, name?: string) => {
+const call = async (target?: QueueItem) => {
   if (!authStore.restaurantId || calling.value) return;
 
   calling.value = true;
   try {
     const result = await track(() =>
-      queueService.callNext(authStore.restaurantId!, { specificQueueId }),
+      queueService.callNext(authStore.restaurantId!, {
+        specificQueueId: target?.id,
+      }),
     );
     if (result.success && result.data) {
       markCalled(result.data);
       const item = queueItems.value.find((i) => i.id === result.data!.id);
       toast.success(
         t("queue.alerts.called", {
-          name: name ?? (item ? partyName(item) : result.data.queueNumber),
+          name:
+            (target ?? item)
+              ? partyName((target ?? item)!)
+              : result.data.queueDisplay,
         }),
       );
+      if (result.skipped?.length) {
+        const list = result.skipped
+          .map(
+            ({ queueDisplay, partySize }) =>
+              `${queueDisplay} ${t("waitingList.noTableFor", { count: partySize })}`,
+          )
+          .join("、");
+        toast.warning(t("waitingList.skipped", { list }));
+      }
       notifySeatingChanged();
     } else {
       toast.error(result.error || t("queue.alerts.callFailed"));
     }
   } catch (err) {
-    toast.error(t("queue.alerts.callRetry"));
+    const { code } = parseUserFacingError(err);
+    const details = (
+      err as {
+        response?: { data?: { error?: { details?: { partySize?: number } } } };
+      }
+    ).response?.data?.error?.details;
+    toast.error(
+      code === "NO_TABLE_AVAILABLE"
+        ? t("waitingList.noTableFor", {
+            count: details?.partySize ?? target?.partySize ?? 0,
+          })
+        : t("queue.alerts.callRetry"),
+    );
     console.error("Failed to call customer:", err);
   } finally {
     calling.value = false;
@@ -513,7 +562,7 @@ const call = async (specificQueueId?: string, name?: string) => {
 };
 
 const callNextCustomer = () => call();
-const callCustomer = (item: QueueItem) => call(item.id, partyName(item));
+const callCustomer = (item: QueueItem) => call(item);
 
 // The table was assigned when the party was called; seating uses that one.
 const seatCustomer = (item: QueueItem) =>
@@ -611,9 +660,19 @@ const releaseTable = (table: Table) =>
     }
   });
 
+const phoneError = ref(false);
+const confirmDiscard = useDiscardGuard();
+
 const addToQueue = () => {
   newQueueItem.value = emptyForm();
+  phoneError.value = false;
   showAddDialog.value = true;
+};
+
+const closeAddDialog = async () => {
+  const { customerName, customerPhone, specialRequests } = newQueueItem.value;
+  const dirty = Boolean(customerName || customerPhone || specialRequests);
+  if (await confirmDiscard(dirty)) showAddDialog.value = false;
 };
 
 const submitAddToQueue = async () => {
@@ -635,11 +694,20 @@ const submitAddToQueue = async () => {
       }),
     );
 
-    if (result.success && result.data) {
+    if (result.success && result.data?.alreadyJoined) {
+      // The same phone already holds a ticket: nothing was added.
+      toast.warning(
+        t("waitingList.alreadyJoined", {
+          number: result.data.queueDisplay ?? result.data.queueNumber,
+          name: (result.data as { customerName?: string }).customerName ?? "",
+          count: (result.data as { partySize?: number }).partySize ?? 0,
+        }),
+      );
+    } else if (result.success && result.data) {
       showAddDialog.value = false;
       toast.success(
         t("queue.alerts.addedToQueue", {
-          number: result.data.queueNumber,
+          number: result.data.queueDisplay ?? result.data.queueNumber,
           minutes: result.data.estimatedWaitMinutes,
         }),
       );
@@ -649,6 +717,11 @@ const submitAddToQueue = async () => {
       toast.error(result.error || t("queue.alerts.addFailed"));
     }
   } catch (err) {
+    if (parseUserFacingError(err).code === "INVALID_PHONE_FORMAT") {
+      phoneError.value = true;
+      markErrorHandled(err);
+      return;
+    }
     toast.error(t("queue.alerts.addRetry"));
     console.error("Failed to add to queue:", err);
   } finally {

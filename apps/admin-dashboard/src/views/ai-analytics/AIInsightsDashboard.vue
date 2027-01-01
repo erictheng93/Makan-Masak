@@ -126,8 +126,10 @@ const forecasts = computed(() => {
   ];
 });
 
-// Generate report
+// Generate report. The range can change while one is still being written.
+let latestReport = 0;
 const handleGenerateReport = async (refresh = false) => {
+  const request = ++latestReport;
   isGenerating.value = true;
   errorMessage.value = null;
 
@@ -141,6 +143,7 @@ const handleGenerateReport = async (refresh = false) => {
       },
     );
 
+    if (request !== latestReport) return;
     if (result) {
       report.value = result;
     } else {
@@ -148,10 +151,11 @@ const handleGenerateReport = async (refresh = false) => {
     }
   } catch (err) {
     console.error("Failed to generate report:", err);
+    if (request !== latestReport) return;
     errorMessage.value =
       err instanceof Error ? err.message : t("aiAnalytics.generateFailed");
   } finally {
-    isGenerating.value = false;
+    if (request === latestReport) isGenerating.value = false;
   }
 };
 

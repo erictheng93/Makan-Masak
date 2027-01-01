@@ -313,7 +313,7 @@
       size="lg"
       form
       persistent
-      @close="!isSavingTable && closeTableModal()"
+      @close="cancelTableModal"
       @submit="saveTable"
     >
       <fieldset :disabled="isSavingTable" class="grid gap-4 sm:grid-cols-2">
@@ -330,7 +330,12 @@
             required
             autofocus
             class="input"
+            :aria-invalid="numberTaken"
+            @input="numberTaken = false"
           />
+          <p v-if="numberTaken" class="ui-field-error" role="alert">
+            {{ t("tables.alert.numberTaken") }}
+          </p>
         </div>
         <div v-if="!editingTable">
           <label class="label" for="table-count">{{
@@ -380,12 +385,17 @@
             </option>
           </select>
         </div>
-        <div>
+        <!-- A new table is always available, so only an edit can choose. -->
+        <div v-if="editingTable">
           <label class="label" for="table-status">{{
             t("tables.form.status")
           }}</label>
           <select id="table-status" v-model="tableForm.status" class="input">
-            <option v-for="status in STATUSES" :key="status" :value="status">
+            <option
+              v-for="status in formStatuses"
+              :key="status"
+              :value="status"
+            >
               {{ getStatusText(status) }}
             </option>
           </select>
@@ -423,7 +433,7 @@
           type="button"
           class="btn-secondary"
           :disabled="isSavingTable"
-          @click="closeTableModal"
+          @click="cancelTableModal"
         >
           {{ t("common.cancel") }}
         </button>
@@ -544,8 +554,12 @@ import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { api, unwrapApiList } from "@/services/api";
-import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
+import {
+  parseUserFacingError,
+  resolveUserFacingError,
+} from "@makanmasak/shared/utils/user-facing-error";
 import { markErrorHandled } from "@/utils/errorHandler";
+import { useDiscardGuard } from "@/components/menu/discardGuard";
 import { useAuthStore } from "@/stores/auth";
 import {
   Plus,
@@ -682,6 +696,14 @@ const defaultTableForm = () => ({
 });
 
 const tableForm = ref(defaultTableForm());
+
+const numberTaken = ref(false);
+// Guests or the row's own button occupy a table, never this form. An occupied
+// table keeps showing it, or the form would claim it is free.
+const formStatuses = computed(() => [
+  editingTable.value?.status === "occupied" ? "occupied" : "available",
+  "maintenance",
+]);
 
 // A table saved with 5 or 12 seats must still show its own number.
 const capacityOptions = computed(() =>
@@ -1130,6 +1152,9 @@ const changeTableStatus = (table: TableViewModel) =>
         });
       });
       if (claim) patchTable(table.id, { status: "occupied" });
+      toast.success(
+        t("tables.alert.statusChanged", { number: table.tableNumber }),
+      );
     } catch (error) {
       const current = tables.value.find((item) => item.id === table.id);
       if (!claim && current?.status === "available") {
@@ -1141,11 +1166,33 @@ const changeTableStatus = (table: TableViewModel) =>
     }
   });
 
+/** Set when the form was opened from a table's own page, to go back there. */
+let returnToTableId: number | null = null;
+
 const closeTableModal = () => {
   showTableModal.value = false;
   editingTable.value = null;
+  numberTaken.value = false;
   tableForm.value = defaultTableForm();
   batchCount.value = 1;
+  if (returnToTableId !== null) {
+    const id = returnToTableId;
+    returnToTableId = null;
+    router.push({ name: "TableDetail", params: { id } });
+  }
+};
+
+const confirmDiscard = useDiscardGuard();
+let openedForm = "";
+const formState = () => JSON.stringify([tableForm.value, batchCount.value]);
+watch(showTableModal, (open) => {
+  if (open) openedForm = formState();
+});
+const cancelTableModal = async () => {
+  if (isSavingTable.value) return;
+  if (await confirmDiscard(formState() !== openedForm)) {
+    closeTableModal();
+  }
 };
 
 const isSavingTable = ref(false);
@@ -1210,6 +1257,8 @@ const saveTable = async () => {
         name: trimmedName || null,
         capacity: tableForm.value.capacity,
         location: trimmedLocation || null,
+        // Guests may have sat down since this form opened: an untouched
+        // status must not free their table.
         ...(tableForm.value.status !== editingTable.value.status && {
           isActive,
           isOccupied,
@@ -1279,6 +1328,10 @@ const saveTable = async () => {
         }),
       );
     }
+    if (parseUserFacingError(error).code === "TABLE_NUMBER_TAKEN") {
+      numberTaken.value = true;
+      return;
+    }
     // The API answers these with a 409 and a specific code. Showing only
     // "儲存失敗" left the owner retrying forever with no idea that the seat
     // count is managed elsewhere, capacity cannot drop below it, or the table
@@ -1286,7 +1339,6 @@ const saveTable = async () => {
     toast.error(
       resolveUserFacingError(error, t, {
         codeKeys: {
-          TABLE_NUMBER_TAKEN: "tables.alert.numberTaken",
           SEAT_COUNT_VIA_SEAT_MANAGEMENT: "qrMode.seatCountManaged",
           SEAT_COUNT_EXCEEDS_CAPACITY: "qrMode.seatCountExceedsCapacity",
         },
@@ -1530,6 +1582,11 @@ const fetchTables = async ({ background = false } = {}) => {
         if (tableToEdit) {
           handledRouteEditId.value = editId;
           editTable(tableToEdit);
+          returnToTableId = editId;
+          // Used up: a reload must not open the form again.
+          void router.replace({
+            query: { ...route.query, editTable: undefined },
+          });
         }
       }
     }

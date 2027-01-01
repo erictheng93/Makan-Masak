@@ -259,6 +259,7 @@ describe("ServiceBookingsView", () => {
       { ...confirmedBooking },
       { ...confirmedBooking, id: "booking-3" },
     ]);
+    confirmModal.mockResolvedValue(true);
     const wrapper = mount(ServiceBookingsView);
     await flushPromises();
 
@@ -346,6 +347,49 @@ describe("ServiceBookingsView", () => {
     await flushPromises();
     expect(serviceBookingsService.cancel).toHaveBeenCalledTimes(2);
     expect(confirmModal).toHaveBeenCalledOnce();
+  });
+
+  it.each(["cancel", "no-show"])(
+    "asks before %s on an unpaid booking, and keeps it when declined",
+    async (action) => {
+      vi.mocked(serviceBookingsService.listBookings).mockResolvedValue([
+        { ...confirmedBooking, paymentStatus: "unpaid", amountPaidCents: 0 },
+      ]);
+      confirmModal.mockResolvedValueOnce(false);
+      const wrapper = mount(ServiceBookingsView);
+      await flushPromises();
+
+      await wrapper
+        .get(`[data-testid="booking-${action}-booking-2"]`)
+        .trigger("click");
+      await flushPromises();
+
+      expect(confirmModal).toHaveBeenCalledOnce();
+      expect(serviceBookingsService.cancel).not.toHaveBeenCalled();
+      expect(serviceBookingsService.markNoShow).not.toHaveBeenCalled();
+    },
+  );
+
+  it("drops the old rows when another date fails to load", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const wrapper = mount(ServiceBookingsView);
+    await flushPromises();
+    vi.mocked(serviceBookingsService.listBookings).mockRejectedValueOnce(
+      new Error("boom"),
+    );
+
+    await wrapper
+      .get('[data-testid="service-bookings-date"]')
+      .setValue("2027-01-05");
+    await flushPromises();
+
+    expect(wrapper.findAll('[data-testid="service-booking-row"]')).toHaveLength(
+      0,
+    );
+    expect(wrapper.text()).toContain("serviceBookings.messages.loadFailed");
+    consoleError.mockRestore();
   });
 
   it("completes at once, and puts the booking back when the server refuses", async () => {

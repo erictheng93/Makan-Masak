@@ -130,7 +130,8 @@ let listedRestaurantId: string | number | null = null;
 let ownWrites = 0;
 let lastOwnWriteEnd = 0;
 const OWN_WRITE_ECHO_MS = 2000;
-const togglingItemIds = new Set<number>();
+// Availability the owner last asked for, while a dish's switch is being saved.
+const wantedAvailability = new Map<number, boolean>();
 
 const normalizeItem = (item: MenuItemData): MenuItemData => ({
   ...item,
@@ -702,39 +703,54 @@ export function useMenuManagement() {
     }
   };
 
-  const toggleMenuItemStatus = async (item: MenuItemData) => {
-    // One toggle per item at a time: a second tap mid-flight would flip it back.
-    if (togglingItemIds.has(item.id)) return;
-    const target = menuItems.value.find((i) => i.id === item.id);
-    if (!target) return;
-    const previous = target.isAvailable;
-    togglingItemIds.add(item.id);
-    target.isAvailable = !previous; // optimistic
+  /**
+   * Flips at once and sends one request at a time; taps made meanwhile are
+   * sent as the newest wanted state once the reply is in. Resolves false for
+   * those later taps: the first call is the one that finishes.
+   */
+  const toggleMenuItemStatus = async (item: MenuItemData): Promise<boolean> => {
+    const row = () => menuItems.value.find((i) => i.id === item.id);
+    const target = row();
+    if (!target) return false;
+    let confirmed = target.isAvailable;
+    const queued = wantedAvailability.has(item.id);
+    target.isAvailable = !confirmed; // optimistic
+    wantedAvailability.set(item.id, target.isAvailable);
+    if (queued) return false;
     try {
-      // Deliberately no updatedAt: this writes availability and nothing else,
-      // so it cannot clobber a concurrent price or name edit, and the newest
-      // sold-out decision is the one that should win. Sending a version here
-      // would make the toggle fail whenever anything else about the item had
-      // changed — see STOCK_ONLY_ITEM_FIELDS in the API's menu schemas (#85).
-      const response = await trackOwnWrite(() =>
-        api.put<MenuItemData>(`/menu/items/${item.id}`, {
-          isAvailable: !previous,
-        }),
-      );
-      // Version and fields travel together: a new updatedAt over an old price
-      // would let the next edit here silently revert another device's change.
-      const saved = response.data?.data;
-      if (saved && menuItems.value.some((i) => i.id === item.id)) {
-        upsertItem({ ...saved, id: item.id });
+      let wanted: boolean;
+      while ((wanted = wantedAvailability.get(item.id)!) !== confirmed) {
+        // Deliberately no updatedAt: this writes availability and nothing else,
+        // so it cannot clobber a concurrent price or name edit, and the newest
+        // sold-out decision is the one that should win. Sending a version here
+        // would make the toggle fail whenever anything else about the item had
+        // changed — see STOCK_ONLY_ITEM_FIELDS in the API's menu schemas (#85).
+        const response = await trackOwnWrite(() =>
+          api.put<MenuItemData>(`/menu/items/${item.id}`, {
+            isAvailable: wanted,
+          }),
+        );
+        confirmed = wanted;
+        // Version and fields travel together: a new updatedAt over an old price
+        // would let the next edit here silently revert another device's change.
+        const saved = response.data?.data;
+        if (saved && row()) {
+          upsertItem({
+            ...saved,
+            id: item.id,
+            isAvailable: wantedAvailability.get(item.id)!,
+          });
+        }
       }
     } catch (error) {
       console.error("Failed to toggle status:", error);
-      const row = menuItems.value.find((i) => i.id === item.id);
-      if (row && row.isAvailable === !previous) row.isAvailable = previous;
+      const current = row();
+      if (current) current.isAvailable = confirmed;
       toast.error(t("menu.errors.toggleFailed"));
     } finally {
-      togglingItemIds.delete(item.id);
+      wantedAvailability.delete(item.id);
     }
+    return true;
   };
 
   return {

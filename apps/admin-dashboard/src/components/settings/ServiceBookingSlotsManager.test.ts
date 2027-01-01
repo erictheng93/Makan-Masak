@@ -74,6 +74,20 @@ describe("ServiceBookingSlotsManager", () => {
     expect(wrapper.text()).toContain("10:00");
   });
 
+  it("re-reads the services when its parent asks", async () => {
+    const wrapper = mount(ServiceBookingSlotsManager, {
+      props: { restaurantId: "restaurant-1" },
+    });
+    await flushPromises();
+    vi.mocked(restaurantServiceItemsService.list).mockResolvedValue([]);
+    await (wrapper.vm as unknown as { loadData(): Promise<void> }).loadData();
+    await flushPromises();
+
+    expect(wrapper.findAll("option").map((o) => o.text())).not.toContain(
+      "彩繪體驗",
+    );
+  });
+
   it("creates a single slot", async () => {
     vi.mocked(serviceBookingsService.createSlot).mockResolvedValue({
       id: "slot-2",

@@ -28,3 +28,27 @@ describe("ShiftTemplateFormModal", () => {
     ).toBeDefined();
   });
 });
+
+it("names the field that is missing", async () => {
+  const wrapper = mount(ShiftTemplateFormModal, {
+    props: {
+      modelValue: true,
+      restaurantId: "rest-1",
+      template: {
+        name: "Brunch",
+        startTime: "09:00",
+        endTime: "13:00",
+        minEmployees: 1,
+        maxEmployees: 2,
+        colorCode: "#007AFF",
+        applicableDays: "[]",
+      } as never,
+    },
+    global: { stubs: { teleport: true } },
+  });
+  await wrapper.get("form").trigger("submit");
+
+  expect(wrapper.get('[role="alert"]').text()).toBe(
+    "shiftTemplates.errors.noDaysSelected",
+  );
+});

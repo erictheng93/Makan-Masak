@@ -13,6 +13,7 @@ import type {
   TestAIProviderRequest,
 } from "@makanmasak/ai-analytics";
 import { api } from "@/services/api";
+import { markErrorHandled } from "@/utils/errorHandler";
 import { t } from "@/i18n";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 
@@ -39,7 +40,7 @@ interface UseAIAnalyticsReturn {
   ) => Promise<{ success: boolean; message?: string }>;
   testProvider: (
     data: TestAIProviderRequest,
-  ) => Promise<{ success: boolean; latency?: number; error?: string }>;
+  ) => Promise<{ success: boolean; latencyMs?: number; error?: string }>;
   getAvailableModels: (provider: LLMProvider) => Promise<string[]>;
 
   // AI Reports
@@ -109,9 +110,12 @@ export function useAIAnalytics(): UseAIAnalyticsReturn {
 
       return response.data as T;
     } catch (err) {
+      // Every caller shows `error` on the page, so no toast on top of it.
+      markErrorHandled(err);
       const { message, code } = resolveUserFacingError(err, t, {
         codeKeys: {
           AI_PROVIDER_NOT_CONFIGURED: "aiAnalytics.providerNotConfiguredTitle",
+          AI_PROVIDER_TEST_FAILED: "aiConfig.providerTestFailed",
         },
       });
       error.value = message;
@@ -154,9 +158,13 @@ export function useAIAnalytics(): UseAIAnalyticsReturn {
   const testProvider = async (testData: TestAIProviderRequest) => {
     const data = await requestAI<{
       success: boolean;
-      latency?: number;
+      latencyMs?: number;
       error?: string;
     }>("POST", "/test-provider", { data: testData });
+    if (data && !data.success) {
+      // The provider's own words are never shown.
+      return { ...data, error: t("aiConfig.providerTestFailed") };
+    }
     return data || { success: false, error: error.value ?? undefined };
   };
 

@@ -84,11 +84,9 @@ interface EmployeeHours {
 
 interface AttendanceReportItem {
   employeeId?: string | number;
-  id?: string | number;
   employeeName?: string;
-  name?: string;
-  totalHours?: number;
-  hours?: number;
+  scheduledHours?: number;
+  status?: string;
 }
 
 interface Props {
@@ -179,19 +177,22 @@ const fetchData = async () => {
       endDate,
     );
 
-    const data: unknown = report.data;
-    if (Array.isArray(data)) {
-      workHoursData.value = data.filter(isAttendanceReportItem).map((item) => {
-        const employeeId = item.employeeId ?? item.id ?? "";
-        return {
-          employeeId: String(employeeId),
-          employeeName: item.employeeName || item.name || `#${employeeId}`,
-          hours: item.totalHours || item.hours || 0,
-        };
-      });
-    } else {
-      workHoursData.value = [];
+    const records = (report.data as { records?: unknown } | undefined)?.records;
+    const byEmployee = new Map<string, EmployeeHours>();
+    for (const item of Array.isArray(records) ? records : []) {
+      if (!isAttendanceReportItem(item) || item.status === "cancelled") {
+        continue;
+      }
+      const employeeId = String(item.employeeId ?? "");
+      const row = byEmployee.get(employeeId) ?? {
+        employeeId,
+        employeeName: item.employeeName || `#${employeeId}`,
+        hours: 0,
+      };
+      row.hours += item.scheduledHours || 0;
+      byEmployee.set(employeeId, row);
     }
+    workHoursData.value = [...byEmployee.values()];
   } catch (err) {
     error.value = t("charts.workHours.loadFailed");
     console.error(err);

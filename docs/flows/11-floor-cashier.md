@@ -63,10 +63,14 @@ POS 收款與班次的記帳規則如下：`totalSales` 累加全部付款方式
 | — | 針對金流交易的退款 | `POST /api/v1/payments/refund`（role 0/1；收銀員須走收銀台退款並等核准） |
 | — | 取消已付款的訂單 | `DELETE /api/v1/orders/:id` 或狀態改 `cancelled`；限 role 0/1；自動記錄尚未退的金額為已退款 |
 
+店主在結帳頁上方的「待審核退款」核准或拒絕（`GET /pos/refunds/pending`，全店、不分收銀機；沒有待審核時不顯示）。
+
 Admin/Owner 自己建立的 POS 退款會同步結清；收銀員不能自行完成退款。核准端點沿用
 既有的 Admin/Owner 權限，並以同一個 finalizer 寫入 `orders.refund_amount_cents`、
 `orders.payment_status`、班次退款統計，以及（若為 active 班次的現金退款）錢櫃流動。
 目前沒有可靠的退款金額門檻設定可套用，因此不另行發明門檻或 schema。
+核准現金退款時若原班次已結班，現金從同一台收銀機目前的 active 班次扣除，退款也改記到該班次；
+那台收銀機沒有開班就拒絕核准（`SHIFT_REQUIRED`），退款維持 `processing`。
 
 **系統只記帳，不會動到顧客的錢**：現金由店員從錢櫃交還，刷卡須在刷卡機上另外退刷。
 
@@ -91,7 +95,8 @@ Admin/Owner 自己建立的 POS 退款會同步結清；收銀員不能自行完
 三個數字都存進 `cash_shifts`，並寫一筆 `type: "closing"` 的現金流動，然後把收銀機的
 `currentShiftId` 清空。card/digital 銷售不會放進錢櫃預期；`sale`、`opening`、`closing`、
 `count` 是來源／觀察記錄，也不會重複計算。結班畫面必須由操作員輸入實際清點金額（輸入
-0 合法，但不會自動以 0 或系統金額代填）。班次另有 `suspend` / `resume`。
+0 合法，但不會自動以 0 或系統金額代填）。結帳頁使用有開班的那台收銀機；同時開著多台時由操作員選擇。
+班次報告的訂單數與銷售額以「本班收到的款」計算，開班前下的單在本班付款也算。班次另有 `suspend` / `resume`。
 
 ## 4. Edge cases 與失敗模式
 
@@ -106,6 +111,8 @@ Admin/Owner 自己建立的 POS 退款會同步結清；收銀員不能自行完
 | 退款金額超過可退額度 | 拒絕「退款金額超過可退款額度」（已 `completed` + `processing` 的都算進去） | — | 🔴 P0（已防） |
 | 收銀員建立 POS 退款 | 只建立 `processing` 退款，不更動訂單、班次或錢櫃；需 Admin/Owner 核准 | — | 🔴 P0（已防） |
 | 對**已結班**的班次退款 | 仍可建立退款，但**不寫現金流動**，改在 `metadata` 標 `postCloseAdjustment` | — | 🔴 P0（已防） |
+| 停用**有班次進行中**的收銀機 | 409，須先結班 | `REGISTER_HAS_OPEN_SHIFT` | 🟠 P1（已防） |
+| 現金支出超過錢櫃應有現金 | 畫面先詢問並列出兩個金額，確認後仍可記錄 | — | 🟠 P1 |
 | 重複開班 | 「此收銀機已有活躍班次」 | — | 🟡 P2 |
 | 對非 active 班次結班 | 「找不到活躍班次」 | — | 🟡 P2 |
 | 結班差額不為零 | **照樣結班**，差額記在 `differenceAmountCents` 與結班備註 | — | 🟠 P1 |

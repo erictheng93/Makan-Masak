@@ -329,6 +329,7 @@ export interface ReservationStats {
   restaurantId: string;
   date?: string;
   totalReservations: number;
+  pendingCount: number;
   confirmedCount: number;
   completedCount: number;
   noShowCount: number;

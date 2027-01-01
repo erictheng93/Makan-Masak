@@ -592,9 +592,16 @@ app.get(
 
     const employees = await service.getClockedInEmployees(restaurantId);
 
+    const nameMap = await service.getEmployeeNames(
+      employees.map((e) => e.employeeId),
+    );
+
     return c.json(
       createSuccessResponse(
-        employees,
+        employees.map((e) => ({
+          ...e,
+          employeeName: nameMap.get(e.employeeId),
+        })),
         `Found ${employees.length} currently clocked-in employees`,
       ),
       HTTP_STATUS.OK,
@@ -621,8 +628,19 @@ app.get(
       employeeId,
     });
 
+    const nameMap = await service.getEmployeeNames(
+      report.records.map((r) => r.employeeId),
+    );
+    const records = report.records.map((r) => ({
+      ...r,
+      employeeName: nameMap.get(r.employeeId),
+    }));
+
     return c.json(
-      createSuccessResponse(report, "Attendance report retrieved successfully"),
+      createSuccessResponse(
+        { ...report, records },
+        "Attendance report retrieved successfully",
+      ),
       HTTP_STATUS.OK,
     );
   },
@@ -914,8 +932,10 @@ app.post(
   authMiddleware,
   requireRole([USER_ROLES.ADMIN, USER_ROLES.OWNER]),
   validateParams(schedulingSchemas.swapRequestIdParam),
+  validateBody(schedulingSchemas.approveSwapRequest),
   async (c) => {
     const { id } = c.get("validatedParams");
+    const { targetEmployeeId } = c.get("validatedBody");
     const user = c.get("user");
     const service = createService(c.env);
     const restaurantId = callerRestaurantId(user);
@@ -929,6 +949,7 @@ app.post(
       id,
       userIdString(user),
       restaurantId,
+      targetEmployeeId,
     );
 
     return c.json(

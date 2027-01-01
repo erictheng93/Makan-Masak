@@ -27,7 +27,7 @@ const form = ref({
 const availableModels = ref<string[]>([]);
 const testResult = ref<{
   success: boolean;
-  latency?: number;
+  latencyMs?: number;
   error?: string;
 } | null>(null);
 const isTesting = ref(false);
@@ -285,7 +285,7 @@ const handleSaveConfig = async () => {
               {{
                 testResult.success
                   ? t("aiConfig.responseLatency", {
-                      ms: testResult.latency ?? 0,
+                      ms: testResult.latencyMs ?? 0,
                     })
                   : testResult.error || t("aiConfig.checkApiKeyAndNetwork")
               }}

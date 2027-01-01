@@ -78,9 +78,9 @@
         @end="handleReorder"
       >
         <div
-          v-for="category in localCategories"
+          v-for="(category, index) in localCategories"
           :key="category.id"
-          class="flex items-center"
+          class="flex flex-wrap items-center"
           data-testid="category-row"
           :data-category-id="category.id"
           :data-hidden="isHidden(category) ? 'true' : 'false'"
@@ -93,7 +93,7 @@
           </span>
           <button
             type="button"
-            class="ui-nav-item min-w-0 flex-1 !gap-2 !px-2"
+            class="ui-nav-item !min-w-32 flex-1 !gap-2 !px-2"
             :aria-current="
               selectedCategoryId === category.id ? 'page' : undefined
             "
@@ -127,28 +127,29 @@
               {{ getItemsInCategory(category.id).length }}
             </span>
           </button>
-          <button
-            type="button"
-            class="btn-ghost btn-icon"
-            :data-testid="`admin-category-edit-${category.id}`"
-            :title="t('common.edit')"
-            :aria-label="t('common.edit')"
-            @click="emit('edit-category', category)"
-          >
-            <PencilIcon class="h-4 w-4" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            class="btn-ghost btn-icon"
-            :data-testid="`admin-category-delete-${category.id}`"
-            :title="t('common.delete')"
-            :aria-label="t('common.delete')"
-            :disabled="deletingId === category.id"
-            :aria-busy="deletingId === category.id"
-            @click="emit('delete-category', category)"
-          >
-            <TrashIcon class="h-4 w-4" aria-hidden="true" />
-          </button>
+          <div class="ms-auto flex items-center">
+            <button
+              type="button"
+              class="btn-ghost btn-icon"
+              :data-testid="`admin-category-edit-${category.id}`"
+              :title="t('common.edit')"
+              :aria-label="t('common.edit')"
+              @click="emit('edit-category', category)"
+            >
+              <PencilIcon class="h-4 w-4" aria-hidden="true" />
+            </button>
+            <!-- Dragging needs a pointer; these reach keyboard and touch. -->
+            <RowActions
+              :index="index"
+              :length="localCategories.length"
+              :up-testid="`category-up-${category.id}`"
+              :down-testid="`category-down-${category.id}`"
+              :remove-testid="`admin-category-delete-${category.id}`"
+              :remove-busy="deletingId === category.id"
+              @move="move(index, $event)"
+              @remove="emit('delete-category', category)"
+            />
+          </div>
         </div>
       </VueDraggable>
     </div>
@@ -156,17 +157,17 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from "vue";
+import { ref, computed, watch, nextTick } from "vue";
 import { useI18n } from "@/i18n";
 import { VueDraggable } from "vue-draggable-plus";
 import {
   PlusIcon,
   PencilIcon,
-  TrashIcon,
   Bars3Icon,
   Cog6ToothIcon,
 } from "@heroicons/vue/24/outline";
 import { isOrderable } from "./availability";
+import RowActions from "./RowActions.vue";
 import type {
   CategoryData,
   MenuItemData,
@@ -222,6 +223,18 @@ const isHidden = (category: CategoryData) =>
 
 const soldOutCount = (categoryId: number) =>
   getItemsInCategory(categoryId).filter((item) => !isOrderable(item)).length;
+
+const move = async (index: number, delta: number) => {
+  const next = [...localCategories.value];
+  const [moved] = next.splice(index, 1);
+  next.splice(index + delta, 0, moved!);
+  localCategories.value = next;
+  const pressed = document.activeElement as HTMLElement | null;
+  handleReorder();
+  // The row moved in the DOM, which drops focus.
+  await nextTick();
+  pressed?.focus();
+};
 
 // Called after drag-and-drop ends — emit the new order
 const handleReorder = () => {

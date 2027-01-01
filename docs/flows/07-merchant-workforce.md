@@ -29,12 +29,20 @@
 | 班表範本 CRUD | `GET/POST/PUT/DELETE /api/v1/scheduling/:restaurantId/templates`、`/templates/:id` |
 | 排班 CRUD | `GET/POST/PUT/DELETE /scheduling/:restaurantId/schedules`、`/schedules/:id` |
 | 批次排班 | `POST /scheduling/:restaurantId/schedules/bulk` |
+| 核准換班／代班 | `POST /scheduling/swap-requests/:id/approve`（role 0/1） |
 | 可用員工 | `GET /scheduling/:restaurantId/available-employees` |
 | 衝突清單與解決 | `GET /scheduling/:restaurantId/conflicts`、`POST /conflicts/:id/resolve` |
 | 統計 | `GET /scheduling/:restaurantId/stats/daily`、`/stats/weekly` |
 
-建立排班時會先跑 `checkScheduleConflicts`，偵測到就直接拒絕，衝突型別包含
-`overlapping_shifts`、`leave_conflict`、`availability_conflict` 等。
+建立單筆排班，或改動既有排班的人員／日期／時間時，會先跑 `checkScheduleConflicts`，偵測到就回 409
+`SCHEDULE_CONFLICT`（`details.reasons`），衝突型別包含 `overlapping_shifts`、`leave_conflict`、
+`insufficient_rest` 等；超時與連續天數只是警告。批次排班只記錄衝突，不拒絕。
+
+核准換班／代班時，若申請沒指定人也沒人接手，主管要帶 `targetEmployeeId`。接手者同樣做衝突檢查
+（休息時間不足除外）。
+
+刪除班表範本是停用：不再列出，已排的班仍保留範本資訊。移除排班是改為 `cancelled`，
+每日／每週統計與工時圖表不計入已取消的班。
 
 ## 4. 出勤打卡
 
@@ -75,6 +83,8 @@
 審核權限由 `assertApprovalAuthority` 把關：審核者必須是 active 的 role 0 或 1，
 而且 role 1 的 `restaurantId` 必須等於該申請的餐廳。
 
+刪除假別是停用：不再列出，也不能再用它申請（400 `LEAVE_TYPE_INACTIVE`），舊假單仍顯示假別名稱。
+
 ## 6. Edge cases 與失敗模式
 
 | 情境 | 系統行為 | 風險 |
@@ -82,7 +92,9 @@
 | 員工替別人打卡 | 403 Access denied（路由層），服務層另有 `Unauthorized` | 🟠 P1 |
 | 重複打卡 | 明確錯誤訊息，不是靜默覆蓋 | 🟡 P2 |
 | 忘記下班打卡 | **沒有自動補登或告警**，該筆排班就停在只有 clock-in 的狀態 | 🟠 P1 |
-| 排班與已核准的假重疊 | 建立時被 `leave_conflict` 擋下 | 🟠 P1 |
+| 排班與已核准的假重疊 | 寫入時被 `leave_conflict` 擋下（409 `SCHEDULE_CONFLICT`） | 🟠 P1 |
+| 核准換班但沒有接手者 | 400 `SWAP_TARGET_REQUIRED` | 🟡 P2 |
+| 接手者已停用、非本店或就是申請人 | 400 `SWAP_TARGET_INVALID` | 🟠 P1 |
 | 先排班、後核准假 | 排班已存在，衝突偵測是建立時檢查，事後不會回頭標記 | 🟠 P1 |
 | 他店主管審核本店假單 | `Approver is not authorized` | 🔴 P0 |
 | 已停用的主管審核 | 同上（會檢查 `isActive`） | 🔴 P0 |

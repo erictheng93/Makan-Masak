@@ -47,6 +47,36 @@ describe("RestaurantServiceItemsManager", () => {
     vi.mocked(restaurantServiceItemsService.list).mockResolvedValue([]);
   });
 
+  it("tells the parent when the list changes", async () => {
+    const wrapper = mount(RestaurantServiceItemsManager, {
+      props: { restaurantId: "restaurant-1" },
+    });
+    await flushPromises();
+    await openAdd(wrapper);
+    await wrapper.get("#service-name").setValue("Gift wrap");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(wrapper.emitted("changed")).toHaveLength(1);
+  });
+
+  it("asks before dropping a typed service item", async () => {
+    const wrapper = mount(RestaurantServiceItemsManager, {
+      props: { restaurantId: "restaurant-1" },
+    });
+    await flushPromises();
+    await openAdd(wrapper);
+    await wrapper.get("#service-name").setValue("Gift wrap");
+    confirmModal.mockResolvedValueOnce(false);
+    wrapper.findComponent({ name: "AppDialog" }).vm.$emit("close");
+    await flushPromises();
+
+    expect(confirmModal).toHaveBeenCalledOnce();
+    expect(wrapper.get<HTMLInputElement>("#service-name").element.value).toBe(
+      "Gift wrap",
+    );
+  });
+
   it("loads and creates restaurant service items", async () => {
     vi.mocked(restaurantServiceItemsService.list)
       .mockResolvedValueOnce([

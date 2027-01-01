@@ -227,7 +227,9 @@
 
       <ul
         v-else-if="isCompact"
-        class="divide-y divide-ios-separator border-t border-ios-separator"
+        class="divide-y divide-ios-separator border-t border-ios-separator transition-opacity"
+        :class="loading && 'opacity-60'"
+        :aria-busy="loading"
       >
         <li
           v-for="member in members"
@@ -270,7 +272,12 @@
         </li>
       </ul>
 
-      <div v-else class="ui-table-scroll">
+      <div
+        v-else
+        class="ui-table-scroll transition-opacity"
+        :class="loading && 'opacity-60'"
+        :aria-busy="loading"
+      >
         <table>
           <thead>
             <tr>
@@ -363,7 +370,7 @@
       :title="t('members.detail.title')"
       size="lg"
       persistent
-      @close="closeDetail"
+      @close="requestCloseDetail"
     >
       <div
         v-if="selectedMember"
@@ -684,7 +691,7 @@
           type="button"
           class="btn-secondary"
           data-testid="member-detail-close"
-          @click="closeDetail"
+          @click="requestCloseDetail"
         >
           {{ t("members.detail.close") }}
         </button>
@@ -711,6 +718,8 @@ import { orderStatusBadge } from "@makanmasak/shared/utils/order-status";
 import ListPagination from "@/components/common/ListPagination.vue";
 import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import { useI18n } from "@/i18n";
+import { useDiscardGuard } from "@/components/menu/discardGuard";
+import { markErrorHandled } from "@/utils/errorHandler";
 import { useAuthStore } from "@/stores/auth";
 import { useCurrency } from "@/composables/useCurrency";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
@@ -1053,7 +1062,8 @@ async function load(): Promise<void> {
     members.value = list.data;
     pagination.value = list.pagination;
     stats.value = memberStats;
-  } catch {
+  } catch (error) {
+    markErrorHandled(error);
     if (request === latestLoad) loadError.value = true;
   } finally {
     if (request === latestLoad) loading.value = false;
@@ -1087,7 +1097,8 @@ async function exportCsv(): Promise<void> {
     anchor.download = `members-${toLocalDateStr(new Date())}.csv`;
     anchor.click();
     URL.revokeObjectURL(url);
-  } catch {
+  } catch (error) {
+    markErrorHandled(error);
     exportError.value = t("members.export.failed");
   } finally {
     exporting.value = false;
@@ -1142,6 +1153,19 @@ async function openMember(member: MemberListItem): Promise<void> {
   ]);
 }
 
+const discard = useDiscardGuard();
+/** Close asked for by the owner: typed notes and tags are not dropped silently. */
+async function requestCloseDetail(): Promise<void> {
+  const member = selectedMember.value;
+  const dirty =
+    !!member &&
+    (draft.note !== (member.note ?? "") ||
+      JSON.stringify(draft.tags) !== JSON.stringify(member.tags ?? []) ||
+      tagDraft.value.trim() !== "" ||
+      blockReasonDraft.value.trim() !== "");
+  if (await discard(dirty)) closeDetail();
+}
+
 function closeDetail(): void {
   clearReveal();
   selectedMember.value = null;
@@ -1163,8 +1187,9 @@ async function loadMemberDetail(memberId: string): Promise<void> {
     // The list projection and the detail projection can differ; the draft has
     // to follow the authoritative one.
     resetAnnotationDraft(detail);
-  } catch {
+  } catch (error) {
     if (selectedMember.value?.memberId !== memberId) return;
+    markErrorHandled(error);
     detailError.value = t("members.detail.loadFailed");
   }
 }
@@ -1182,8 +1207,9 @@ async function loadMemberOrders(memberId: string): Promise<void> {
     if (selectedMember.value?.memberId !== memberId) return;
     memberOrders.value = result.data;
     ordersPagination.value = result.pagination;
-  } catch {
+  } catch (error) {
     if (selectedMember.value?.memberId !== memberId) return;
+    markErrorHandled(error);
     memberOrders.value = [];
     ordersError.value = t("members.detail.ordersLoadFailed");
   } finally {
@@ -1267,6 +1293,7 @@ async function revealContact(): Promise<void> {
     scheduleRemask();
   } catch (error) {
     if (selectedMember.value?.memberId !== member.memberId) return;
+    markErrorHandled(error);
     revealError.value = revealErrorMessage(error);
   } finally {
     revealLoading.value = false;
@@ -1362,7 +1389,10 @@ async function saveAnnotations(): Promise<void> {
       savedNoticeTimer = undefined;
     }, 4000);
   } catch (error) {
-    if (stillOpen()) blockError.value = annotationErrorMessage(error);
+    if (stillOpen()) {
+      markErrorHandled(error);
+      blockError.value = annotationErrorMessage(error);
+    }
   } finally {
     annotationsSaving.value = false;
   }
@@ -1403,6 +1433,7 @@ async function toggleBlocked(): Promise<void> {
     }
   } catch (error) {
     if (selectedMember.value?.memberId === member.memberId) {
+      markErrorHandled(error);
       blockError.value = annotationErrorMessage(error);
     }
   } finally {

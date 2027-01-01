@@ -121,7 +121,7 @@ import EmployeeFormModal from "@/components/employees/EmployeeFormModal.vue";
 import ResetPasswordModal from "@/components/employees/ResetPasswordModal.vue";
 import type { Employee, EmployeeFormData } from "@/types/employee";
 import { UserRole } from "@/types";
-import { extractApiErrorCode } from "@/utils/errorHandler";
+import { extractApiErrorCode, markErrorHandled } from "@/utils/errorHandler";
 import { isRecord } from "@makanmasak/shared/utils/unknown";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import { Plus } from "@lucide/vue";
@@ -285,12 +285,19 @@ const handleSave = async (form: EmployeeFormData, isEdit: boolean) => {
         unmapped.push(d.message);
       }
     }
+    const code = extractApiErrorCode(error);
+    if (code === "USERNAME_TAKEN") {
+      mapped.username = t("users.errors.usernameTaken");
+    }
     fieldErrors.value = mapped;
 
-    if (extractApiErrorCode(error) === "CURRENCY_PRECISION") {
+    if (code === "CURRENCY_PRECISION") {
       toast.error(t("users.errors.hourlyRatePrecision"));
       return;
     }
+
+    // Shown under the field: the interceptor's toast would only repeat it.
+    if (Object.keys(mapped).length > 0) markErrorHandled(error);
 
     if (Object.keys(mapped).length === 0 || unmapped.length > 0) {
       toast.error(

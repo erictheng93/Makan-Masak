@@ -83,9 +83,19 @@
           type="text"
           maxlength="2048"
           :placeholder="t('broadcasts.compose.urlPlaceholder')"
-          :aria-describedby="`${id}-url-hint`"
+          :aria-describedby="urlInvalid ? `${id}-url-error` : `${id}-url-hint`"
+          :aria-invalid="urlInvalid"
           class="w-full"
         />
+        <p
+          v-if="urlInvalid"
+          :id="`${id}-url-error`"
+          data-testid="broadcast-url-error"
+          class="ui-field-error"
+          role="alert"
+        >
+          {{ t("broadcasts.compose.urlInvalid") }}
+        </p>
         <p :id="`${id}-url-hint`" class="mt-1 text-xs text-ios-secondary">
           {{ t("broadcasts.compose.urlHint") }}
         </p>
@@ -207,6 +217,13 @@
           </dd>
         </div>
       </dl>
+      <p
+        v-if="result.audienceCount === 0"
+        data-testid="broadcast-result-no-audience"
+        class="mt-3 text-sm text-ios-orange"
+      >
+        {{ t("broadcasts.result.noAudience") }}
+      </p>
       <p class="mt-3 text-xs leading-relaxed text-ios-secondary">
         {{ t("broadcasts.result.note") }}
       </p>
@@ -296,7 +313,9 @@ import { Megaphone } from "@lucide/vue";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import ListPagination from "@/components/common/ListPagination.vue";
+import { onBeforeRouteLeave } from "vue-router";
 import { useToast } from "vue-toastification";
+import { useDiscardGuard } from "@/components/menu/discardGuard";
 import {
   MARKETING_BROADCAST_BODY_MAX_LENGTH,
   MARKETING_BROADCAST_RATE_LIMITS,
@@ -312,7 +331,7 @@ import {
   type BroadcastPagination,
   type SendBroadcastResult,
 } from "@/services/broadcastsService";
-import { extractApiErrorCode } from "@/utils/errorHandler";
+import { extractApiErrorCode, markErrorHandled } from "@/utils/errorHandler";
 
 /**
  * 行銷推播的撰寫 / 確認 / 結果 / 紀錄（#335 商圈 Phase 4）。
@@ -342,6 +361,10 @@ const title = ref("");
 const body = ref("");
 const url = ref("");
 const includeMarketFollowers = ref(false);
+const confirmDiscard = useDiscardGuard();
+onBeforeRouteLeave(() =>
+  confirmDiscard(Boolean(title.value || body.value || url.value)),
+);
 const isConfirming = ref(false);
 const isSending = ref(false);
 const isLoading = ref(false);
@@ -378,10 +401,19 @@ const trimmedTitle = computed(() => title.value.trim());
 const trimmedBody = computed(() => body.value.trim());
 const trimmedUrl = computed(() => url.value.trim());
 
+// The server's rule (broadcasts schema): https, or a path on this site.
+const urlInvalid = computed(
+  () =>
+    trimmedUrl.value !== "" &&
+    !trimmedUrl.value.startsWith("https://") &&
+    !trimmedUrl.value.startsWith("/"),
+);
+
 const canCompose = computed(
   () =>
     trimmedTitle.value.length > 0 &&
     trimmedBody.value.length > 0 &&
+    !urlInvalid.value &&
     remainingQuota.value > 0 &&
     rateLimitWaitMs.value === null &&
     !isSending.value,
@@ -555,6 +587,7 @@ async function submit(): Promise<void> {
   } catch (cause) {
     const waitMs = retryAfterMsOf(cause);
     if (waitMs !== null) {
+      markErrorHandled(cause); // said under the form
       // The budget is spent: keep the composed text, close the confirm step and
       // say how long the wait is rather than offering a button that 429s again.
       rateLimitWaitMs.value = waitMs;

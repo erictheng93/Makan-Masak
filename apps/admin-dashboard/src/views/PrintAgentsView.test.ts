@@ -295,4 +295,26 @@ describe("PrintAgentsView", () => {
     expect(wrapper.find('[data-testid="revoke-agent"]').exists()).toBe(false);
     expect(wrapper.findAll('[data-testid="print-agent-row"]')).toHaveLength(1);
   });
+
+  it("asks before Escape or X drops the one-time key", async () => {
+    issuePrintAgent.mockResolvedValue({ key: "secret-key" });
+    const wrapper = mount(PrintAgentsView);
+    await flushPromises();
+    await wrapper.get('[data-testid="issue-agent"]').trigger("click");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+
+    const dialog = wrapper
+      .findAllComponents({ name: "AppDialog" })
+      .find((d) => d.props("title") === "printAgents.issued.title")!;
+    confirmModal.mockResolvedValueOnce(false);
+    dialog.vm.$emit("close");
+    await flushPromises();
+    expect(wrapper.text()).toContain("secret-key");
+
+    confirmModal.mockResolvedValueOnce(true);
+    dialog.vm.$emit("close");
+    await flushPromises();
+    expect(wrapper.text()).not.toContain("secret-key");
+  });
 });

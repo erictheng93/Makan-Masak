@@ -111,6 +111,9 @@ watch(
   },
 );
 
+const isDirty = computed(() => draft.value !== (current.value ?? ""));
+defineExpose({ isDirty });
+
 const links = computed(() => [
   {
     id: "admin",

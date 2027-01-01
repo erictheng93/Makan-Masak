@@ -341,6 +341,9 @@ describe("ai analytics routes", () => {
     );
 
     expect(failedTestResponse.status).toBe(400);
+    await expect(failedTestResponse.text()).resolves.toContain(
+      "AI_PROVIDER_TEST_FAILED",
+    );
     expect(serviceMethods.saveConfig).not.toHaveBeenCalled();
   });
 

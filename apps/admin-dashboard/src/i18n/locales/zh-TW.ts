@@ -438,6 +438,8 @@ const zhTWCore = {
 
   // 訂單管理
   orders: {
+    partiallyRefunded: "已部分退款",
+    cancelledNotice: "訂單 {number} 已取消",
     stats: {
       pending: "待處理",
       preparing: "進行中",
@@ -652,11 +654,18 @@ const zhTWCore = {
       qrGenerateFailed: "QR 碼生成失敗，請稍後再試",
       deleteSuccess: "桌台已刪除",
       deleteFailed: "桌台刪除失敗",
+      statusChanged: "桌 {number} 狀態已更新",
     },
   },
 
   // 排班系統
   scheduling: {
+    scheduleConflict: "無法排班：{reasons}",
+    conflictReason: {
+      overlapping_shifts: "班次時間重疊",
+      insufficient_rest: "與前一班的休息時間不足 11 小時",
+      leave_conflict: "當天已核准請假",
+    },
     title: "員工排班",
     managementTitle: "員工排班管理",
     managementSubtitle: "管理員工班次與排班表",
@@ -823,7 +832,6 @@ const zhTWCore = {
       colorLabel: "顏色標記",
       description: "描述",
       descriptionPlaceholder: "班別說明...",
-      isActive: "啟用此班次範本",
       shiftType: "班別類型",
       includeBreak: "含休息時間",
       breakStart: "休息開始",
@@ -917,6 +925,9 @@ const zhTWCore = {
 
   // 換班申請
   swapRequests: {
+    replacement: "接手員工",
+    selectReplacement: "請選擇接手員工",
+    invalidReplacement: "這位員工無法接手這個班次",
     title: "換班申請管理",
     create: "申請換班",
     approve: "核准",
@@ -1290,6 +1301,14 @@ const zhTWCore = {
       next: "下一頁",
       showing: "顯示第 {start} 到 {end} 筆，共 {total} 筆結果",
     },
+    noShow: "未到店",
+    complete: "完成",
+    noShowTitle: "標記未到店",
+    noShowPrompt: "確定這位客人沒有到店嗎？保留的桌位會釋出，且無法復原。",
+    noShowSuccess: "已標記未到店",
+    noShowError: "標記未到店失敗",
+    completeSuccess: "訂位已完成",
+    completeError: "完成訂位失敗",
   },
 
   // 候位系統
@@ -1382,6 +1401,12 @@ const zhTWCore = {
     pagination: {
       showing: "顯示第 {start} 到 {end} 筆，共 {total} 筆結果",
     },
+    invalidPhone: "請輸入 09 開頭的 10 碼手機號碼",
+    alreadyJoined:
+      "此電話已在候位（號碼 {number}，{name}，{count} 人），沒有新增。",
+    noTableFor: "沒有可坐 {count} 人的空桌",
+    skipped: "已略過：{list}",
+    overLargestTable: "最大的桌子只坐 {count} 人，這組可能無法安排。",
   },
 
   // 座位管理
@@ -1562,6 +1587,14 @@ const zhTWCore = {
       },
 
       recommendations: {
+        apiSlow: "API 平均回應時間偏高，建議最佳化。",
+        apiErrorRate: "API 錯誤率偏高，請查看錯誤紀錄並修正常見問題。",
+        dbSlow: "資料庫查詢偏慢，建議最佳化查詢或加上索引。",
+        dbSlowShare: "慢查詢比例偏高，請檢視並最佳化資料庫查詢。",
+        cacheHitRate: "快取命中率偏低，請檢視快取策略與存活時間。",
+        cacheSize: "快取容量偏大，建議建立清理機制。",
+        criticalErrors: "出現嚴重錯誤，請優先修復並設定監控告警。",
+        healthy: "系統運作良好，維持目前的監控與維護即可。",
         title: "優化建議",
         loading: "載入性能報告中...",
       },
@@ -1569,6 +1602,22 @@ const zhTWCore = {
 
     // 錯誤分析
     errors: {
+      types: {
+        api_error: "API 錯誤",
+        api_exception: "API 例外",
+        slow_request: "回應過慢",
+        uptime_check_failed: "可用性檢查失敗",
+        database_error: "資料庫錯誤",
+        cache_performance: "快取效能",
+        health_check: "健康檢查失敗",
+        memory_leak: "記憶體用量過高",
+        cpu_intensive: "CPU 用量過高",
+        auth_error: "身分驗證錯誤",
+        validation_error: "資料驗證錯誤",
+        timeout_error: "逾時",
+        network_error: "網路錯誤",
+        unknown_error: "未知錯誤",
+      },
       title: "錯誤分析",
       statistics: "錯誤類型統計",
       details: "錯誤詳情",
@@ -2159,6 +2208,7 @@ const zhTWCore = {
       from: "起始日期",
       to: "結束日期",
       reset: "清除篩選",
+      invalidRange: "結束日期早於開始日期。",
     },
     card: {
       guest: "訪客",
@@ -2207,6 +2257,7 @@ const zhTWCore = {
         "也推給追蹤本店所在市集、但還沒追蹤本店的顧客（他們可自行關閉）。",
       submit: "預覽並發送",
       sending: "發送中…",
+      urlInvalid: "網址必須以 https:// 或 / 開頭",
     },
     quota: {
       remaining: "今日剩餘 {remaining} / {limit} 則",
@@ -2227,6 +2278,7 @@ const zhTWCore = {
       failed: "送達失敗",
       skipped: "略過",
       note: "觸及人數算人，送達／失敗／略過算裝置：同一個人有兩支手機就會算兩次。略過多半是顧客設定的勿擾時段。",
+      noAudience: "目前沒有可收到推播的顧客，這則訊息沒有送給任何人。",
     },
     history: {
       heading: "發送紀錄",
@@ -2602,6 +2654,7 @@ const zhTWCore = {
 
   // 認證
   auth: {
+    sessionExpired: "登入已逾期，請重新登入。尚未儲存的內容需要重新輸入。",
     oauth: {
       divider: "或使用其他方式登入",
       google: "使用 Google 登入",
@@ -3071,6 +3124,8 @@ const zhTWCore = {
       cancelRefundConfirm:
         "此預約已付款 {amount}，取消後將會退款。儲值會退回顧客的卡；現金請自行交還給顧客。",
       cancelRefundFailed: "預約已取消，但儲值尚未退回。請點選「重試退款」。",
+      cancelConfirm: "確定要取消這筆預約嗎？取消後無法復原。",
+      noShowConfirm: "確定標記為未到嗎？標記後無法復原。",
     },
     showAll: "顯示所有日期與狀態",
   },
@@ -3217,6 +3272,8 @@ const zhTWCore = {
   // 請假管理
   leaves: {
     manage: {
+      typeCreated: "已新增假別",
+      typeDeleted: "已刪除假別",
       types: "假別設定",
       apply: "申請請假",
       retry: "重試",
@@ -3237,7 +3294,7 @@ const zhTWCore = {
       accrualAmount: "給假天數",
       requiresApproval: "需要審核",
       save: "儲存",
-      deleteConfirm: "確定要刪除這個假別嗎？",
+      deleteConfirm: "確定要刪除假別「{name}」嗎？",
       createFailed: "新增假別失敗",
       deleteFailed: "刪除假別失敗",
     },
@@ -3304,6 +3361,8 @@ const zhTWCore = {
       noticeTag: "提前",
     },
     messages: {
+      approveSuccess: "已批准請假申請",
+      rejectSuccess: "已拒絕請假申請",
       loadFailed: "載入請假資料失敗",
       initFailed: "初始化請假資料失敗",
       submitSuccess: "請假申請提交成功！",
@@ -3339,6 +3398,24 @@ const zhTWCore = {
 
   // 收銀台
   cashier: {
+    pendingRefunds: {
+      title: "待審退款",
+      approve: "核准",
+      reject: "拒絕",
+      confirmApprove:
+        "核准訂單 {number} 的退款 {amount}（{method}）？核准後無法復原。",
+      confirmApproveClosed:
+        "核准訂單 {number} 的退款 {amount}（{method}）？送出退款的班次已結束，現金會從「{register}」目前的班次扣除。",
+      needsShift: "這筆現金要從「{register}」支出，請先為它開班再核准。",
+      confirmReject: "拒絕訂單 {number} 的退款 {amount}（{method}）？",
+      approved: "退款已核准",
+      rejected: "退款已拒絕",
+      failed: "退款審核失敗，請重新整理後再試",
+    },
+    chooseRegister: "選擇收銀櫃",
+    chooseRegisterHint: "有多個收銀櫃正在開班，請先選擇收銀櫃。",
+    removeDiscount: "移除折扣",
+    receiptPrinted: "收據已送出列印",
     title: "收銀台",
     subtitle: "處理訂單付款與退款",
     shift: "當前班次",
@@ -3498,6 +3575,14 @@ const zhTWCore = {
 
   // 系統設定
   settings: {
+    validation: {
+      required: "請填寫此欄位。",
+      nonNegative: "請輸入 0 以上的數字。",
+      currencyStep: "金額必須是 {step} 的倍數。",
+      positiveInteger: "請輸入 1 以上的整數。",
+      percent: "請輸入 0 到 100 之間的數字。",
+      displayOrder: "請輸入 0 到 1000 的整數。",
+    },
     bookingSlots: {
       title: "服務預約容量",
       subtitle: "設定每個可預約服務在指定日期與時段的可接容量。",
@@ -3942,7 +4027,8 @@ const zhTWCore = {
       printFailed: "無法列印 QR Code",
     },
     confirms: {
-      resetDefaults: "確定要將所有設定重置為預設值嗎？此操作無法恢復。",
+      resetDefaults:
+        "要把後台偏好重置為預設值嗎？重置範圍：介面語言、自動登出、備餐提醒與預設備餐時間、訂單保留天數、桌號設定、通知與安全設定。餐廳資料、營業時間、幣別、時區、稅率、費用與接單設定不會變動。按「儲存設定」後才會生效。",
       regenerateQR:
         "確定要重新生成 QR Code 嗎？已印出的舊 QR Code 會立即失效，需要重新列印並更換。",
     },
@@ -4063,15 +4149,20 @@ const zhTWCore = {
       shareCodeGenerated: "新分享碼已生成: {shareCode}",
       splitBillInDev: "分帳結算功能開發中..",
       exportInDev: "匯出報表功能開發中..",
+      exported: "報表已匯出",
     },
     prompts: {
       enterShareCode: "請輸入團體分享碼:",
     },
     whatsappMessage: "一起來點餐！\n訂單分享碼: {shareCode}\n連結: {shareUrl}",
+    finalizeNeedsItems: "還沒有任何品項，無法完成訂單。",
+    generateShareCodeConfirm:
+      "生成分享碼會同時建立一筆新的團體訂單。要繼續嗎？",
   },
 
   // 送菜服務台
   serviceView: {
+    claimRoleHint: "配送認領僅限送餐人員，您可在此查看待送訂單。",
     title: "送菜服務台",
     refresh: "重新整理",
     readyForDelivery: "待配送",
@@ -4111,6 +4202,11 @@ const zhTWCore = {
 
   // POS 系統
   pos: {
+    cashOutOverTitle: "超過錢櫃應有現金",
+    cashOutOverMessage: "支出 {amount} 超過錢櫃應有現金 {expected}，仍要執行？",
+    registerHasOpenShift: "這個收銀櫃還在開班中，請先結束班次。",
+    drawerCountHint: "只記錄清點金額，不會改變錢櫃餘額。",
+    orderNotFound: "找不到這筆訂單，請確認訂單編號。",
     title: "POS 系統",
     subtitle: "完整收銀售點管理系統",
     tabs: {
@@ -4191,7 +4287,7 @@ const zhTWCore = {
     operationType: "操作類型",
     cashIn: "現金存入",
     cashOut: "現金支出",
-    drawerCount: "金額調整",
+    drawerCount: "點鈔記錄",
     refund: "退款",
     description: "說明",
     descriptionPlaceholder: "輸入操作說明",
@@ -4210,12 +4306,13 @@ const zhTWCore = {
       maintenance: "維護中",
     },
     transactionType: {
+      closing: "結班點鈔",
       opening: "開班",
       sale: "銷售付款",
       refund: "退款",
       cashIn: "現金存入",
       cashOut: "現金支出",
-      drawerCount: "金額調整",
+      drawerCount: "點鈔記錄",
     },
     alerts: {
       paymentSuccess: "付款處理成功",
@@ -4496,6 +4593,7 @@ const zhTWCore = {
       archivedDescription: "移除員工後會出現在這裡，可隨時復原。",
     },
     modal: {
+      fullNameRequired: "請輸入全名",
       hourlyRateLabel: "時薪（{symbol}，選填）",
       hourlyRateHint: "用於損益表的人事成本；留空則使用班別設定的時薪。",
       editTitle: "編輯員工",
@@ -4558,6 +4656,7 @@ const zhTWCore = {
       createdSignIn: "已新增員工。員工請從 {url} 登入",
     },
     errors: {
+      usernameTaken: "這個帳號已被使用",
       hourlyRatePrecision: "時薪不符合此幣別的最小單位。",
       saveFailed: "儲存失敗",
       resetFailed: "重置密碼失敗",
@@ -5097,6 +5196,7 @@ const zhTWCore = {
       regenerateSuccess: "QR 碼已重新生成",
       regenerateFailed: "重新生成 QR 碼失敗",
     },
+    title: "桌台詳情",
   },
   // 座位管理
   seatManagement: {
@@ -5149,6 +5249,9 @@ const zhTWCore = {
       regenerateAllConfirm: "確定要重新生成所有座位的 QR 碼嗎？",
       regenerateAllSuccess: "所有 QR 碼已重新生成",
       printFailed: "準備座位 QR 列印資料失敗",
+      numberTaken: "這張桌子已有相同的座位號碼。",
+      updateSuccess: "座位已更新",
+      deleteSuccess: "座位已刪除",
     },
   },
 
@@ -5263,6 +5366,7 @@ const zhTWCore = {
     update: "更新",
     createBtn: "建立",
     endBeforeStart: "結束時間必須晚於開始時間。",
+    requiredHint: "請填寫標示 * 的欄位，折扣值須大於 0。",
   },
 
   // 優惠券統計
@@ -5807,7 +5911,7 @@ const zhTWCore = {
     notesLabel: "備註 (選填)",
     notesPlaceholder: "輸入打卡備註...",
     noSchedule: "今天沒有排班",
-    noScheduleHint: "你今天沒有安排工作班次",
+    noScheduleHint: "今天沒有安排工作班次",
     processing: "處理中...",
     recentRecords: "最近打卡記錄",
     loadError: "無法載入今日排班資料",
@@ -6167,6 +6271,8 @@ const zhTWCore = {
     bulkImportParsed: "已解析 {count} 項食材，準備匯入",
     bulkImportParseError: "CSV 資料解析失敗",
     bulkImportFailed: "食材匯入失敗",
+    recipeQuantityRequired: "請輸入大於 0 的用量",
+    bulkImportNumberError: "第 {line} 列的「{column}」不是數字",
     recipeSaveFailed: "配方儲存失敗",
     editRecipe: "編輯配方",
     addIngredientToRecipe: "新增食材",
@@ -6185,6 +6291,7 @@ const zhTWCore = {
       saved: "食材已儲存",
       deleted: "「{name}」已刪除",
       imported: "已匯入 {count} 項食材",
+      recipeSaved: "配方已儲存",
       stockAdjusted: "庫存已更新",
     },
     saveFailed: "食材儲存失敗",
@@ -6242,6 +6349,8 @@ const zhTWCore = {
     loadFailed: "無法載入預測資料",
     generateFailed: "無法產生預測",
     ingredientLoadFailed: "無法載入食材預測資料",
+    notEnoughData: "這個範圍的歷史資料不足，無法產生預測。",
+    rangeOrderError: "開始日期不能晚於結束日期。",
     emptyForecastHistory:
       "尚未產生預測項目，請累積更多已完成訂單以建立歷史資料。",
     noSupplier: "無供應商",
@@ -6337,6 +6446,7 @@ const zhTWCore = {
     infoCachingDesc: "相似查詢自動快取以節省 API 費用",
     showKey: "顯示",
     hideKey: "隱藏",
+    providerTestFailed: "API 金鑰或模型不正確",
   },
 
   // 產品分析
@@ -6347,7 +6457,7 @@ const zhTWCore = {
     loadError: "載入失敗",
     loadFailed: "無法載入產品分析數據",
     noData: "尚無分析數據",
-    noDataHint: "選擇時間範圍並等待數據載入",
+    noDataHint: "這段期間沒有銷售資料，試試較長的時間範圍。",
     trafficDrivers: "流量引擎",
     trafficDriversDesc: "吸引顧客的熱門菜品",
     bestsellers: "暢銷菜品",

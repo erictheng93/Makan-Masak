@@ -1,7 +1,7 @@
 <template>
   <div class="ui-page">
     <div
-      v-if="loading && !shiftTemplates.length"
+      v-if="loading && !gridTemplates.length"
       class="ui-panel space-y-3 p-4"
       role="status"
       :aria-label="t('employees.scheduling.loading')"
@@ -16,7 +16,7 @@
       </button>
     </div>
 
-    <section v-else-if="!shiftTemplates.length" class="ui-panel ui-empty-state">
+    <section v-else-if="!gridTemplates.length" class="ui-panel ui-empty-state">
       <CalendarDays aria-hidden="true" />
       <h2>{{ t("shiftTemplates.empty.title") }}</h2>
       <p>{{ t("employees.scheduling.noTemplatesHint") }}</p>
@@ -125,7 +125,7 @@
 
         <SchedulingCalendarGrid
           :schedules="schedules"
-          :shift-templates="shiftTemplates"
+          :shift-templates="gridTemplates"
           :date-range="dateRange"
           :view-mode="viewMode"
           @assign="handleAssign"
@@ -235,6 +235,7 @@ import type { Employee } from "@/types/employee";
 import type { UserId } from "@/types/api-user";
 import type { ShiftTemplate, EmployeeSchedule } from "@/types/scheduling";
 import type { LeaveRequest } from "@/services/leavesService";
+import { scheduleErrorMessage } from "@/components/scheduling/scheduleError";
 import SchedulingCalendarGrid from "@/components/scheduling/SchedulingCalendarGrid.vue";
 import UnassignedSidebar from "@/components/scheduling/UnassignedSidebar.vue";
 import ShiftTemplateManager from "@/components/scheduling/ShiftTemplateManager.vue";
@@ -339,8 +340,22 @@ const loadError = ref<string | null>(null);
 
 const selectedDate = ref<string | null>(null);
 
+/** A deleted template keeps its row while shifts built from it are shown. */
+const gridTemplates = computed(() => {
+  const rows = new Map(shiftTemplates.value.map((tpl) => [tpl.id, tpl]));
+  for (const { shiftTemplate } of schedules.value) {
+    if (shiftTemplate && !rows.has(shiftTemplate.id)) {
+      rows.set(shiftTemplate.id, { ...shiftTemplate, isActive: false });
+    }
+  }
+  return [...rows.values()];
+});
+
+let latestLoad = 0;
+
 async function loadAll() {
   if (!restaurantId.value) return;
+  const load = ++latestLoad;
   loading.value = true;
   loadError.value = null;
   try {
@@ -373,15 +388,18 @@ async function loadAll() {
       ]),
     );
 
+    if (load !== latestLoad) return;
     shiftTemplates.value = templates;
-    savedSchedules.value = sched;
+    // Removing a shift only cancels it, so the API still returns it.
+    savedSchedules.value = sched.filter((s) => s.status !== "cancelled");
     leaveRequests.value = leaves;
   } catch (e: unknown) {
+    if (load !== latestLoad) return;
     loadError.value = resolveUserFacingError(e, t, {
       fallbackKey: "employees.scheduling.loadFailed",
     }).message;
   } finally {
-    loading.value = false;
+    if (load === latestLoad) loading.value = false;
   }
 }
 
@@ -463,7 +481,11 @@ const conflicts = computed(() => {
 
   // Check for employees scheduled 6+ days
   for (const [empId, days] of Object.entries(daysPerEmployee)) {
-    if (viewMode.value === "week" && days.size >= 6) {
+    if (
+      viewMode.value === "week" &&
+      endStr >= toLocalDateStr(new Date()) &&
+      days.size >= 6
+    ) {
       const emp = users.value.find((u) => u.id === empId);
       const name =
         emp?.fullName ||
@@ -485,9 +507,9 @@ const conflicts = computed(() => {
     const cursor = new Date(dateRange.value.start);
     while (cursor <= dateRange.value.end) {
       const dow = cursor.getDay();
-      if (dow !== 0 && dow !== 6) {
-        // weekday
-        const dateStr = toLocalDateStr(cursor);
+      const dateStr = toLocalDateStr(cursor);
+      // Weekdays only, and nothing can be done about a day that has passed.
+      if (dow !== 0 && dow !== 6 && dateStr >= toLocalDateStr(new Date())) {
         for (const tpl of shiftTemplates.value) {
           const assigned = schedules.value.filter(
             (s) => s.shiftTemplateId === tpl.id && s.workDate === dateStr,
@@ -589,9 +611,7 @@ async function confirmAssign() {
     toast.success(t("success.scheduled"));
   } catch (e: unknown) {
     toast.error(
-      resolveUserFacingError(e, t, {
-        fallbackKey: "employees.scheduling.assignFailed",
-      }).message,
+      scheduleErrorMessage(e, t, "employees.scheduling.assignFailed"),
     );
   } finally {
     assigning.value = false;

@@ -141,6 +141,14 @@ describe("POS shift report — tenancy and D1 binding", () => {
     };
   }
 
+  /** A shift with takings but no payment naming it counts by order time. */
+  const markLegacyShift = (shiftId: string) =>
+    testApp.env.DB.prepare(
+      "UPDATE cash_shifts SET total_sales_cents = 1 WHERE id = ?",
+    )
+      .bind(shiftId)
+      .run();
+
   /** Orders are seeded after the shift opens so they fall inside its window. */
   async function seedPaidOrder(
     restaurantId: string,
@@ -175,6 +183,7 @@ describe("POS shift report — tenancy and D1 binding", () => {
 
   it("returns a shift report against real D1 and counts only the shift's own restaurant", async () => {
     const mine = await tenantWithOpenShift("own");
+    await markLegacyShift(mine.shiftId);
 
     // Mine: 2 orders, 300.00 total (1 cash, 1 card).
     await seedPaidOrder(mine.restaurantId, 10_000, "cash");
@@ -283,6 +292,7 @@ describe("POS shift report — tenancy and D1 binding", () => {
 
   it("still exports the caller's own shift report", async () => {
     const mine = await tenantWithOpenShift("self-export");
+    await markLegacyShift(mine.shiftId);
     await seedPaidOrder(mine.restaurantId, 45_000, "cash");
 
     const res = await call(
@@ -299,12 +309,83 @@ describe("POS shift report — tenancy and D1 binding", () => {
     expect(data.reportData.summary.totalSales).toBe(450);
   });
 
+  it("counts the payments taken in the shift, including orders placed before it", async () => {
+    const mine = await tenantWithOpenShift("linked");
+    const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
+    const seedAt = (cents: number, paymentMethod: string, createdAt: Date) =>
+      seed.order(mine.restaurantId, {
+        totalAmountCents: cents,
+        totalAmount: cents / 100,
+        subtotalCents: cents,
+        subtotal: cents / 100,
+        paymentMethod,
+        paymentStatus: "completed",
+        status: "paid",
+        createdAt,
+      });
+    const link = (orderId: string, cents: number, metadata: object) =>
+      testApp.env.DB.prepare(
+        `INSERT INTO payment_transactions
+           (transaction_id, order_id, restaurant_id, amount_cents,
+            payment_method, status, metadata, created_at_ms)
+         VALUES (?, ?, ?, ?, 'cash', 'paid', ?, ?)`,
+      )
+        .bind(
+          `txn-${orderId}`,
+          orderId,
+          mine.restaurantId,
+          cents,
+          JSON.stringify(metadata),
+          Date.now(),
+        )
+        .run();
+
+    const early = await seedAt(25_500, "cash", hourAgo);
+    await link(String(early.id), 25_500, { pos: { shiftId: mine.shiftId } });
+    const market = await seedAt(25_000, "card", new Date());
+    await link(String(market.id), 25_000, {
+      source: "pos_market_checkout",
+      shiftId: mine.shiftId,
+    });
+    // Created during the shift but paid elsewhere: not this shift's money.
+    await seedPaidOrder(mine.restaurantId, 99_900, "cash");
+
+    const res = await call(
+      `/pos/shifts/${mine.shiftId}/report`,
+      mine.ownerToken,
+    );
+    const { orderStats, summary } = (await readData<ShiftReportEnvelope>(res))
+      .reportData;
+    expect(orderStats).toMatchObject({
+      totalOrders: 2,
+      cashOrders: 1,
+      cardOrders: 1,
+      avgOrderValue: 252.5,
+    });
+    expect(summary.totalSales).toBe(505);
+  });
+
   // Takings are money collected (#354). Both reports used to sum every order
   // created in the window, so a served-but-unpaid order showed up as 今日業績 at
   // the till the moment the kitchen marked it delivered, and so did a cancelled
   // one.
+  it("reports nothing for a shift that has taken no money", async () => {
+    const mine = await tenantWithOpenShift("idle");
+    // Paid online while the shift was open.
+    await seedPaidOrder(mine.restaurantId, 99_900, "digital_wallet");
+
+    const res = await call(
+      `/pos/shifts/${mine.shiftId}/report`,
+      mine.ownerToken,
+    );
+    const { orderStats } = (await readData<ShiftReportEnvelope>(res))
+      .reportData;
+    expect(orderStats).toMatchObject({ totalOrders: 0 });
+  });
+
   it("counts only settled orders in the daily and shift takings", async () => {
     const mine = await tenantWithOpenShift("takings");
+    await markLegacyShift(mine.shiftId);
     await seedPaidOrder(mine.restaurantId, 27_000, "cash");
 
     const unsettled = [
