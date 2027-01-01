@@ -150,6 +150,26 @@
       </div>
 
       <div
+        v-if="tablesToReprint.length"
+        data-testid="reprint-replaced"
+        class="ui-toolbar border-t border-ios-separator px-4 py-2 text-sm"
+      >
+        <span class="text-ios-orange">
+          {{ t("tables.reprintCount", { count: tablesToReprint.length }) }}
+        </span>
+        <button
+          type="button"
+          class="btn-secondary btn-sm"
+          @click="printTableQRCodes(tablesToReprint)"
+        >
+          {{ t("tables.reprint") }}
+        </button>
+        <button type="button" class="btn-ghost btn-sm" @click="reprintIds = []">
+          {{ t("common.close") }}
+        </button>
+      </div>
+
+      <div
         v-if="!loaded"
         class="space-y-3 p-4"
         role="status"
@@ -854,6 +874,12 @@ const pendingTableCount = computed(
   () => tables.value.filter(tableHasPendingQr).length,
 );
 
+// Replaced by a run that stopped part-way: no longer selected, still to reprint.
+const reprintIds = ref<number[]>([]);
+const tablesToReprint = computed(() =>
+  tables.value.filter((table) => reprintIds.value.includes(table.id)),
+);
+
 const printSelectedTableQRCodes = async () => {
   await printTableQRCodes(
     tables.value.filter((table) => isTableSelected(table.id)),
@@ -913,6 +939,9 @@ const generateAllQRCodes = () =>
       return;
     }
     await fetchTables();
+    if (replaced.size < tableIds.length || reprintIds.value.length) {
+      reprintIds.value = [...new Set([...reprintIds.value, ...replaced])];
+    }
     if (replaced.size === tableIds.length) {
       toast.success(t("tables.alert.qrGenerated"));
     } else {

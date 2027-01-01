@@ -3187,6 +3187,8 @@ const zhCN: Messages = {
     listTruncated: "目前显示前 {limit} 张桌台，请缩小筛选范围以管理其余桌台。",
     batchCount: "新增桌数",
     batchHint: "连续新增时，桌号请以数字结尾，例如 A01。",
+    reprintCount: "{count} 桌已更换二维码，贴纸需要重印",
+    reprint: "打印这些桌台",
     batchStopped: "已新增 {count} 桌，从 {number} 起尚未完成。",
     modeSwitchWarning: "切换模式会删除现有座位，并使已打印的座位 QR 标签失效。",
     addTable: "新增桌台",

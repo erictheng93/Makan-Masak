@@ -571,6 +571,9 @@ const enUS: Messages = {
     batchCount: "Tables to add",
     batchHint:
       "For consecutive tables, end the first number with digits, e.g. A01.",
+    reprintCount:
+      "{count} tables have new QR codes and need their labels reprinted",
+    reprint: "Print these tables",
     batchStopped: "Added {count} tables. Creation stopped at {number}.",
     modeSwitchWarning:
       "Switching modes deletes existing seats and invalidates printed seat QR labels.",

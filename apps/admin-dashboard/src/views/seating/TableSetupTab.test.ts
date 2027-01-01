@@ -770,6 +770,7 @@ describe("TableSetupTab QR print selection", () => {
   function vmOf(wrapper: Awaited<ReturnType<typeof mountTab>>) {
     return wrapper.vm as unknown as {
       tables: { qrCode: string }[];
+      tablesToReprint: { id: number }[];
       generateAllQRCodes: () => Promise<void>;
       selectedTableIds: number[];
       selectedPrintableCount: number;
@@ -786,7 +787,8 @@ describe("TableSetupTab QR print selection", () => {
     const tables = Array.from({ length: 101 }, (_, i) =>
       buildTable({ id: i + 1, number: `T${i + 1}` }),
     );
-    const vm = vmOf(await mountTab(tables));
+    const wrapper = await mountTab(tables);
+    const vm = vmOf(wrapper);
     vm.toggleSelectAllFiltered();
     const replaced = tables.slice(0, 50);
     const remaining = tables.slice(50);
@@ -818,6 +820,9 @@ describe("TableSetupTab QR print selection", () => {
     );
     expect(toastMock.error).not.toHaveBeenCalled();
     expect(toastMock.success).not.toHaveBeenCalled();
+    expect(vm.tablesToReprint.map((t) => t.id)).toEqual(
+      replaced.map((t) => t.id),
+    );
 
     vi.mocked(api.post)
       .mockResolvedValueOnce(bulkQrResponse(remaining.slice(0, 50)))
@@ -829,6 +834,14 @@ describe("TableSetupTab QR print selection", () => {
         .mock.calls.slice(2)
         .flatMap(([, body]) => (body as { tableIds: number[] }).tableIds),
     ).toEqual(remaining.map((t) => t.id));
+    // The first 50 are no longer selected, so the reminder covers every table.
+    expect(vm.tablesToReprint).toHaveLength(101);
+    await wrapper
+      .findAll('[data-testid="reprint-replaced"] button')[1]
+      .trigger("click");
+    expect(wrapper.find('[data-testid="reprint-replaced"]').exists()).toBe(
+      false,
+    );
   });
 
   it("counts only the tables returned by a partially successful batch", async () => {

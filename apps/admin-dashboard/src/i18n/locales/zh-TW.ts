@@ -561,6 +561,8 @@ const zhTWCore = {
     listTruncated: "目前顯示前 {limit} 張桌台，請縮小篩選範圍以管理其餘桌台。",
     batchCount: "新增桌數",
     batchHint: "連號新增時，桌號請以數字結尾，例如 A01。",
+    reprintCount: "{count} 桌已換新 QR 碼，貼紙需要重印",
+    reprint: "列印這些桌台",
     batchStopped: "已新增 {count} 桌，從 {number} 起尚未完成。",
     modeSwitchWarning: "切換模式會刪除現有座位，並使已印製的座位 QR 貼紙失效。",
     addTable: "新增桌台",

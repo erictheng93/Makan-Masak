@@ -572,6 +572,9 @@ const idID: Messages = {
     batchCount: "Jumlah meja baru",
     batchHint:
       "Untuk penomoran berurutan, akhiri nomor meja dengan angka, misalnya A01.",
+    reprintCount:
+      "Kode QR {count} meja telah diganti dan labelnya perlu dicetak ulang",
+    reprint: "Cetak meja ini",
     batchStopped: "{count} meja ditambahkan. Berhenti di meja {number}.",
     modeSwitchWarning:
       "Mengganti mode akan menghapus kursi yang ada dan membatalkan label QR kursi yang telah dicetak.",
