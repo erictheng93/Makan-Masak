@@ -87,7 +87,13 @@ interface ItemTap {
   at: string;
   orderStatus?: OrderStatus;
   confirmed?: number;
+  /** Settles, never rejects, once the server has answered. */
+  done?: Promise<unknown>;
 }
+
+// "Done" takes the place of "Start" at once, so the second half of a double tap
+// lands on it. Anything slower is a cook who means it.
+const DOUBLE_TAP_MS = 400;
 
 const normalizeEventType = (type: KitchenSSEEvent["type"]) => {
   switch (type) {
@@ -708,8 +714,9 @@ export const useOrdersStore = defineStore("orders", () => {
       ?.items.find((i) => i.id === itemId);
 
   /**
-   * Returns true when only queued, false when a tap on this item is already in
-   * flight (nothing sent), undefined once the server accepted it.
+   * Returns true when only queued, false when the tap repeats one just made
+   * (nothing sent), undefined once the server accepted it. "Done" tapped while
+   * "Start" is in flight shows at once and is sent after it.
    */
   const moveItem = async (
     action: "start_cooking" | "mark_ready",
@@ -731,7 +738,13 @@ export const useOrdersStore = defineStore("orders", () => {
 
     const key = `${orderId}:${itemId}`;
     const earlier = itemTaps.get(key);
-    if (earlier && earlier.confirmed === undefined) return false;
+    const inFlight = earlier && earlier.confirmed === undefined;
+    if (earlier) {
+      const advances = ITEM_RANK[status] > ITEM_RANK[earlier.status];
+      if (!advances && inFlight) return false;
+      if (advances && Date.now() - Date.parse(earlier.at) < DOUBLE_TAP_MS)
+        return false;
+    }
 
     const item = findItem(orderId, itemId);
     const before = item && {
@@ -749,12 +762,22 @@ export const useOrdersStore = defineStore("orders", () => {
     itemTaps.set(key, tap);
     applyItemStatus(orderId, itemId, status);
 
-    try {
-      const response = await (
+    const send = async () => {
+      if (inFlight) {
+        await earlier.done;
+        tap.orderStatus = earlier.orderStatus;
+      }
+      return (
         action === "mark_ready"
           ? kitchenApi.markItemReady
           : kitchenApi.startCooking
       ).call(kitchenApi, restaurantId, orderId, itemId);
+    };
+
+    try {
+      const sent = send();
+      tap.done = sent.catch(() => undefined);
+      const response = await sent;
       if (!response.success || !response.data) {
         throw new Error(
           response.error ||
@@ -765,7 +788,8 @@ export const useOrdersStore = defineStore("orders", () => {
       tap.confirmed = ++replyCount;
       applyItemStatus(orderId, itemId, status, response.data.orderStatus);
     } catch (error: unknown) {
-      itemTaps.delete(key);
+      // A later tap on this item may have taken the slot.
+      if (itemTaps.get(key) === tap) itemTaps.delete(key);
       const current = findItem(orderId, itemId);
       if (before && current?.status === status) {
         Object.assign(current, before);

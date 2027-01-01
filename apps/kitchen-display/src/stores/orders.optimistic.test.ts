@@ -89,10 +89,11 @@ describe("orders store optimistic item taps", () => {
   afterEach(() => {
     // Each store watches the queue; stop it before the next test.
     disposePinia(getActivePinia()!);
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
-  it("moves the item before the reply, not the card, and ignores a second tap", async () => {
+  it("moves the item before the reply, not the card, and ignores a double tap", async () => {
     const put = deferred();
     vi.mocked(kitchenApi.startCooking).mockReturnValue(put.promise);
 
@@ -108,6 +109,57 @@ describe("orders store optimistic item taps", () => {
     put.resolve(reply("preparing"));
     await first;
     expect(store.orders[0].status).toBe("preparing");
+  });
+
+  it("sends 'done' after the 'start' still in flight", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = deferred();
+    vi.mocked(kitchenApi.startCooking).mockReturnValue(start.promise);
+    vi.mocked(kitchenApi.markItemReady).mockResolvedValue(reply("preparing"));
+
+    const first = store.startCooking("r1", 1001, 501);
+    vi.setSystemTime(Date.now() + 500);
+    const second = store.markReady("r1", 1001, 501);
+    expect(item().status).toBe("ready");
+    await expect(store.markReady("r1", 1001, 501)).resolves.toBe(false);
+    expect(kitchenApi.markItemReady).not.toHaveBeenCalled();
+
+    start.resolve(reply("preparing"));
+    await Promise.all([first, second]);
+    expect(kitchenApi.markItemReady).toHaveBeenCalledExactlyOnceWith(
+      "r1",
+      1001,
+      501,
+    );
+    expect(item().status).toBe("ready");
+    expect(store.orders[0].status).toBe("preparing");
+  });
+
+  it("does not finish an item on a double tap after a fast reply", async () => {
+    vi.mocked(kitchenApi.startCooking).mockResolvedValue(reply("preparing"));
+
+    await store.startCooking("r1", 1001, 501);
+    await expect(store.markReady("r1", 1001, 501)).resolves.toBe(false);
+    expect(item().status).toBe("preparing");
+    expect(kitchenApi.markItemReady).not.toHaveBeenCalled();
+  });
+
+  it("still sends 'done' when the 'start' before it failed", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    let fail!: (error: Error) => void;
+    vi.mocked(kitchenApi.startCooking).mockReturnValue(
+      new Promise((_resolve, reject) => (fail = reject)),
+    );
+    vi.mocked(kitchenApi.markItemReady).mockResolvedValue(reply("ready"));
+
+    const first = store.startCooking("r1", 1001, 501);
+    vi.setSystemTime(Date.now() + 500);
+    const second = store.markReady("r1", 1001, 501);
+    fail(new Error("lost"));
+
+    await expect(first).rejects.toThrow("lost");
+    await second;
+    expect(item().status).toBe("ready");
   });
 
   it("restores the item when the request fails", async () => {

@@ -28,7 +28,7 @@ describe("PartnershipService percentage discounts", () => {
       discountValue: 12.5,
       minOrderAmount: 0,
       validFrom: new Date("2026-01-01T00:00:00Z"),
-      validTo: new Date("2026-12-31T23:59:59Z"),
+      validTo: new Date("2099-12-31T23:59:59Z"),
       isActive: true,
     };
 
@@ -60,7 +60,7 @@ describe("PartnershipService percentage discounts", () => {
       minOrderAmountCents: 1000,
       maxOrderAmountCents: 30000,
       validFrom: new Date("2026-01-01T00:00:00Z"),
-      validTo: new Date("2026-12-31T23:59:59Z"),
+      validTo: new Date("2099-12-31T23:59:59Z"),
       isActive: true,
     };
 
@@ -92,7 +92,7 @@ describe("PartnershipService percentage discounts", () => {
       discountPercentageBps: 1250,
       minOrderAmount: null,
       validFrom: new Date("2026-01-01T00:00:00Z"),
-      validTo: new Date("2026-12-31T23:59:59Z"),
+      validTo: new Date("2099-12-31T23:59:59Z"),
       isActive: true,
     };
 
@@ -111,7 +111,7 @@ describe("PartnershipService percentage discounts", () => {
       partnershipId: "partner-1",
       isActive: true,
       validFrom: new Date("2026-01-01T00:00:00Z"),
-      validTo: new Date("2026-12-31T23:59:59Z"),
+      validTo: new Date("2099-12-31T23:59:59Z"),
       usageLimitPerDay: null,
       dailyUsageCount: 0,
       usageLimitPerMember: null,
@@ -162,7 +162,7 @@ describe("PartnershipService percentage discounts", () => {
       partnershipId: "partner-1",
       isActive: true,
       validFrom: new Date("2026-01-01T00:00:00Z"),
-      validTo: new Date("2026-12-31T23:59:59Z"),
+      validTo: new Date("2099-12-31T23:59:59Z"),
       usageLimitPerDay: null,
       dailyUsageCount: 0,
       usageLimitPerMember: null,
