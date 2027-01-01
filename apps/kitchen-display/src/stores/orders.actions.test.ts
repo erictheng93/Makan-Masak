@@ -17,6 +17,7 @@ beforeEach(() => {
 afterEach(() => {
   silencedConsole.splice(0).forEach((spy) => spy.mockRestore());
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 vi.mock("@/services/kitchenApi", () => ({
@@ -144,6 +145,8 @@ describe("orders store actions", () => {
     expect(store.orders[0].status).toBe("preparing");
     expect(store.orders[0].items[0].status).toBe("preparing");
 
+    // A second later, or the store takes it for a double tap.
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 1000 });
     await store.markReady("restaurant-1", 1001, 501);
     expect(store.orders[0].status).toBe("ready");
     expect(store.orders[0].items[0].status).toBe("ready");
