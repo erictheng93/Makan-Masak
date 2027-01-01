@@ -3062,6 +3062,11 @@ const jaJP: Messages = {
         description:
           "注文 {orderNumber} は {minutesLate} 分間未完了で、状態は {status} のままです。",
       },
+      market_cancelled_order_paid: {
+        title: "キャンセル済みの注文 {orderNumber} が支払われました",
+        description:
+          "注文 {orderNumber} はお客様の支払い中にキャンセルされましたが、代金は受け取り済みです（{transactionId}）。この店舗分の返金をプラットフォーム管理者に依頼してください。",
+      },
       market_double_collection: {
         title: "注文 {orderNumber} は二重に支払われた可能性があります",
         description:
@@ -3489,6 +3494,8 @@ const jaJP: Messages = {
     },
     refundPendingApproval: "返金は管理者の承認待ちです。まだ完了していません。",
     paymentFailed: "支払いに失敗しました",
+    shiftClosed:
+      "シフトが終了しているため、この支払いは記録されていません。シフトを開始してから会計し直してください。",
     amountMismatch:
       "サーバー上の注文合計と金額が一致しません。注文を再読み込みしてからもう一度お試しください。",
     discountReason: "レジ割引 {percent}%",

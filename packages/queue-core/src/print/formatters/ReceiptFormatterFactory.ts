@@ -304,7 +304,7 @@ export class TWReceiptFormatter extends BaseReceiptFormatter {
             name: "營業稅",
             rate: 0.05,
             amount: taxAmount,
-            taxableAmount: subtotal,
+            taxableAmount: subtotal - (order?.discount ?? 0),
           },
         ],
         ...(order?.serviceCharge && order.serviceCharge > 0
@@ -443,7 +443,7 @@ export class MYReceiptFormatter extends BaseReceiptFormatter {
             name: "SST",
             rate: 0.06,
             amount: taxAmount,
-            taxableAmount: subtotal,
+            taxableAmount: subtotal - (order?.discount ?? 0),
           },
         ],
         ...(order?.serviceCharge && order.serviceCharge > 0
@@ -585,7 +585,7 @@ export class VNReceiptFormatter extends BaseReceiptFormatter {
             name: "VAT",
             rate: 0.1,
             amount: taxAmount,
-            taxableAmount: subtotal,
+            taxableAmount: subtotal - (order?.discount ?? 0),
           },
         ],
         ...(order?.serviceCharge && order.serviceCharge > 0

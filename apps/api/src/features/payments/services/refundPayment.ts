@@ -162,8 +162,8 @@ export async function refundPaymentTransaction(
   const timestamp = new Date(now);
 
   // Money taken at a till comes back out of the drawer, as it does when a paid
-  // order is cancelled. Market POS child payments store shiftId at the top
-  // level (and in `pos.shiftId` for newer rows).
+  // order is cancelled. Market POS child payments keep shiftId at the top
+  // level: a `pos` block would count them as sales of their own.
   const rawMetadata = (paymentRow?.metadata ?? {}) as PaymentMetadata & {
     shiftId?: string;
     marketCheckoutId?: string;

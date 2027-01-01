@@ -25,8 +25,9 @@ const toNumber = (value: unknown) =>
 /**
  * What an order will cost, from the shop's settings and by the rules of
  * `computeOrderTotals` on the server, so the diner agrees to the amount that
- * is charged: tax and service charge are each rounded to the currency's step,
- * discount and delivery fee are floored to it. Amounts are in major units.
+ * is charged: tax and service charge are taken after the discount and each
+ * rounded to the currency's step, discount and delivery fee are floored to it.
+ * Amounts are in major units.
  */
 export function useOrderTotals(order: {
   settings: MaybeRefOrGetter<unknown>;
@@ -43,13 +44,16 @@ export function useOrderTotals(order: {
   );
   const subtotal = computed(() => toValue(order.subtotal));
 
-  const charge = (rate: unknown) =>
-    roundToCurrencyCents(
-      toCents(subtotal.value) * toNumber(rate),
-      currency.value,
-    ) / 100;
   const whole = (amount: number) =>
     floorToCurrencyCents(toCents(amount), currency.value) / 100;
+  const discount = computed(() =>
+    whole(Math.min(toValue(order.discount) ?? 0, subtotal.value)),
+  );
+  const charge = (rate: unknown) =>
+    roundToCurrencyCents(
+      (toCents(subtotal.value) - toCents(discount.value)) * toNumber(rate),
+      currency.value,
+    ) / 100;
 
   const serviceCharge = computed(() =>
     paysServiceCharge(settings.value, toValue(order.fulfillment))
@@ -57,7 +61,6 @@ export function useOrderTotals(order: {
       : 0,
   );
   const tax = computed(() => charge(settings.value.taxRate));
-  const discount = computed(() => whole(toValue(order.discount) ?? 0));
   const deliveryFee = computed(() =>
     toValue(order.fulfillment) === "delivery"
       ? whole(toNumber(settings.value.deliveryFee))

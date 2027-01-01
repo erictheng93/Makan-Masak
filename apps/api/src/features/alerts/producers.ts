@@ -109,6 +109,31 @@ export async function raiseDoubleCollectionAlert(
   });
 }
 
+/** A vendor cancelled its market order while the customer was paying for it. */
+export async function raiseCancelledOrderPaidAlert(
+  env: Env,
+  input: {
+    restaurantId: string;
+    checkoutId: string;
+    orderId: string;
+    orderNumber: string;
+    transactionId: string;
+    amountCents: number;
+    currency: string | null;
+  },
+): Promise<void> {
+  const { restaurantId, ...details } = input;
+  await raise(env, {
+    restaurantId,
+    alertType: "market_cancelled_order_paid",
+    severity: RESTAURANT_ALERT_SEVERITY.CRITICAL,
+    title: "A cancelled market order was paid",
+    description: `Order ${input.orderNumber} was cancelled while the customer was paying (${input.transactionId}). Its share has to be refunded.`,
+    details,
+    dedupeKey: `market_cancelled_order_paid:${input.orderId}`,
+  });
+}
+
 export interface LowStockAlertInput {
   restaurantId: string;
   ingredientId: number;

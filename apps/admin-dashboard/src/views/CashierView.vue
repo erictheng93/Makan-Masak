@@ -1799,10 +1799,12 @@ const processPayment = async () => {
     paymentError.value =
       code === "PAYMENT_AMOUNT_MISMATCH" || code === "PAYMENT_TOTAL_MISMATCH"
         ? t("cashier.amountMismatch")
-        : (apiErrorMessage(error) ??
-          resolveUserFacingError(error, t, {
-            fallbackKey: "cashier.paymentFailed",
-          }).message);
+        : code === "SHIFT_NOT_ACTIVE"
+          ? t("cashier.shiftClosed")
+          : (apiErrorMessage(error) ??
+            resolveUserFacingError(error, t, {
+              fallbackKey: "cashier.paymentFailed",
+            }).message);
   } finally {
     isProcessing.value = false;
   }
@@ -1863,9 +1865,9 @@ const sendDiscount = async (percent: number) => {
     );
     const updated = unwrapApiPayload<{
       discountAmount?: number;
-      totalAmount?: number;
       taxAmount?: number;
       serviceCharge?: number;
+      totalAmount?: number;
     }>(response.data.data);
 
     selectedOrder.value.discountAmount = updated.discountAmount ?? 0;
