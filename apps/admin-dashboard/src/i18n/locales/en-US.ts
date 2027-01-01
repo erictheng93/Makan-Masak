@@ -648,6 +648,8 @@ const enUS: Messages = {
     },
     alert: {
       qrGenerated: "QR codes generated successfully!",
+      qrGeneratePartial:
+        "QR codes replaced for {count} of {total} tables. Reprint those labels and check the remaining tables before retrying.",
       downloadInProgress: "QR code download feature coming soon...",
       printInProgress: "QR code print feature coming soon...",
       printFailed: "Printing failed — check that pop-ups are not blocked",

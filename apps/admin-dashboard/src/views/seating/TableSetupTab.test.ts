@@ -31,6 +31,7 @@ const toastMock = vi.hoisted(() => ({
 }));
 
 const confirmMock = vi.hoisted(() => vi.fn());
+const translate = vi.hoisted(() => vi.fn((key: string) => key));
 
 vi.mock("@/stores/auth", () => ({
   useAuthStore: () => ({ restaurantId: RESTAURANT_ID }),
@@ -42,7 +43,7 @@ vi.mock("vue-router", () => ({
 }));
 
 vi.mock("@/i18n", () => ({
-  useI18n: () => ({ t: (key: string) => key, locale: ref("zh-TW") }),
+  useI18n: () => ({ t: translate, locale: ref("zh-TW") }),
 }));
 
 vi.mock("vue-toastification", () => ({
@@ -97,6 +98,15 @@ function buildTable(overrides: Record<string, unknown> = {}) {
     qrCode: `qr-${(overrides as { id?: number }).id ?? 11}`,
     ...overrides,
   };
+}
+
+function bulkQrResponse(tables: { id: number }[]) {
+  return {
+    data: {
+      success: true,
+      data: tables.map(({ id }) => ({ tableId: id, qrCode: `new-${id}` })),
+    },
+  } as never;
 }
 
 async function mountTab(tables: Record<string, unknown>[] = []) {
@@ -445,13 +455,16 @@ describe("TableSetupTab", () => {
       buildTable({ id: index + 1, number: `T${index + 1}` }),
     );
     const wrapper = await mountTab(manyTables);
-    vi.mocked(api.post).mockResolvedValue({ data: { success: true } } as never);
+    vi.mocked(api.post)
+      .mockResolvedValueOnce(bulkQrResponse(manyTables.slice(0, 50)))
+      .mockResolvedValueOnce(bulkQrResponse(manyTables.slice(50)));
 
     await (
       wrapper.vm as unknown as { generateAllQRCodes: () => Promise<void> }
     ).generateAllQRCodes();
     await flushPromises();
 
+    expect(toastMock.success).toHaveBeenCalledWith("tables.alert.qrGenerated");
     expect(api.post).toHaveBeenCalledTimes(2);
     expect(
       (vi.mocked(api.post).mock.calls[0][1] as { tableIds: number[] }).tableIds,
@@ -486,7 +499,7 @@ describe("TableSetupTab", () => {
 
   it("sends restaurantId as a string when bulk-generating QR codes", async () => {
     const wrapper = await mountTab([buildTable()]);
-    vi.mocked(api.post).mockResolvedValue({ data: { success: true } } as never);
+    vi.mocked(api.post).mockResolvedValueOnce(bulkQrResponse([buildTable()]));
 
     await (
       wrapper.vm as unknown as { generateAllQRCodes: () => Promise<void> }
@@ -705,6 +718,8 @@ describe("TableSetupTab QR print selection", () => {
 
   function vmOf(wrapper: Awaited<ReturnType<typeof mountTab>>) {
     return wrapper.vm as unknown as {
+      tables: { qrCode: string }[];
+      generateAllQRCodes: () => Promise<void>;
       selectedTableIds: number[];
       selectedPrintableCount: number;
       toggleTableSelection: (id: number) => void;
@@ -715,6 +730,84 @@ describe("TableSetupTab QR print selection", () => {
       searchQuery: string;
     };
   }
+
+  it("refreshes QR codes after a failed batch and retries only unconfirmed tables", async () => {
+    const tables = Array.from({ length: 101 }, (_, i) =>
+      buildTable({ id: i + 1, number: `T${i + 1}` }),
+    );
+    const vm = vmOf(await mountTab(tables));
+    vm.toggleSelectAllFiltered();
+    const replaced = tables.slice(0, 50);
+    const remaining = tables.slice(50);
+    vi.mocked(api.post)
+      .mockResolvedValueOnce(bulkQrResponse(replaced))
+      .mockRejectedValueOnce(new Error("offline"));
+    vi.mocked(api.get).mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: [
+          ...replaced.map((t) => ({ ...t, qrCode: `new-${t.id}` })),
+          ...remaining,
+        ],
+      },
+    } as never);
+
+    await vm.generateAllQRCodes();
+
+    expect(api.post).toHaveBeenCalledTimes(2);
+    expect(api.get).toHaveBeenCalledTimes(2);
+    expect(vm.tables[0].qrCode).toBe("new-1");
+    expect(vm.selectedTableIds).toEqual(remaining.map((t) => t.id));
+    expect(translate).toHaveBeenCalledWith("tables.alert.qrGeneratePartial", {
+      count: 50,
+      total: 101,
+    });
+    expect(toastMock.warning).toHaveBeenCalledWith(
+      "tables.alert.qrGeneratePartial",
+    );
+    expect(toastMock.error).not.toHaveBeenCalled();
+    expect(toastMock.success).not.toHaveBeenCalled();
+
+    vi.mocked(api.post)
+      .mockResolvedValueOnce(bulkQrResponse(remaining.slice(0, 50)))
+      .mockResolvedValueOnce(bulkQrResponse(remaining.slice(50)));
+    await vm.generateAllQRCodes();
+    expect(
+      vi
+        .mocked(api.post)
+        .mock.calls.slice(2)
+        .flatMap(([, body]) => (body as { tableIds: number[] }).tableIds),
+    ).toEqual(remaining.map((t) => t.id));
+  });
+
+  it("counts only the tables returned by a partially successful batch", async () => {
+    const tables = [buildTable({ id: 1 }), buildTable({ id: 2 })];
+    const vm = vmOf(await mountTab(tables));
+    vm.toggleSelectAllFiltered();
+    vi.mocked(api.post).mockResolvedValueOnce(bulkQrResponse([tables[1]]));
+
+    await vm.generateAllQRCodes();
+
+    expect(vm.selectedTableIds).toEqual([1]);
+    expect(translate).toHaveBeenCalledWith("tables.alert.qrGeneratePartial", {
+      count: 1,
+      total: 2,
+    });
+  });
+
+  it("keeps the selection and reports failure if the first batch fails", async () => {
+    const vm = vmOf(await mountTab([buildTable()]));
+    vm.toggleSelectAllFiltered();
+    vi.mocked(api.post).mockRejectedValueOnce(new Error("offline"));
+
+    await vm.generateAllQRCodes();
+
+    expect(vm.selectedTableIds).toEqual([11]);
+    expect(toastMock.error).toHaveBeenCalledWith(
+      "tables.alert.qrGenerateFailed",
+    );
+    expect(toastMock.warning).not.toHaveBeenCalled();
+  });
 
   it("starts with nothing selected", async () => {
     const vm = vmOf(

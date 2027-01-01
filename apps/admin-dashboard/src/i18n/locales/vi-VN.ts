@@ -3276,6 +3276,8 @@ const viVN: Messages = {
     },
     alert: {
       qrGenerated: "Đã tạo mã QR thành công!",
+      qrGeneratePartial:
+        "Đã đổi mã QR cho {count}/{total} bàn. Hãy in lại nhãn cho các bàn này và kiểm tra các bàn còn lại trước khi thử lại.",
       downloadInProgress: "Tính năng tải mã QR sắp ra mắt...",
       printInProgress: "Tính năng in mã QR sắp ra mắt...",
       printFailed: "In thất bại — kiểm tra xem cửa sổ bật lên có bị chặn không",

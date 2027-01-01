@@ -3282,6 +3282,8 @@ const jaJP: Messages = {
     },
     alert: {
       qrGenerated: "QRコードが正常に生成されました",
+      qrGeneratePartial:
+        "全{total}卓のうち{count}卓のQRコードを差し替えました。差し替えた卓のラベルを再印刷し、残りの卓を確認してから再試行してください。",
       downloadInProgress: "QRコードのダウンロード機能は近日公開予定です...",
       printInProgress: "QRコードの印刷機能は近日公開予定です...",
       printFailed:

@@ -650,6 +650,8 @@ const idID: Messages = {
     },
     alert: {
       qrGenerated: "Kode QR berhasil dibuat!",
+      qrGeneratePartial:
+        "Kode QR untuk {count} dari {total} meja telah diganti. Cetak ulang labelnya dan periksa meja yang tersisa sebelum mencoba lagi.",
       downloadInProgress: "Fitur unduh kode QR segera hadir...",
       printInProgress: "Fitur cetak kode QR segera hadir...",
       printFailed: "Pencetakan gagal — pastikan pop-up tidak diblokir",

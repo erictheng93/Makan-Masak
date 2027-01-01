@@ -635,6 +635,8 @@ const zhTWCore = {
     },
     alert: {
       qrGenerated: "QR 碼生成完成！",
+      qrGeneratePartial:
+        "共 {total} 桌，已確認 {count} 桌換新 QR 碼。請重印這些桌台的貼紙，並在重試前核對其餘桌台。",
       downloadInProgress: "QR 碼下載功能開發中...",
       printInProgress: "QR 碼列印功能開發中...",
       printFailed: "列印失敗，請確認瀏覽器未封鎖彈出視窗",

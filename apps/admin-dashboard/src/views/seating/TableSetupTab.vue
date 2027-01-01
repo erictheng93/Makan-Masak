@@ -861,24 +861,48 @@ const generateAllQRCodes = () =>
     const restaurantId = authStore.restaurantId;
     if (!restaurantId) return;
 
-    try {
-      const tableIds = selectedTableIds.value.length
-        ? [...selectedTableIds.value]
-        : tables.value.map((t) => t.id);
-      if (tableIds.length === 0) return;
+    const tableIds = selectedTableIds.value.length
+      ? [...selectedTableIds.value]
+      : tables.value.map((t) => t.id);
+    if (tableIds.length === 0) return;
 
+    // A successful response can omit tables that changed during the write.
+    const replaced = new Set<number>();
+    try {
       await track(async () => {
         for (let i = 0; i < tableIds.length; i += BULK_QR_BATCH_SIZE) {
           const batch = tableIds.slice(i, i + BULK_QR_BATCH_SIZE);
-          await api.post("/tables/bulk-qr", { restaurantId, tableIds: batch });
+          const { data } = await api.post<{ tableId: number }[]>(
+            "/tables/bulk-qr",
+            { restaurantId, tableIds: batch },
+          );
+          if (!data.success || !data.data) break;
+          for (const { tableId } of data.data) replaced.add(tableId);
+          if (data.data.length < batch.length) break;
         }
       });
-      await fetchTables();
-      toast.success(t("tables.alert.qrGenerated"));
     } catch (error) {
       markErrorHandled(error);
       console.error("Failed to generate QR codes:", error);
+    }
+
+    if (!replaced.size) {
       toast.error(t("tables.alert.qrGenerateFailed"));
+      return;
+    }
+    await fetchTables();
+    if (replaced.size === tableIds.length) {
+      toast.success(t("tables.alert.qrGenerated"));
+    } else {
+      selectedTableIds.value = selectedTableIds.value.filter(
+        (id) => !replaced.has(id),
+      );
+      toast.warning(
+        t("tables.alert.qrGeneratePartial", {
+          count: replaced.size,
+          total: tableIds.length,
+        }),
+      );
     }
   });
 

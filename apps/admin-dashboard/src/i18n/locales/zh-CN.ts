@@ -3207,6 +3207,8 @@ const zhCN: Messages = {
     },
     alert: {
       qrGenerated: "QR 码生成完成！",
+      qrGeneratePartial:
+        "共 {total} 桌，已确认 {count} 桌更换二维码。请重印这些桌台的贴纸，并在重试前核对其余桌台。",
       downloadInProgress: "QR 码下载功能开发中...",
       printInProgress: "QR 码打印功能开发中...",
       printFailed: "打印失败，请确认浏览器未拦截弹出窗口",
