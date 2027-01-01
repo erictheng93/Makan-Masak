@@ -51,6 +51,7 @@ const authStore = useAuthStore();
 // null until the first answer, so the strip never claims a zero it has not read.
 const reservationStats = ref<{
   totalReservations: number;
+  pendingCount: number;
   confirmedCount: number;
   noShowRate: number;
 } | null>(null);
@@ -62,12 +63,9 @@ const queueStatus = ref<{
 const servedToday = ref<number | null>(null);
 
 // Badge counts derived from stats
-const pendingCount = computed(() => {
-  const stats = reservationStats.value;
-  if (!stats) return undefined;
-  const pending = stats.totalReservations - stats.confirmedCount;
-  return pending > 0 ? pending : undefined;
-});
+const pendingCount = computed(
+  () => reservationStats.value?.pendingCount || undefined,
+);
 
 // The figures that matter for the open tab. Table setup counts its own list.
 const isTableDetail = computed(() =>
@@ -174,6 +172,7 @@ async function loadStats() {
     if (resStats) {
       reservationStats.value = {
         totalReservations: resStats.totalReservations || 0,
+        pendingCount: resStats.pendingCount || 0,
         confirmedCount: resStats.confirmedCount || 0,
         noShowRate: resStats.noShowRate || 0,
       };

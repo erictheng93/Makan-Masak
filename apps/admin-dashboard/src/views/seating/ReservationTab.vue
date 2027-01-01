@@ -108,6 +108,9 @@
           <p class="mt-1 text-sm tabular-nums">
             {{ r.reservationDate }} {{ r.reservationTime }} · {{ r.partySize }}
             {{ t("reservation.people") }}
+            <template v-if="tableNumber(r)">
+              · {{ t("reservation.tableNumber") }} {{ tableNumber(r) }}
+            </template>
           </p>
           <p class="text-sm text-ios-secondary">
             <a class="ui-link" :href="`tel:${r.customerPhone}`">{{
@@ -118,21 +121,26 @@
           <p v-if="r.specialRequests" class="text-sm text-ios-secondary">
             {{ r.specialRequests }}
           </p>
-          <div class="mt-3 flex flex-wrap gap-2">
+          <div class="mt-3 grid grid-cols-2 gap-2">
             <button
               v-if="nextStep(r)"
               type="button"
-              class="btn-primary flex-1"
+              class="btn-primary"
               :disabled="isPending(r.id)"
               @click="nextStep(r)!.run()"
             >
               {{ nextStep(r)!.label }}
             </button>
             <button
+              v-if="r.status === 'confirmed'"
               type="button"
-              class="btn-secondary flex-1"
-              @click="viewDetail(r)"
+              class="btn-secondary"
+              :disabled="isPending(r.id)"
+              @click="markNoShow(r.id)"
             >
+              {{ t("reservation.noShow") }}
+            </button>
+            <button type="button" class="btn-secondary" @click="viewDetail(r)">
               {{ t("reservation.viewDetail") }}
             </button>
             <button
@@ -166,7 +174,10 @@
           <tbody>
             <tr v-for="r in reservations" :key="r.id">
               <td class="whitespace-nowrap font-medium">
-                {{ r.reservationDate }} {{ r.reservationTime }}
+                <p>{{ r.reservationDate }} {{ r.reservationTime }}</p>
+                <p v-if="tableNumber(r)" class="font-normal text-ios-secondary">
+                  {{ t("reservation.tableNumber") }} {{ tableNumber(r) }}
+                </p>
               </td>
               <td>
                 <p class="font-medium">{{ r.customerName }}</p>
@@ -181,7 +192,10 @@
               <td class="max-w-48 truncate text-ios-secondary">
                 {{ r.specialRequests }}
               </td>
-              <td class="whitespace-nowrap text-ios-secondary">
+              <td
+                class="max-w-28 truncate text-ios-secondary"
+                :title="r.confirmationCode"
+              >
                 {{ r.confirmationCode }}
               </td>
               <td>
@@ -194,6 +208,15 @@
                     @click="nextStep(r)!.run()"
                   >
                     {{ nextStep(r)!.label }}
+                  </button>
+                  <button
+                    v-if="r.status === 'confirmed'"
+                    type="button"
+                    class="btn-ghost btn-sm whitespace-nowrap"
+                    :disabled="isPending(r.id)"
+                    @click="markNoShow(r.id)"
+                  >
+                    {{ t("reservation.noShow") }}
                   </button>
                   <button
                     type="button"
@@ -235,7 +258,7 @@
       :title="t('reservation.create')"
       form
       persistent
-      @close="showCreateDialog = false"
+      @close="closeCreateDialog"
       @submit="createReservation"
     >
       <div class="grid grid-cols-2 gap-4">
@@ -341,11 +364,7 @@
         </div>
       </div>
       <template #footer>
-        <button
-          type="button"
-          class="btn-secondary"
-          @click="showCreateDialog = false"
-        >
+        <button type="button" class="btn-secondary" @click="closeCreateDialog">
           {{ t("common.cancel") }}
         </button>
         <button type="submit" class="btn-primary" :disabled="submitting">
@@ -390,6 +409,7 @@ import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal"
 import { useAuthStore } from "@/stores/auth";
 import { ReservationService } from "@/services/reservationService";
 import { useRowWrites } from "@/composables/useRowWrites";
+import { useDiscardGuard } from "@/components/menu/discardGuard";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import {
   ReservationStatus,
@@ -537,7 +557,7 @@ async function createReservation() {
       restaurantId: restaurantId.value,
       customerName: form.customerName,
       customerPhone: form.customerPhone,
-      customerEmail: form.customerEmail,
+      customerEmail: form.customerEmail || undefined,
       partySize: form.partySize,
       reservationDate: formDate.value,
       reservationTime: formTime.value,
@@ -554,12 +574,34 @@ async function createReservation() {
     console.error("Create reservation error:", error);
     toast.error(
       resolveUserFacingError(error, t, {
+        codeKeys: {
+          RESERVATION_TIME_PAST: "reservation.reason.timePast",
+          SLOT_CLOSED: "reservation.reason.slotClosed",
+          SLOT_FULL: "reservation.reason.slotFull",
+          NO_TABLE_AVAILABLE: "reservation.reason.noTable",
+        },
         fallbackKey: "reservation.createError",
       }).message,
     );
   } finally {
     submitting.value = false;
   }
+}
+
+const confirmDiscard = useDiscardGuard();
+
+async function closeCreateDialog() {
+  const dirty = Boolean(
+    form.customerName ||
+    form.customerPhone ||
+    form.customerEmail ||
+    form.specialRequests ||
+    formDate.value ||
+    formTime.value,
+  );
+  if (!(await confirmDiscard(dirty))) return;
+  showCreateDialog.value = false;
+  resetForm();
 }
 
 const findRow = (id: string) => reservations.value.find((r) => r.id === id);
@@ -593,8 +635,13 @@ async function transition(
 ) {
   try {
     const response = await track(request);
+    const table = tableNumber(response?.data as Reservation | undefined);
     patchRow(id, { status, ...(response?.data as Partial<Reservation>) });
-    toast.success(t(successKey));
+    toast.success(
+      status === ReservationStatus.SEATED && table
+        ? `${t(successKey)} · ${t("queue.heldTable", { table })}`
+        : t(successKey),
+    );
     notifySeatingChanged();
   } catch (error: unknown) {
     console.error("Reservation action error:", error);
@@ -692,6 +739,42 @@ function cancelReservation(id: string) {
   });
 }
 
+function markNoShow(id: string) {
+  return run(id, async () => {
+    const confirmed = await confirmModal({
+      type: "danger",
+      title: t("reservation.noShowTitle"),
+      message: t("reservation.noShowPrompt"),
+      confirmLabel: t("reservation.noShow"),
+    });
+    if (!confirmed) return;
+    await transition(
+      id,
+      ReservationStatus.NO_SHOW,
+      () => ReservationService.markNoShow(id),
+      "reservation.noShowSuccess",
+      "reservation.noShowError",
+    );
+  });
+}
+
+function completeReservation(id: string) {
+  return run(id, () =>
+    transition(
+      id,
+      ReservationStatus.COMPLETED,
+      () => ReservationService.completeReservation(id),
+      "reservation.completeSuccess",
+      "reservation.completeError",
+    ),
+  );
+}
+
+/** The list and write replies join the table; the shared type omits it. */
+const tableNumber = (r?: Reservation | null) =>
+  (r as { table?: { number?: string | null } } | null | undefined)?.table
+    ?.number ?? "";
+
 function viewDetail(reservation: Reservation) {
   selectedReservation.value = reservation;
 }
@@ -702,6 +785,7 @@ function nextStep(r: Reservation) {
     pending: ["reservation.confirmReservation", confirmReservation],
     confirmed: ["reservation.markArrived", markArrived],
     arrived: ["reservation.markSeated", markSeated],
+    seated: ["reservation.complete", completeReservation],
   }[r.status as string] as [string, (id: string) => unknown] | undefined;
   return step && { label: t(step[0]), run: () => step[1](r.id) };
 }
@@ -719,6 +803,7 @@ const detailRows = computed(() => {
     [t("reservation.customerPhone"), r.customerPhone],
     [t("reservation.datetime"), `${r.reservationDate} ${r.reservationTime}`],
     [t("reservation.partySize"), `${r.partySize} ${t("reservation.people")}`],
+    [t("reservation.tableNumber"), tableNumber(r) || "–"],
     [
       t("reservation.duration"),
       `${r.durationMinutes} ${t("reservation.minutes")}`,

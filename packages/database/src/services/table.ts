@@ -136,7 +136,10 @@ export class TableService extends BaseService {
         .get();
 
       if (existingTable) {
-        throw new Error("Table number already exists in this restaurant");
+        throw conflict(
+          "Table number already exists in this restaurant",
+          "TABLE_NUMBER_TAKEN",
+        );
       }
 
       // The v2 signature binds the auto-incremented table id, which does not
@@ -406,7 +409,10 @@ export class TableService extends BaseService {
           .get();
 
         if (existingTable && existingTable.id !== id) {
-          throw new Error("Table number already exists in this restaurant");
+          throw conflict(
+            "Table number already exists in this restaurant",
+            "TABLE_NUMBER_TAKEN",
+          );
         }
       }
 

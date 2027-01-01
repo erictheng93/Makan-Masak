@@ -44,6 +44,7 @@ describe("SeatingManagementView stat strip", () => {
     routeState.path = "/dashboard/seating/waiting-list";
     vi.mocked(ReservationService.getStats).mockResolvedValue({
       totalReservations: 4,
+      pendingCount: 0,
       confirmedCount: 2,
       completedCount: 0,
       noShowRate: 0,
@@ -94,6 +95,35 @@ describe("SeatingManagementView stat strip", () => {
     notifySeatingChanged();
     await vi.advanceTimersByTimeAsync(30_000);
     expect(loads()).toBe(3);
+  });
+});
+
+describe("SeatingManagementView bookings badge", () => {
+  it("counts pending bookings only, not seated or cancelled ones", async () => {
+    routeState.path = "/dashboard/seating";
+    vi.mocked(ReservationService.getStats).mockResolvedValue({
+      totalReservations: 4,
+      pendingCount: 0,
+      confirmedCount: 2,
+      noShowRate: 0,
+    } as never);
+    vi.mocked(WaitingListService.getQueueStatus).mockResolvedValue({
+      totalWaiting: 0,
+    } as never);
+    vi.mocked(WaitingListService.getStats).mockResolvedValue({} as never);
+
+    const wrapper = mount(SeatingManagementView, {
+      global: {
+        stubs: {
+          RouterLink: { template: "<a><slot /></a>" },
+          RouterView: true,
+        },
+      },
+    });
+    await flushPromises();
+
+    expect(wrapper.find("nav .badge").exists()).toBe(false);
+    wrapper.unmount();
   });
 });
 

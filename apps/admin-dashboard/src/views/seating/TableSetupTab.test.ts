@@ -447,6 +447,35 @@ describe("TableSetupTab", () => {
     expect(api.get).toHaveBeenCalledTimes(getCalls);
   });
 
+  it("names a taken table number at the field, and recounts after a delete", async () => {
+    const wrapper = await mountTab([buildTable()]);
+    const vm = wrapper.vm as unknown as {
+      tablePagination: { total: number };
+      saveTable: () => Promise<void>;
+      showTableModal: boolean;
+    };
+    vm.showTableModal = true;
+    vi.mocked(api.post).mockRejectedValueOnce({
+      response: {
+        status: 409,
+        data: { error: { code: "TABLE_NUMBER_TAKEN" } },
+      },
+    });
+    await vm.saveTable();
+    await flushPromises();
+    expect(wrapper.text()).toContain("tables.alert.numberTaken");
+    expect(toastMock.error).not.toHaveBeenCalled();
+
+    const before = vm.tablePagination.total;
+    vi.mocked(api.delete).mockResolvedValue({
+      data: { success: true },
+    } as never);
+    await wrapper.get('[data-testid="delete-table-11"]').trigger("click");
+    await flushPromises();
+    expect(vm.tablePagination.total).toBe(before - 1);
+    wrapper.unmount();
+  });
+
   it("disables Add while saving and inserts the created table without refetching", async () => {
     const wrapper = await mountTab();
     let finish!: (v: unknown) => void;

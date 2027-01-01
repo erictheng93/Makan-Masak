@@ -263,7 +263,7 @@
             v-if="selectedGroupOrder.status === 'active'"
             type="button"
             :data-testid="`staff-finalize-${selectedGroupOrder.id}`"
-            :disabled="isFinalizingAsStaff"
+            :disabled="isFinalizingAsStaff || !selectedGroupOrder.itemCount"
             class="btn-secondary w-full"
             @click="finalizeAsStaff(selectedGroupOrder.id)"
           >
@@ -273,6 +273,16 @@
                 : t("groupOrders.alerts.finalize")
             }}
           </button>
+
+          <p
+            v-if="
+              selectedGroupOrder.status === 'active' &&
+              !selectedGroupOrder.itemCount
+            "
+            class="text-sm text-ios-secondary"
+          >
+            {{ t("groupOrders.finalizeNeedsItems") }}
+          </p>
 
           <!-- 最終結帳失敗診斷與復原 -->
           <div
@@ -476,7 +486,7 @@
       :title="t('groupOrders.createOrder')"
       form
       persistent
-      @close="closeCreateDialog"
+      @close="cancelCreateDialog"
       @submit="submitCreateGroupOrder"
     >
       <div class="space-y-4">
@@ -538,7 +548,7 @@
         </div>
       </div>
       <template #footer>
-        <button type="button" class="btn-secondary" @click="closeCreateDialog">
+        <button type="button" class="btn-secondary" @click="cancelCreateDialog">
           {{ t("groupOrders.cancel") }}
         </button>
         <button
@@ -654,6 +664,7 @@ import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import LoadError from "@makanmasak/shared/components/LoadError.vue";
+import { useDiscardGuard } from "@/components/menu/discardGuard";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useCurrency } from "@/composables/useCurrency";
 import { useAsyncAction } from "@/composables/useAsyncAction";
@@ -990,6 +1001,14 @@ const closeCreateDialog = () => {
   showCreateDialog.value = false;
 };
 
+const confirmDiscard = useDiscardGuard();
+const cancelCreateDialog = async () => {
+  const { tableNumber, hostName, notes } = newGroupOrder.value;
+  if (await confirmDiscard(Boolean(tableNumber || hostName || notes))) {
+    closeCreateDialog();
+  }
+};
+
 const submitCreateGroupOrder = async () => {
   if (!canCreateGroupOrder.value || isCreating.value) return;
 
@@ -1136,6 +1155,13 @@ const { run: generateShareCode, pending: isGeneratingCode } = useAsyncAction(
   async () => {
     const restaurantId = authStore.restaurantId;
     if (!restaurantId) return;
+    const confirmed = await confirm({
+      type: "warning",
+      title: t("groupOrders.generateShareCode"),
+      message: t("groupOrders.generateShareCodeConfirm"),
+      confirmLabel: t("groupOrders.generateShareCode"),
+    });
+    if (!confirmed) return;
 
     const result = await groupOrdersService.generateShareCode(restaurantId);
     shareData.value = {
@@ -1175,7 +1201,7 @@ const exportGroupOrderReport = async () => {
     a.download = `group-orders-${toLocalDateStr(new Date())}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success(t("groupOrders.exportReport"));
+    toast.success(t("groupOrders.alerts.exported"));
   } catch (error) {
     toast.error(
       resolveUserFacingError(error, t, {

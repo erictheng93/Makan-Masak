@@ -6,6 +6,7 @@
  */
 
 import { WaitingListService } from "@makanmasak/database";
+import { ApiError } from "../../../shared/utils/api-error";
 import {
   WaitingStatus,
   type WaitingListResponse,
@@ -25,6 +26,7 @@ export interface UnifiedJoinResult {
   customerName: string;
   partySize: number;
   joinedAt: number;
+  alreadyJoined?: boolean;
 }
 
 export interface UnifiedCallNextResult {
@@ -36,6 +38,8 @@ export interface UnifiedCallNextResult {
   tableId: number | null;
   status: string;
   calledAt: number | null;
+  /** Parties passed over by "call next" before this one. */
+  skipped?: Array<{ queueDisplay: string; partySize: number }>;
 }
 
 export class UnifiedQueueService {
@@ -78,6 +82,10 @@ export class UnifiedQueueService {
       return {
         success: false,
         error: error instanceof Error ? error.message : "Failed to join queue",
+        ...(error instanceof ApiError && {
+          code: error.code,
+          status: error.status,
+        }),
       };
     }
   }
@@ -176,7 +184,10 @@ export class UnifiedQueueService {
             ?.tableId;
 
         if (!tableId) {
-          return { success: false, error: "No available table for party size" };
+          return this.noTable(
+            "No available table for party size",
+            entry.partySize,
+          );
         }
 
         const called = await this.service.callWaiting(data.specificQueueId, {
@@ -187,13 +198,15 @@ export class UnifiedQueueService {
 
       // Otherwise auto-pick the next waiting entry and assign a table.
       const results = await this.service.batchCallNext(restaurantId, 1);
-      const first = results[0];
+      const first = results.find((result) => result.success) ?? results[0];
 
       if (!first) {
         return { success: false, error: "No customers waiting in queue" };
       }
       if (!first.success) {
-        return { success: false, error: first.message };
+        return first.reason === "NO_TABLE"
+          ? this.noTable(first.message, first.partySize)
+          : { success: false, error: first.message };
       }
 
       const entry = await this.service.getWaitingListEntryById(first.id);
@@ -204,7 +217,18 @@ export class UnifiedQueueService {
         };
       }
 
-      return { success: true, data: this.toCallResult(entry) };
+      return {
+        success: true,
+        data: {
+          ...this.toCallResult(entry),
+          skipped: results
+            .filter((result) => !result.success)
+            .map(({ queueDisplay, partySize }) => ({
+              queueDisplay,
+              partySize,
+            })),
+        },
+      };
     } catch (error) {
       this.logger.warn("callNext failed", {
         restaurantId,
@@ -254,6 +278,16 @@ export class UnifiedQueueService {
     }
   }
 
+  private noTable(error: string, partySize: number) {
+    return {
+      success: false,
+      error,
+      code: "NO_TABLE_AVAILABLE",
+      status: 409,
+      details: { partySize },
+    };
+  }
+
   // ── Response shape helpers ──────────────────────────────────────────
 
   private toJoinResult(entry: WaitingListResponse): UnifiedJoinResult {
@@ -267,6 +301,7 @@ export class UnifiedQueueService {
       customerName: entry.customerName,
       partySize: entry.partySize,
       joinedAt: entry.createdAt,
+      ...(entry.alreadyJoined && { alreadyJoined: true }),
     };
   }
 

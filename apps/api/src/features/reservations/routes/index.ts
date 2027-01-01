@@ -324,7 +324,10 @@ app.post(
     }
 
     const service = new ReservationService(c.env.DB, c.env);
-    const reservation = await service.createReservation(body);
+    // No screen creates slot rows, so a staff booking must not depend on one.
+    const reservation = await service.createReservation(body, {
+      allowMissingSlot: true,
+    });
     return c.json(
       {
         success: true,

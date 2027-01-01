@@ -17,7 +17,11 @@ import { requireWaitingTicketAccess } from "../../../shared/services/waiting-tic
 import { UnifiedQueueService } from "../services/UnifiedQueueService";
 import { createSuccessResponse } from "../../../shared/utils/response";
 import type { Env } from "../../../types/env";
-import { badRequest, forbidden } from "../../../shared/utils/api-error";
+import {
+  ApiError,
+  badRequest,
+  forbidden,
+} from "../../../shared/utils/api-error";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -76,7 +80,11 @@ app.post("/join", authMiddleware, requireRole([0, 1, 3, 4]), async (c) => {
   const result = await queueService.joinQueue(joinRequest);
 
   if (!result.success || !result.data) {
-    throw badRequest(result.error || "Failed to join queue");
+    throw new ApiError(
+      result.code ?? "BAD_REQUEST",
+      result.error || "Failed to join queue",
+      result.status ?? 400,
+    );
   }
 
   return c.json(createSuccessResponse(result.data));
@@ -200,7 +208,12 @@ app.post(
     });
 
     if (!result.success || !result.data) {
-      throw badRequest(result.error || "Failed to call next customer");
+      throw new ApiError(
+        result.code ?? "BAD_REQUEST",
+        result.error || "Failed to call next customer",
+        result.status ?? 400,
+        result.details,
+      );
     }
 
     return c.json(createSuccessResponse(result.data));

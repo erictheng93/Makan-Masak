@@ -61,25 +61,24 @@
         <div v-for="n in 5" :key="n" class="ui-skeleton h-12" />
       </div>
 
+      <LoadError
+        v-else-if="loadFailed"
+        :title="t('serviceBookings.messages.loadFailed')"
+        @retry="loadBookings()"
+      />
+
       <div v-else-if="!bookings.length" class="ui-empty-state">
-        <template v-if="errorMessage">
-          <button type="button" class="btn-secondary" @click="loadBookings()">
-            {{ t("common.retry") }}
-          </button>
-        </template>
-        <template v-else>
-          <CalendarDaysIcon aria-hidden="true" />
-          <h2>{{ t("serviceBookings.empty") }}</h2>
-          <button
-            v-if="filters.date || filters.status"
-            type="button"
-            class="btn-secondary mt-2"
-            data-testid="service-bookings-show-all"
-            @click="showAll"
-          >
-            {{ t("serviceBookings.showAll") }}
-          </button>
-        </template>
+        <CalendarDaysIcon aria-hidden="true" />
+        <h2>{{ t("serviceBookings.empty") }}</h2>
+        <button
+          v-if="filters.date || filters.status"
+          type="button"
+          class="btn-secondary mt-2"
+          data-testid="service-bookings-show-all"
+          @click="showAll"
+        >
+          {{ t("serviceBookings.showAll") }}
+        </button>
       </div>
 
       <ul
@@ -234,6 +233,8 @@ import { useI18n } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
 import { useCurrency } from "@/composables/useCurrency";
 import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
+import { markErrorHandled } from "@/utils/errorHandler";
 import { ArrowPathIcon, CalendarDaysIcon } from "@heroicons/vue/24/outline";
 import {
   serviceBookingsService,
@@ -261,6 +262,7 @@ const bookings = ref<ServiceBooking[]>([]);
 const isLoading = ref(false);
 const { run, isPending, track, read } = useRowWrites<string>();
 let latestLoad = 0;
+const loadFailed = ref(false);
 const errorMessage = ref("");
 const successMessage = ref("");
 
@@ -296,7 +298,8 @@ onBeforeUnmount(() => bookingsPoller.stop());
 
 /**
  * A background tick keeps the rows on screen and leaves the messages alone,
- * so it neither flashes the loading row nor clears a success notice.
+ * so it neither flashes the loading row nor clears a success notice. A load
+ * the user asked for that fails must not leave another filter's rows.
  */
 async function loadBookings({ background = false } = {}) {
   if (!authStore.restaurantId) {
@@ -306,6 +309,7 @@ async function loadBookings({ background = false } = {}) {
   if (!background) {
     isLoading.value = true;
     errorMessage.value = "";
+    successMessage.value = "";
   }
   const load = ++latestLoad;
   try {
@@ -316,12 +320,17 @@ async function loadBookings({ background = false } = {}) {
         status: filters.status || undefined,
       }),
     );
-    if (load === latestLoad) bookings.value = rows;
+    if (load === latestLoad) {
+      bookings.value = rows;
+      loadFailed.value = false;
+    }
   } catch (error) {
     if (load !== latestLoad) return;
     console.error("Load service bookings failed:", error);
     if (!background) {
-      errorMessage.value = t("serviceBookings.messages.loadFailed");
+      bookings.value = [];
+      loadFailed.value = true;
+      markErrorHandled(error);
     }
   } finally {
     if (!background && load === latestLoad) isLoading.value = false;
@@ -348,6 +357,7 @@ function runAction(id: string, action: () => Promise<string>) {
     try {
       successMessage.value = await action();
     } catch (error) {
+      markErrorHandled(error); // shown above the list
       console.error("Service booking action failed:", error);
       errorMessage.value = resolveUserFacingError(error, t, {
         codeKeys: {
@@ -392,6 +402,16 @@ async function completeBooking(id: string): Promise<string> {
   return t("serviceBookings.messages.completeSuccess");
 }
 
+async function askNoShow(id: string) {
+  const confirmed = await confirm({
+    type: "danger",
+    title: t("serviceBookings.actions.noShow"),
+    message: t("serviceBookings.messages.noShowConfirm"),
+    confirmLabel: t("serviceBookings.actions.noShow"),
+  });
+  if (confirmed) await runAction(id, () => markNoShow(id));
+}
+
 async function markNoShow(id: string): Promise<string> {
   await setStatusNow(id, "no_show", () =>
     serviceBookingsService.markNoShow(id),
@@ -417,19 +437,24 @@ function needsRefundRetry(booking: ServiceBooking): boolean {
 }
 
 async function cancelBooking(booking: ServiceBooking) {
-  if (
-    holdsPayment(booking) &&
-    !needsRefundRetry(booking) &&
-    !(await confirm({
+  if (!needsRefundRetry(booking)) {
+    const paid = holdsPayment(booking);
+    const label = t(
+      paid
+        ? "serviceBookings.actions.cancelAndRefund"
+        : "serviceBookings.actions.cancelBooking",
+    );
+    const confirmed = await confirm({
       type: "danger",
-      title: t("serviceBookings.actions.cancelAndRefund"),
-      message: t("serviceBookings.messages.cancelRefundConfirm", {
-        amount: formatCents(booking.amountPaidCents),
-      }),
-      confirmLabel: t("serviceBookings.actions.cancelAndRefund"),
-    }))
-  ) {
-    return;
+      title: label,
+      message: paid
+        ? t("serviceBookings.messages.cancelRefundConfirm", {
+            amount: formatCents(booking.amountPaidCents),
+          })
+        : t("serviceBookings.messages.cancelConfirm"),
+      confirmLabel: label,
+    });
+    if (!confirmed) return;
   }
   await runAction(booking.id, async () => {
     patchBooking(
@@ -470,7 +495,7 @@ function actionsFor(booking: ServiceBooking) {
         testId: `booking-no-show-${id}`,
         class: "btn-secondary",
         label: t("serviceBookings.actions.noShow"),
-        run: () => runAction(id, () => markNoShow(id)),
+        run: () => askNoShow(id),
       },
     );
   }

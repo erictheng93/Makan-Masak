@@ -20,7 +20,11 @@ export interface BatchCallResult {
   id: string;
   success: boolean;
   tableId?: number;
+  tableNumber?: string;
   message: string;
+  reason?: "NO_TABLE" | "CALL_FAILED";
+  partySize?: number;
+  queueDisplay?: string;
 }
 
 export class WaitingListService {

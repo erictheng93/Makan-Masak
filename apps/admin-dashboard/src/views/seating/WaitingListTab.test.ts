@@ -6,9 +6,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import WaitingListTab from "./WaitingListTab.vue";
 import { WaitingListService } from "@/services/waitingListService";
 
-vi.mock("vue-toastification", () => ({
-  useToast: () => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }),
+const toast = vi.hoisted(() => ({
+  success: vi.fn(),
+  error: vi.fn(),
+  warning: vi.fn(),
 }));
+vi.mock("vue-toastification", () => ({ useToast: () => toast }));
 vi.mock("@/i18n", () => ({
   useI18n: () => ({ t: (key: string) => key, locale: ref("zh-TW") }),
 }));
@@ -31,6 +34,8 @@ vi.mock("@/services/waitingListService", () => ({
     listWaitingList: vi.fn(),
     getQueueStatus: vi.fn(),
     markSeated: vi.fn(),
+    batchCall: vi.fn(),
+    joinWaitingList: vi.fn(),
   },
 }));
 
@@ -81,6 +86,62 @@ describe("WaitingListTab", () => {
 
     expect(wrapper.get("tbody").text()).toContain("seated");
     expect(wrapper.get("tbody").text()).not.toContain("called");
+    wrapper.unmount();
+  });
+
+  it("never reports success when the batch call reached nobody", async () => {
+    vi.mocked(WaitingListService.listWaitingList).mockResolvedValue({
+      data: [entry("waiting")],
+    } as never);
+    vi.mocked(WaitingListService.batchCall).mockResolvedValue({
+      success: true,
+      data: [
+        { id: "entry-1", success: false, reason: "NO_TABLE", partySize: 12 },
+      ],
+    } as never);
+    const wrapper = mount(WaitingListTab);
+    await flushPromises();
+
+    await wrapper
+      .findAll("button")
+      .find((b) => b.text() === "waitingList.callNext")!
+      .trigger("click");
+    await flushPromises();
+
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.warning).toHaveBeenCalledExactlyOnceWith(
+      "waitingList.noTableFor",
+    );
+    wrapper.unmount();
+  });
+
+  it("keeps the form open when the phone already holds a ticket", async () => {
+    vi.mocked(WaitingListService.listWaitingList).mockResolvedValue({
+      data: [],
+    } as never);
+    vi.mocked(WaitingListService.joinWaitingList).mockResolvedValue({
+      success: true,
+      data: { ...entry("waiting"), queueDisplay: "A007", alreadyJoined: true },
+    } as never);
+    const wrapper = mount(WaitingListTab, {
+      global: { stubs: { teleport: true } },
+    });
+    await flushPromises();
+    await wrapper.get('[data-testid="waiting-add"]').trigger("click");
+    await wrapper.get("#waiting-name").setValue("另一位");
+    await wrapper.get("#waiting-phone").setValue("0911000111");
+
+    await wrapper
+      .findAll("form")
+      .find((form) => form.find("#waiting-name").exists())!
+      .trigger("submit");
+    await flushPromises();
+
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.warning).toHaveBeenCalledExactlyOnceWith(
+      "waitingList.alreadyJoined",
+    );
+    expect(wrapper.find("#waiting-name").exists()).toBe(true);
     wrapper.unmount();
   });
 });

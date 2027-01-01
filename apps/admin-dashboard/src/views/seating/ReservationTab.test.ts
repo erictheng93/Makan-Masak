@@ -27,7 +27,11 @@ vi.mock("@/stores/auth", () => ({
 }));
 
 vi.mock("@/services/reservationService", () => ({
-  ReservationService: { listReservations: vi.fn(), markArrived: vi.fn() },
+  ReservationService: {
+    listReservations: vi.fn(),
+    markArrived: vi.fn(),
+    createReservation: vi.fn(),
+  },
 }));
 
 function buildReservation(overrides = {}) {
@@ -180,6 +184,47 @@ describe("ReservationTab", () => {
       .trigger("click");
     await flushPromises();
     expect(ReservationService.listReservations).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
+
+  it("leaves an empty email out of a new booking", async () => {
+    vi.mocked(ReservationService.createReservation).mockResolvedValue(
+      {} as never,
+    );
+    const wrapper = mount(ReservationTab, {
+      global: { stubs: { teleport: true } },
+    });
+    await flushPromises();
+    await wrapper.get('[data-testid="create-reservation"]').trigger("click");
+    await wrapper.get("#reservation-name").setValue("王小明");
+    await wrapper.get("#reservation-phone").setValue("0912345678");
+    await wrapper.get("#reservation-date").setValue("2027-02-01");
+    await wrapper.get("#reservation-time").setValue("18:30");
+    await wrapper
+      .findAll("form")
+      .find((form) => form.find("#reservation-name").exists())!
+      .trigger("submit");
+    await flushPromises();
+
+    expect(ReservationService.createReservation).toHaveBeenCalledWith(
+      expect.objectContaining({ customerEmail: undefined }),
+    );
+    wrapper.unmount();
+  });
+
+  it.each([
+    ["confirmed", "reservation.noShow"],
+    ["seated", "reservation.complete"],
+  ])("offers %s bookings %s, and shows their table", async (status, label) => {
+    vi.mocked(ReservationService.listReservations).mockResolvedValue({
+      success: true,
+      data: [buildReservation({ status, table: { number: "E2E-1" } })],
+    } as never);
+    const wrapper = mount(ReservationTab);
+    await flushPromises();
+
+    expect(wrapper.findAll("button").map((b) => b.text())).toContain(label);
+    expect(wrapper.get("tbody").text()).toContain("E2E-1");
     wrapper.unmount();
   });
 });

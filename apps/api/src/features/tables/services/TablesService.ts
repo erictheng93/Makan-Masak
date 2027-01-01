@@ -130,6 +130,7 @@ export class TablesService {
       return newTable;
     } catch (error) {
       this.logError("createTable", error);
+      if (error instanceof ApiError) throw error;
       throw new Error(
         this.formatOperationError("Failed to create table", error),
       );
@@ -150,6 +151,7 @@ export class TablesService {
       return updatedTable;
     } catch (error) {
       this.logError("updateTable", error);
+      if (error instanceof ApiError) throw error;
       if (
         error instanceof Error &&
         error.message.includes("Change the seat count through seat management")

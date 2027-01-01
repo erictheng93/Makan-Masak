@@ -362,10 +362,11 @@ describe("reservations routes", () => {
     );
 
     expect(response.status).toBe(201);
-    expect(createReservation).toHaveBeenCalledWith({
-      ...input,
-      customerPhone: "+886912345678",
-    });
+    // A staff booking does not depend on a slot row existing.
+    expect(createReservation).toHaveBeenCalledWith(
+      { ...input, customerPhone: "+886912345678" },
+      { allowMissingSlot: true },
+    );
 
     createReservation.mockClear();
     const crossTenant = await withSilencedRouteError(() =>
@@ -401,6 +402,7 @@ describe("reservations routes", () => {
     expect(adminResponse.status).toBe(201);
     expect(createReservation).toHaveBeenCalledWith(
       expect.objectContaining({ restaurantId: "restaurant-2" }),
+      { allowMissingSlot: true },
     );
 
     createReservation.mockClear();

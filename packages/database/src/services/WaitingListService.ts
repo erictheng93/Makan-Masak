@@ -28,7 +28,12 @@ import {
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { v7 as uuidv7 } from "uuid";
-import { conflict, dishChoiceNames, forbidden } from "@makanmasak/utils";
+import {
+  conflict,
+  dishChoiceNames,
+  forbidden,
+  badRequest,
+} from "@makanmasak/utils";
 import { restaurants } from "../schema/restaurants";
 import { tables as restaurantTables } from "../schema/tables";
 import { waitingList } from "../schema/waiting-list";
@@ -1051,26 +1056,49 @@ export class WaitingListService extends BaseService {
       id: string;
       success: boolean;
       tableId?: number;
+      tableNumber?: string;
       message: string;
+      reason?: "NO_TABLE" | "CALL_FAILED";
+      partySize: number;
+      queueDisplay: string;
     }>
   > {
+    // Look past `count`: a party no free table can take must not block the rest.
     const { data: waitingList } = await this.listWaitingList({
       restaurantId,
       status: WaitingStatus.WAITING,
-      limit: count,
+      limit: 100,
     });
 
     const results = [];
     const assignedTableIds: number[] = [];
+    // No table for N people means none for more, so each larger party is
+    // skipped without another query.
+    let noTableFrom = Infinity;
 
     for (const entry of waitingList) {
-      const table = await this.findAvailableTable(
-        restaurantId,
-        entry.partySize,
-        assignedTableIds,
-      );
+      if (assignedTableIds.length >= count || noTableFrom <= 1) break;
+      const who = {
+        id: entry.id,
+        partySize: entry.partySize,
+        queueDisplay: entry.queueDisplay,
+      };
+      const table =
+        entry.partySize < noTableFrom
+          ? await this.findAvailableTable(
+              restaurantId,
+              entry.partySize,
+              assignedTableIds,
+            )
+          : null;
       if (!table) {
-        results.push({ id: entry.id, success: false, message: "無可用桌位" });
+        noTableFrom = Math.min(noTableFrom, entry.partySize);
+        results.push({
+          ...who,
+          success: false,
+          reason: "NO_TABLE" as const,
+          message: "無可用桌位",
+        });
         continue;
       }
 
@@ -1078,15 +1106,17 @@ export class WaitingListService extends BaseService {
         await this.callWaiting(entry.id, { tableId: table.tableId });
         assignedTableIds.push(table.tableId);
         results.push({
-          id: entry.id,
+          ...who,
           success: true,
           tableId: table.tableId,
+          tableNumber: table.tableNumber,
           message: `已叫號，分配桌位 ${table.tableNumber}`,
         });
       } catch (error) {
         results.push({
-          id: entry.id,
+          ...who,
           success: false,
+          reason: "CALL_FAILED" as const,
           message: error instanceof Error ? error.message : "叫號失敗",
         });
       }
@@ -1259,18 +1289,18 @@ export class WaitingListService extends BaseService {
    */
   private validateWaitingListData(data: JoinWaitingListRequest): void {
     if (!data.customerName || data.customerName.trim().length === 0) {
-      throw new Error("顧客姓名為必填");
+      throw badRequest("顧客姓名為必填", "CUSTOMER_NAME_REQUIRED");
     }
 
     if (
       !data.customerPhone ||
       !/^09\d{8}$/.test(data.customerPhone.replace(/[-\s]/g, ""))
     ) {
-      throw new Error("請提供有效的手機號碼");
+      throw badRequest("請提供有效的手機號碼", "INVALID_PHONE_FORMAT");
     }
 
     if (data.partySize < 1 || data.partySize > 20) {
-      throw new Error("用餐人數必須在 1-20 人之間");
+      throw badRequest("用餐人數必須在 1-20 人之間", "INVALID_PARTY_SIZE");
     }
   }
 

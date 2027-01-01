@@ -308,7 +308,7 @@
       size="lg"
       form
       persistent
-      @close="closeTableModal"
+      @close="cancelTableModal"
       @submit="saveTable"
     >
       <div class="grid gap-4 sm:grid-cols-2">
@@ -324,7 +324,12 @@
             required
             autofocus
             class="input"
+            :aria-invalid="numberTaken"
+            @input="numberTaken = false"
           />
+          <p v-if="numberTaken" class="ui-field-error" role="alert">
+            {{ t("tables.alert.numberTaken") }}
+          </p>
         </div>
         <div>
           <label class="label" for="table-name">{{
@@ -354,12 +359,17 @@
             </option>
           </select>
         </div>
-        <div>
+        <!-- A new table is always available, so only an edit can choose. -->
+        <div v-if="editingTable">
           <label class="label" for="table-status">{{
             t("tables.form.status")
           }}</label>
           <select id="table-status" v-model="tableForm.status" class="input">
-            <option v-for="status in STATUSES" :key="status" :value="status">
+            <option
+              v-for="status in formStatuses"
+              :key="status"
+              :value="status"
+            >
               {{ getStatusText(status) }}
             </option>
           </select>
@@ -393,7 +403,7 @@
         />
       </div>
       <template #footer>
-        <button type="button" class="btn-secondary" @click="closeTableModal">
+        <button type="button" class="btn-secondary" @click="cancelTableModal">
           {{ t("common.cancel") }}
         </button>
         <button
@@ -513,7 +523,12 @@ import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { api, unwrapApiList } from "@/services/api";
-import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
+import {
+  parseUserFacingError,
+  resolveUserFacingError,
+} from "@makanmasak/shared/utils/user-facing-error";
+import { markErrorHandled } from "@/utils/errorHandler";
+import { useDiscardGuard } from "@/components/menu/discardGuard";
 import { useAuthStore } from "@/stores/auth";
 import {
   Plus,
@@ -649,6 +664,14 @@ const defaultTableForm = () => ({
 });
 
 const tableForm = ref(defaultTableForm());
+
+const numberTaken = ref(false);
+// Saving only writes isActive, so "occupied" is never a choice. An occupied
+// table keeps showing it, or the form would claim it is free.
+const formStatuses = computed(() => [
+  editingTable.value?.status === "occupied" ? "occupied" : "available",
+  "maintenance",
+]);
 
 // A table saved with 5 or 12 seats must still show its own number.
 const capacityOptions = computed(() =>
@@ -997,6 +1020,7 @@ const deleteTable = (table: TableViewModel) =>
         (id) => id !== table.id,
       );
       tables.value = tables.value.filter((item) => item.id !== table.id);
+      tablePagination.value.total--;
       toast.success(t("tables.alert.deleteSuccess"));
     } catch (error) {
       console.error("Failed to delete table:", error);
@@ -1036,6 +1060,9 @@ const changeTableStatus = (table: TableViewModel) =>
         });
       });
       if (claim) patchTable(table.id, { status: "occupied" });
+      toast.success(
+        t("tables.alert.statusChanged", { number: table.tableNumber }),
+      );
     } catch (error) {
       const current = tables.value.find((item) => item.id === table.id);
       if (!claim && current?.status === "available") {
@@ -1046,10 +1073,30 @@ const changeTableStatus = (table: TableViewModel) =>
     }
   });
 
+/** Set when the form was opened from a table's own page, to go back there. */
+let returnToTableId: number | null = null;
+
 const closeTableModal = () => {
   showTableModal.value = false;
   editingTable.value = null;
+  numberTaken.value = false;
   tableForm.value = defaultTableForm();
+  if (returnToTableId !== null) {
+    const id = returnToTableId;
+    returnToTableId = null;
+    router.push({ name: "TableDetail", params: { id } });
+  }
+};
+
+const confirmDiscard = useDiscardGuard();
+let openedForm = "";
+watch(showTableModal, (open) => {
+  if (open) openedForm = JSON.stringify(tableForm.value);
+});
+const cancelTableModal = async () => {
+  if (await confirmDiscard(JSON.stringify(tableForm.value) !== openedForm)) {
+    closeTableModal();
+  }
 };
 
 const isSavingTable = ref(false);
@@ -1116,8 +1163,10 @@ const saveTable = async () => {
     }
     closeTableModal();
     const created = createdResponse?.data?.data;
-    if (created?.id) tables.value = [...tables.value, mapTable(created)];
-    else await fetchTables();
+    if (created?.id) {
+      tables.value = [...tables.value, mapTable(created)];
+      tablePagination.value.total++;
+    } else await fetchTables();
     toast.success(
       isEdit
         ? t("tables.alert.updateSuccess")
@@ -1125,6 +1174,11 @@ const saveTable = async () => {
     );
   } catch (error) {
     console.error("Failed to save table:", error);
+    if (parseUserFacingError(error).code === "TABLE_NUMBER_TAKEN") {
+      numberTaken.value = true;
+      markErrorHandled(error);
+      return;
+    }
     // The API answers these two with a 409 and a specific code. Showing only
     // "儲存失敗" left the owner retrying forever with no idea that the seat
     // count is managed elsewhere, or that capacity cannot drop below it.
@@ -1265,6 +1319,11 @@ const fetchTables = async ({ background = false } = {}) => {
         if (tableToEdit) {
           handledRouteEditId.value = editId;
           editTable(tableToEdit);
+          returnToTableId = editId;
+          // Used up: a reload must not open the form again.
+          void router.replace({
+            query: { ...route.query, editTable: undefined },
+          });
         }
       }
     }

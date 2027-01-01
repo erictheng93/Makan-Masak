@@ -8,7 +8,7 @@
             type="button"
             class="btn-secondary"
             data-testid="waiting-add"
-            @click="showAddDialog = true"
+            @click="openAddDialog"
           >
             <Plus class="h-4 w-4" aria-hidden="true" />
             {{ t("waitingList.addCustomer") }}
@@ -120,6 +120,9 @@
                 formatQueueNumber(entry)
               }}</span>
               <span class="ml-2 font-medium">{{ entry.customerName }}</span>
+              <span v-if="heldTable(entry)" class="ml-2 text-sm font-semibold">
+                {{ t("queue.heldTable", { table: heldTable(entry) }) }}
+              </span>
             </p>
             <span :class="statusBadge(entry.status)">
               {{ getStatusText(entry.status) }}
@@ -210,6 +213,9 @@
                 <span :class="statusBadge(entry.status)">
                   {{ getStatusText(entry.status) }}
                 </span>
+                <p v-if="heldTable(entry)" class="mt-1 text-sm font-semibold">
+                  {{ t("queue.heldTable", { table: heldTable(entry) }) }}
+                </p>
               </td>
               <td class="text-ios-secondary">
                 {{ formatTime(entry.createdAt) }}
@@ -267,7 +273,7 @@
       :title="t('waitingList.addCustomer')"
       form
       persistent
-      @close="showAddDialog = false"
+      @close="closeAddDialog"
       @submit="addToQueue"
     >
       <div class="space-y-4">
@@ -294,7 +300,12 @@
             type="tel"
             class="input"
             required
+            :aria-invalid="phoneError"
+            @input="phoneError = false"
           />
+          <p v-if="phoneError" class="ui-field-error" role="alert">
+            {{ t("waitingList.invalidPhone") }}
+          </p>
         </div>
         <div>
           <label class="label" for="waiting-party">{{
@@ -309,6 +320,17 @@
             class="input"
             required
           />
+          <p
+            v-if="largestTable && (form.partySize ?? 0) > largestTable"
+            class="mt-1 text-sm text-ios-orange"
+            role="status"
+          >
+            {{
+              t("waitingList.overLargestTable", {
+                count: largestTable,
+              })
+            }}
+          </p>
         </div>
         <div>
           <label class="label" for="waiting-notes">{{
@@ -324,11 +346,7 @@
         </div>
       </div>
       <template #footer>
-        <button
-          type="button"
-          class="btn-secondary"
-          @click="showAddDialog = false"
-        >
+        <button type="button" class="btn-secondary" @click="closeAddDialog">
           {{ t("common.cancel") }}
         </button>
         <button type="submit" class="btn-primary" :disabled="submitting">
@@ -412,16 +430,25 @@ import { useI18n } from "@/i18n";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useAuthStore } from "@/stores/auth";
 import { api, unwrapApiData } from "@/services/api";
-import { WaitingListService } from "@/services/waitingListService";
+import {
+  WaitingListService,
+  type BatchCallResult,
+} from "@/services/waitingListService";
+import { markErrorHandled } from "@/utils/errorHandler";
+import { useDiscardGuard } from "@/components/menu/discardGuard";
 import { notifySeatingChanged } from "./seatingEvents";
 import { useWebSocketService } from "@/services/websocketService";
 import { useRowWrites } from "@/composables/useRowWrites";
 import { format } from "date-fns";
-import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
+import {
+  parseUserFacingError,
+  resolveUserFacingError,
+} from "@makanmasak/shared/utils/user-facing-error";
 import {
   RealtimeEventType,
   WaitingStatus,
   type WaitingListEntry,
+  type WaitingListResponse,
   type JoinWaitingListRequest,
   type QueueStatus,
 } from "@makanmasak/shared-types";
@@ -643,14 +670,30 @@ async function addToQueue() {
       notes: form.notes,
     };
 
-    await WaitingListService.joinWaitingList(request);
+    const response = await WaitingListService.joinWaitingList(request);
+    const joined = response?.data as WaitingListResponse | undefined;
+    // The same phone already holds a ticket: nothing was added.
+    if (joined?.alreadyJoined) {
+      toast.warning(
+        t("waitingList.alreadyJoined", {
+          number: formatQueueNumber(joined),
+          name: joined.customerName,
+          count: joined.partySize,
+        }),
+      );
+      return;
+    }
     toast.success(t("waitingList.addSuccess"));
     showAddDialog.value = false;
     resetForm();
-    await loadWaitingList();
-    await loadQueueStatus();
+    scheduleRealtimeRefresh();
   } catch (error: unknown) {
     console.error("Add to queue error:", error);
+    if (parseUserFacingError(error).code === "INVALID_PHONE_FORMAT") {
+      phoneError.value = true;
+      markErrorHandled(error);
+      return;
+    }
     toast.error(
       resolveUserFacingError(error, t, { fallbackKey: "waitingList.addError" })
         .message,
@@ -658,6 +701,40 @@ async function addToQueue() {
   } finally {
     submitting.value = false;
   }
+}
+
+// Only for the warning on the add form, so a failure just leaves it out.
+const largestTable = ref(0);
+const phoneError = ref(false);
+const confirmDiscard = useDiscardGuard();
+
+async function openAddDialog() {
+  showAddDialog.value = true;
+  phoneError.value = false;
+  try {
+    const response = await api.get("/tables", {
+      restaurantId: restaurantId.value,
+      limit: 100,
+    });
+    largestTable.value = Math.max(
+      0,
+      ...unwrapApiData<Array<{ capacity?: number; isActive?: boolean }>>(
+        response,
+      )
+        .filter((table) => table.isActive !== false)
+        .map((table) => Number(table.capacity) || 0),
+    );
+  } catch (error) {
+    markErrorHandled(error);
+    largestTable.value = 0;
+  }
+}
+
+async function closeAddDialog() {
+  const dirty = Boolean(form.customerName || form.customerPhone || form.notes);
+  if (!(await confirmDiscard(dirty))) return;
+  showAddDialog.value = false;
+  resetForm();
 }
 
 /**
@@ -678,7 +755,7 @@ async function openCallDialog(entry: WaitingListEntry) {
       return;
     availableTables.value = unwrapApiData<AvailableTable[]>(response);
     if (!availableTables.value.length) {
-      toast.warning(t("waitingList.availableTablesCount", { count: 0 }));
+      toast.warning(t("waitingList.noTableFor", { count: entry.partySize }));
       return;
     }
     showCallDialog.value = true;
@@ -703,12 +780,17 @@ async function confirmCall() {
   try {
     const id = selectedEntry.value!.id;
     const tableId = callForm.tableId;
-    await track(() => WaitingListService.callWaiting(id, { tableId }));
+    const response = await track(() =>
+      WaitingListService.callWaiting(id, { tableId }),
+    );
 
+    patchRow(id, {
+      status: WaitingStatus.CALLED,
+      ...(response?.data as Partial<WaitingListEntry> | undefined),
+    });
     toast.success(t("waitingList.callSuccess"));
     showCallDialog.value = false;
-    await loadWaitingList();
-    await loadQueueStatus();
+    scheduleRealtimeRefresh();
   } catch (error: unknown) {
     console.error("Call waiting error:", error);
     toast.error(
@@ -726,10 +808,11 @@ async function confirmCall() {
 async function batchCallNext() {
   batchCalling.value = true;
   try {
-    await track(() => WaitingListService.batchCall(restaurantId.value, 1));
-    toast.success(t("waitingList.callSuccess"));
-    await loadWaitingList();
-    await loadQueueStatus();
+    const response = await track(() =>
+      WaitingListService.batchCall(restaurantId.value, 1),
+    );
+    reportBatchCall((response?.data as BatchCallResult[] | undefined) ?? []);
+    scheduleRealtimeRefresh();
   } catch (error: unknown) {
     console.error("Batch call error:", error);
     toast.error(
@@ -741,12 +824,40 @@ async function batchCallNext() {
   }
 }
 
+/** The server answers 200 even when it could call nobody. */
+function reportBatchCall(results: BatchCallResult[]) {
+  const why = (result: BatchCallResult) =>
+    result.reason === "NO_TABLE"
+      ? t("waitingList.noTableFor", { count: result.partySize ?? 0 })
+      : t("waitingList.callError");
+  const called = results.filter((result) => result.success);
+  const skipped = results.filter((result) => !result.success);
+  if (!called.length) {
+    // The head of the queue speaks for it: listing everyone would not help.
+    toast.warning(skipped[0] ? why(skipped[0]) : t("waitingList.noQueue"));
+    return;
+  }
+  for (const { id, tableNumber } of called) {
+    patchRow(id, {
+      status: WaitingStatus.CALLED,
+      ...(tableNumber && { table: { number: tableNumber } }),
+    } as Partial<WaitingListEntry>);
+  }
+  toast.success(t("waitingList.callSuccess"));
+  if (skipped.length) {
+    const list = skipped
+      .map((result) => `${result.queueDisplay} ${why(result)}`)
+      .join("、");
+    toast.warning(t("waitingList.skipped", { list }));
+  }
+}
+
 /** Applies a finished write to its row, which may then fall outside the filter. */
-function patchStatus(id: string, status: WaitingStatus) {
+function patchRow(id: string, patch: Partial<WaitingListEntry>) {
   const row = waitingList.value.find((entry) => entry.id === id);
   if (!row) return;
-  row.status = status;
-  if (filters.status && filters.status !== status) {
+  Object.assign(row, patch);
+  if (filters.status && filters.status !== row.status) {
     waitingList.value = waitingList.value.filter((entry) => entry.id !== id);
     pagination.total--;
     // Other pages exist: pull the next rows up behind the ones shown.
@@ -770,9 +881,9 @@ async function transition(
 ) {
   try {
     await track(request);
-    patchStatus(id, status);
+    patchRow(id, { status });
     toast.success(t(successKey));
-    void loadQueueStatus();
+    scheduleRealtimeRefresh();
   } catch (error: unknown) {
     console.error("Waiting list action error:", error);
     toast.error(
@@ -890,14 +1001,18 @@ function resetForm() {
   form.notes = "";
 }
 
-/**
- * Format queue number
- */
+/** A005: each party size has its own sequence, so the letter is the ticket. */
 function formatQueueNumber(entry: WaitingListEntry): string {
   return entry.queueNumber
-    ? `#${entry.queueNumber}`
+    ? (entry as Partial<WaitingListResponse>).queueDisplay ||
+        `${entry.queueLetter ?? ""}${entry.queueNumber}`
     : `#${entry.id.slice(0, 6)}`;
 }
+
+const heldTable = (entry: WaitingListEntry) =>
+  entry.status === "called" || entry.status === "confirmed"
+    ? ((entry as { table?: { number?: string | null } }).table?.number ?? "")
+    : "";
 
 /**
  * Format time
