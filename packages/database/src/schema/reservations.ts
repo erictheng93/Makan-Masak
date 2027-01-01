@@ -39,6 +39,7 @@ export const reservations = sqliteTable(
     customerName: text("customer_name").notNull(),
     customerPhone: text("customer_phone").notNull(),
     customerEmail: text("customer_email"),
+    slotClaimed: integer("slot_claimed").notNull().default(1),
     partySize: integer("party_size").notNull(),
     reservationDate: text("reservation_date").notNull(), // YYYY-MM-DD
     reservationTime: text("reservation_time").notNull(), // HH:MM

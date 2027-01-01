@@ -750,6 +750,30 @@ describe("useMenuManagement", () => {
       expect(toastMocks.error).toHaveBeenCalled();
     });
 
+    it.each([
+      ["Too small: expected string", "menu.errors.invalidFieldValue"],
+      [
+        "Too big: expected string to have <=100 characters",
+        "menu.errors.itemNameTooLong",
+      ],
+    ])(
+      "localizes the dish name and its validation error (%s)",
+      async (message, key) => {
+        apiMocks.post.mockRejectedValueOnce(
+          buildApiError({
+            code: "VALIDATION_ERROR",
+            message: "Validation failed",
+            details: [{ field: "name", message }],
+          }),
+        );
+        const { saveMenuItem } = useMenuManagement();
+        await expect(saveMenuItem(buildItemForm())).resolves.toBe("failed");
+        expect(toastMocks.error).toHaveBeenCalledWith(
+          `menu.form.itemName: ${key}`,
+        );
+      },
+    );
+
     it("localizes price-higher-than-originalPrice validation errors", async () => {
       apiMocks.post.mockRejectedValueOnce(
         buildApiError({

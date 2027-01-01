@@ -977,10 +977,8 @@ const manageSeats = (table: TableViewModel) => {
   });
 };
 
-let openedStatus: TableStatus = "available";
 const editTable = (table: TableViewModel) => {
-  editingTable.value = table;
-  openedStatus = table.status;
+  editingTable.value = { ...table };
   tableForm.value = {
     ...table,
     qrMode: table.qrMode || "table",
@@ -1161,7 +1159,7 @@ const saveTable = async () => {
         location: trimmedLocation || null,
         // Guests may have sat down since this form opened: an untouched
         // status must not free their table.
-        ...(tableForm.value.status !== openedStatus && {
+        ...(tableForm.value.status !== editingTable.value.status && {
           isActive,
           isOccupied,
         }),

@@ -338,35 +338,61 @@ test.describe("排班管理 (real API)", () => {
     test.setTimeout(180_000);
     await requireStack();
 
-    const { login } = await getOwnerContext();
-    await installAdminSession(page, login);
-
-    // Any API call will do as the settle signal here: the scheduling tab is a
-    // child route of the employee page, so which request lands first depends on
-    // which tab the shell mounts.
-    await gotoAdmin(page, "/dashboard/employees/scheduling", {
-      expectApi: "/api/v1/",
-    });
-    await assertAuthenticated(page);
-
-    await expect(page.getByTestId("nav-prev")).toBeVisible();
-    await expect(page.getByTestId("nav-next")).toBeVisible();
-
-    // #314: SchedulingView existed and the router never referenced it, so shift
-    // swaps and the roster list were unreachable. It is routed now *and*
-    // linked — the click is what proves the second half, which a URL-driven
-    // test would miss.
-    const advanced = page.getByTestId("advanced-scheduling-link");
-    await expect(
-      advanced,
-      "advanced scheduling must be reachable by a click, not just by URL (#314)",
-    ).toBeVisible();
-    await advanced.click();
-    await expect(page).toHaveURL(
-      /\/dashboard\/employees\/scheduling\/advanced$/,
+    const { login, token, restaurantId } = await getOwnerContext();
+    // The calendar only shows for a shop with a live template; deleted ones no
+    // longer count, so this cannot lean on what another spec left behind.
+    const template = await apiRequest<{ id?: number }>(
+      `/api/v1/scheduling/${restaurantId}/templates`,
+      {
+        token,
+        method: "POST",
+        body: {
+          name: `E2E Roster ${suffix()}`,
+          startTime: "09:00",
+          endTime: "17:00",
+          durationMinutes: 480,
+        },
+      },
+    );
+    expect(template.ok, `template fixture returned ${template.status}`).toBe(
+      true,
     );
 
-    await assertNoOverlayError(page);
+    try {
+      await installAdminSession(page, login);
+
+      // Any API call will do as the settle signal here: the scheduling tab is a
+      // child route of the employee page, so which request lands first depends on
+      // which tab the shell mounts.
+      await gotoAdmin(page, "/dashboard/employees/scheduling", {
+        expectApi: "/api/v1/",
+      });
+      await assertAuthenticated(page);
+
+      await expect(page.getByTestId("nav-prev")).toBeVisible();
+      await expect(page.getByTestId("nav-next")).toBeVisible();
+
+      // #314: SchedulingView existed and the router never referenced it, so shift
+      // swaps and the roster list were unreachable. It is routed now *and*
+      // linked — the click is what proves the second half, which a URL-driven
+      // test would miss.
+      const advanced = page.getByTestId("advanced-scheduling-link");
+      await expect(
+        advanced,
+        "advanced scheduling must be reachable by a click, not just by URL (#314)",
+      ).toBeVisible();
+      await advanced.click();
+      await expect(page).toHaveURL(
+        /\/dashboard\/employees\/scheduling\/advanced$/,
+      );
+
+      await assertNoOverlayError(page);
+    } finally {
+      await apiCleanup(
+        `/api/v1/scheduling/templates/${template.body.data?.id}`,
+        token,
+      );
+    }
   });
 });
 

@@ -369,6 +369,7 @@ const jaJP: Messages = {
       saveFailed: "Operation failed",
       priceExceedsOriginal: "販売価格は元の価格より高く設定できません",
       validationFailed: "入力内容に誤りがあります。確認して再試行してください",
+      itemNameTooLong: "100文字以内で入力してください",
       invalidFieldValue: "無効な値です",
       deleteFailed: "Delete failed",
       reorderFailed: "Reorder failed",

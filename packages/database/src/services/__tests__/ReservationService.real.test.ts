@@ -953,6 +953,72 @@ describe("ReservationService capacity accounting — real D1", () => {
     );
   });
 
+  it.each(["cancelReservation", "markNoShow"] as const)(
+    "keeps the original party's seats on %s of an uncounted staff booking",
+    async (action) => {
+      await seedTable(testDb, 10, { capacity: 6 });
+      await seedTable(testDb, 11, { capacity: 6 });
+      await seedSlot(testDb, "full", { maxCapacity: 5 });
+      const booking = {
+        restaurantId: RESTAURANT_ID,
+        customerName: "王小明",
+        customerPhone: "0912345678",
+        partySize: 5,
+        reservationDate: FUTURE_RESERVATION_DATE,
+        reservationTime: "18:30",
+        durationMinutes: 90,
+      };
+      await service.createReservation(booking);
+      const extra = await service.createReservation(booking, {
+        bypassSlotCheck: true,
+      });
+      await service[action](extra.id);
+      expect(await readSlot(testDb, "full")).toEqual({
+        current_reservations: 1,
+        current_capacity: 5,
+      });
+    },
+  );
+
+  it("only moves a claim once a staff booking has acquired one", async () => {
+    await seedTable(testDb, 10);
+    const extra = await service.createReservation(
+      {
+        restaurantId: RESTAURANT_ID,
+        customerName: "王小明",
+        customerPhone: "0912345678",
+        partySize: 3,
+        reservationDate: FUTURE_RESERVATION_DATE,
+        reservationTime: "18:30",
+        durationMinutes: 90,
+      },
+      { bypassSlotCheck: true },
+    );
+    await seedSlot(testDb, "late", {
+      currentReservations: 1,
+      currentCapacity: 5,
+    });
+    await seedSlot(testDb, "new", { timeSlot: "20:30" });
+    await service.updateReservation(extra.id, { partySize: 2 });
+    expect(await readSlot(testDb, "late")).toMatchObject({
+      current_capacity: 5,
+    });
+    await service.updateReservation(extra.id, { reservationTime: "20:30" });
+    expect(await readSlot(testDb, "late")).toEqual({
+      current_reservations: 1,
+      current_capacity: 5,
+    });
+    expect(await readSlot(testDb, "new")).toEqual({
+      current_reservations: 1,
+      current_capacity: 2,
+    });
+    await service.cancelReservation(extra.id);
+    expect(await readSlot(testDb, "new")).toEqual({
+      current_reservations: 0,
+      current_capacity: 0,
+    });
+  });
+
   it("releases slot capacity exactly once when a cancellation is replayed", async () => {
     await seedSlot(testDb, "slot-replay", {
       currentReservations: 2,

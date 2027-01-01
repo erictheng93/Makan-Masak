@@ -365,6 +365,7 @@ const zhTWCore = {
       saveFailed: "操作失敗",
       priceExceedsOriginal: "售價不可高於原價",
       validationFailed: "欄位格式不正確，請檢查後重試",
+      itemNameTooLong: "最多可輸入 100 個字",
       invalidFieldValue: "欄位數值無效",
       deleteFailed: "刪除失敗",
       reorderFailed: "排序更新失敗",

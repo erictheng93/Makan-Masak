@@ -362,6 +362,7 @@ const zhCN: Messages = {
       saveFailed: "操作失败",
       priceExceedsOriginal: "售价不可高于原价",
       validationFailed: "字段格式不正确，请检查后重试",
+      itemNameTooLong: "最多可输入 100 个字",
       invalidFieldValue: "字段数值无效",
       deleteFailed: "删除失败",
       reorderFailed: "排序更新失败",

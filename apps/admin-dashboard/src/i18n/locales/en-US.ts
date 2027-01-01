@@ -374,6 +374,7 @@ const enUS: Messages = {
       saveFailed: "Operation failed",
       priceExceedsOriginal: "Price cannot be higher than original price",
       validationFailed: "Some fields are invalid. Please review and try again.",
+      itemNameTooLong: "Use 100 characters or fewer",
       invalidFieldValue: "Invalid value",
       deleteFailed: "Delete failed",
       reorderFailed: "Reorder failed",
