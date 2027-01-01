@@ -8,6 +8,8 @@ import {
   inArray,
   isNull,
   lte,
+  notInArray,
+  sql,
   type SQL,
 } from "drizzle-orm";
 import {
@@ -896,6 +898,12 @@ app.post("/:id/voucher", optionalCanonicalCustomerAuthMiddleware, async (c) => {
       "MARKET_CHECKOUT_ALREADY_PAID",
     );
   }
+  if (session.payment?.status === "pending") {
+    throw conflict(
+      "Cannot modify vouchers while payment is in progress",
+      "MARKET_CHECKOUT_PAYMENT_PENDING",
+    );
+  }
 
   const body = await c.req.json();
   const parsed = applyVoucherSchema.safeParse(body);
@@ -1016,6 +1024,12 @@ app.delete(
       throw badRequest(
         "This checkout is already paid",
         "MARKET_CHECKOUT_ALREADY_PAID",
+      );
+    }
+    if (session.payment?.status === "pending") {
+      throw conflict(
+        "Cannot modify vouchers while payment is in progress",
+        "MARKET_CHECKOUT_PAYMENT_PENDING",
       );
     }
 
@@ -3231,7 +3245,15 @@ async function updatePersistedMarketCheckoutVoucher(
       appliedVoucher: serializeAppliedVoucher(session.appliedVoucher),
       updatedAt: new Date(),
     })
-    .where(eq(marketCheckoutSessions.id, session.id));
+    .where(
+      and(
+        eq(marketCheckoutSessions.id, session.id),
+        notInArray(
+          sql`COALESCE(${marketCheckoutSessions.paymentStatus}, 'unpaid')`,
+          ["pending", "paid"],
+        ),
+      ),
+    );
 }
 
 /**

@@ -471,6 +471,10 @@ export class MarketCheckoutPOSPaymentService {
             marketCheckoutId: input.checkoutId,
             registerId: input.registerId,
             shiftId: input.shiftId,
+            pos: {
+              registerId: input.registerId,
+              shiftId: input.shiftId,
+            },
           },
           createdAt: timestamp,
           updatedAt: timestamp,

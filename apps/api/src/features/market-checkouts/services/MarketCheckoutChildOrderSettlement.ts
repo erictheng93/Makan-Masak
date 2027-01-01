@@ -114,7 +114,10 @@ export interface SettleMarketCheckoutChildOrdersPaidInput {
 export interface MarketCheckoutChildSettlementResult {
   settled: number;
   /** Set when nothing was written; `settled` is then 0. */
-  skippedReason?: "no_child_orders" | "allocation_total_mismatch";
+  skippedReason?:
+    | "no_child_orders"
+    | "allocation_total_mismatch"
+    | "all_child_orders_cancelled";
 }
 
 /**
@@ -168,7 +171,28 @@ export async function settleMarketCheckoutChildOrdersPaid(
   const timestamp = sql`${nowMs}`;
   const statements: Array<BatchItem<"sqlite">> = [];
 
+  // Check current child order statuses so a stall order cancelled while
+  // payment was in-flight is never marked paid.
+  const orderIds = allocations.map((a) => a.orderId);
+  const currentStatuses = await db
+    .select({ id: orders.id, status: orders.status })
+    .from(orders)
+    .where(inArray(orders.id, orderIds));
+  const cancelledOrderIds = new Set(
+    currentStatuses
+      .filter((row) => row.status === "cancelled")
+      .map((row) => row.id),
+  );
+
   for (const allocation of allocations) {
+    if (cancelledOrderIds.has(allocation.orderId)) {
+      console.error("marketCheckout.childSettlement.cancelledChildOrder", {
+        checkoutId: input.checkoutId,
+        orderId: allocation.orderId,
+        amountCents: allocation.amountCents,
+      });
+      continue;
+    }
     const transactionId = marketCheckoutChildPaymentId(
       input.checkoutId,
       allocation.orderId,
@@ -212,6 +236,8 @@ export async function settleMarketCheckoutChildOrdersPaid(
         .where(
           and(
             eq(orders.id, allocation.orderId),
+            // A stall order cancelled mid-payment must never be marked paid.
+            ne(orders.status, "cancelled"),
             // A redelivered webhook must not resurrect an order that has since
             // been refunded.
             notInArray(
@@ -226,6 +252,10 @@ export async function settleMarketCheckoutChildOrdersPaid(
           ),
         ),
     );
+  }
+
+  if (statements.length === 0) {
+    return { settled: 0, skippedReason: "all_child_orders_cancelled" };
   }
 
   await db.batch(statements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);

@@ -308,6 +308,13 @@ describe("CreditTopupService", () => {
               paidAtMs: new Date("2026-06-07T00:01:00.000Z"),
             }),
           ],
+          [
+            intent({
+              status: "paid",
+              ledgerEntryId: "ledger-retry",
+              paidAtMs: new Date("2026-06-07T00:02:00.000Z"),
+            }),
+          ],
         ],
       },
     });
@@ -385,6 +392,28 @@ describe("CreditTopupService", () => {
     ).resolves.toMatchObject({
       credited: false,
       alreadyProcessed: true,
+    });
+
+    // A previously failed intent that succeeds on a provider retry must credit
+    // the wallet so verified money collected is never dropped.
+    mockSelectResults({
+      creditTopupIntents: [[intent({ status: "failed" })]],
+    });
+    fakeCreditService.topup.mockResolvedValueOnce({
+      ledgerEntryId: "ledger-retry",
+      balanceAfterCents: 4000,
+    });
+    await expect(
+      service.confirmIntent({
+        intentId: "intent-1",
+        status: "paid",
+        paidAmountCents: 1500,
+        paidCurrency: "TWD",
+      }),
+    ).resolves.toMatchObject({
+      credited: true,
+      alreadyProcessed: false,
+      balanceAfterCents: 4000,
     });
   });
 
