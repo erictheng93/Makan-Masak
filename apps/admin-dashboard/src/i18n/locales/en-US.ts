@@ -440,6 +440,8 @@ const enUS: Messages = {
     },
   },
   orders: {
+    partiallyRefunded: "Partially refunded",
+    cancelledNotice: "Order {number} cancelled",
     stats: {
       pending: "Pending",
       preparing: "In progress",
@@ -650,9 +652,17 @@ const enUS: Messages = {
       qrGenerateFailed: "Failed to generate QR codes, please try again",
       deleteSuccess: "Table deleted successfully",
       deleteFailed: "Failed to delete table",
+      numberTaken: "That table number is already in use.",
+      statusChanged: "Table {number} updated",
     },
   },
   scheduling: {
+    scheduleConflict: "Cannot schedule: {reasons}",
+    conflictReason: {
+      overlapping_shifts: "overlapping shift",
+      insufficient_rest: "less than 11 hours of rest after the previous shift",
+      leave_conflict: "approved leave on that day",
+    },
     title: "Employee Scheduling",
     calendar: "Calendar View",
     calendarView: {
@@ -805,7 +815,6 @@ const enUS: Messages = {
       colorLabel: "Color Tag",
       description: "Description",
       descriptionPlaceholder: "Shift description...",
-      isActive: "Enable this shift template",
       shiftType: "Shift Type",
       includeBreak: "Include break time",
       breakStart: "Break Start",
@@ -889,6 +898,9 @@ const enUS: Messages = {
     },
   },
   swapRequests: {
+    replacement: "Replacement employee",
+    selectReplacement: "Choose who takes the shift",
+    invalidReplacement: "This employee cannot take the shift",
     title: "Swap Request Management",
     create: "Request Swap",
     approve: "Approve",
@@ -1244,6 +1256,22 @@ const enUS: Messages = {
     cancelAction: "Cancel",
     cancelTitle: "Cancel Reservation",
     confirmTitle: "Confirm Reservation",
+    tableNumber: "Table",
+    noShow: "No-show",
+    complete: "Complete",
+    noShowTitle: "Mark as no-show",
+    noShowPrompt:
+      "Did this guest not turn up? The held table is freed and this cannot be undone.",
+    noShowSuccess: "Marked as no-show",
+    noShowError: "Could not mark as no-show",
+    completeSuccess: "Reservation completed",
+    completeError: "Could not complete the reservation",
+    reason: {
+      timePast: "That time has passed. Pick a later one.",
+      slotClosed: "Bookings are closed for that time.",
+      slotFull: "That time is fully booked.",
+      noTable: "No free table seats that party at that time.",
+    },
   },
   waitingList: {
     emptyHint: "Guests who take a number, or are added by staff, appear here.",
@@ -1338,6 +1366,13 @@ const enUS: Messages = {
     expireAction: "Expire",
     expireTitle: "Expire Waiting List",
     cancelTitle: "Cancel Waiting List",
+    invalidPhone: "Enter a 10-digit mobile number starting with 09",
+    alreadyJoined:
+      "This phone is already waiting (ticket {number}, {name}, party of {count}). Nothing was added.",
+    noTableFor: "No free table for {count} people",
+    skipped: "Skipped: {list}",
+    overLargestTable:
+      "The largest table seats {count}; this party may not be seated.",
   },
   seating: {
     tableList: "Tables",
@@ -1502,6 +1537,20 @@ const enUS: Messages = {
         dbQueryTime: "Database Query Time",
       },
       recommendations: {
+        apiSlow:
+          "The average API response time is high. Consider optimizing it.",
+        apiErrorRate:
+          "The API error rate is high. Check the error logs and fix common issues.",
+        dbSlow: "Database queries are slow. Optimize them or add indexes.",
+        dbSlowShare:
+          "Many queries are slow. Review and optimize the database queries.",
+        cacheHitRate:
+          "The cache hit rate is low. Review the cache strategy and TTL settings.",
+        cacheSize: "The cache is large. Set up cache cleanup.",
+        criticalErrors:
+          "There are critical errors. Fix them first and set up monitoring alerts.",
+        healthy:
+          "The system is performing well. Keep up the current monitoring and maintenance.",
         title: "Optimization Recommendations",
         loading: "Loading performance report...",
       },
@@ -1511,6 +1560,22 @@ const enUS: Messages = {
       last15Minutes: "Last15 Minutes",
     },
     errors: {
+      types: {
+        api_error: "API error",
+        api_exception: "API exception",
+        slow_request: "Slow response",
+        uptime_check_failed: "Uptime check failed",
+        database_error: "Database error",
+        cache_performance: "Cache performance",
+        health_check: "Health check failed",
+        memory_leak: "High memory usage",
+        cpu_intensive: "High CPU usage",
+        auth_error: "Authentication error",
+        validation_error: "Validation error",
+        timeout_error: "Timeout",
+        network_error: "Network error",
+        unknown_error: "Unknown error",
+      },
       title: "Error Analysis",
       statistics: "Error Type Statistics",
       details: "Error Details",
@@ -2093,6 +2158,7 @@ const enUS: Messages = {
       from: "From",
       to: "To",
       reset: "Clear filters",
+      invalidRange: "The end date is before the start date.",
     },
     card: {
       guest: "Guest",
@@ -2143,6 +2209,7 @@ const enUS: Messages = {
         "Reach customers who follow this shop's market but not the shop itself (they can opt out).",
       submit: "Review and send",
       sending: "Sending…",
+      urlInvalid: "The link must start with https:// or /",
     },
     quota: {
       remaining: "{remaining} of {limit} left today",
@@ -2165,6 +2232,8 @@ const enUS: Messages = {
       failed: "Failed",
       skipped: "Skipped",
       note: "People reached counts people; delivered, failed and skipped count devices — one person with two phones counts twice. Skipped is usually a customer's quiet hours.",
+      noAudience:
+        "No customer can receive pushes yet, so this message reached no one.",
     },
     history: {
       heading: "Send history",
@@ -2537,6 +2606,8 @@ const enUS: Messages = {
     clearSearch: "Clear search",
   },
   auth: {
+    sessionExpired:
+      "Your session expired, so sign in again. Anything not saved has to be typed again.",
     oauth: {
       divider: "Or sign in with",
       google: "Sign in with Google",
@@ -3014,6 +3085,8 @@ const enUS: Messages = {
         "{amount} was paid for this booking and will be refunded. Credits return to the customer's card; hand cash back to the customer yourself.",
       cancelRefundFailed:
         'The booking is cancelled, but the credits were not returned. Use "Retry refund" to try again.',
+      cancelConfirm: "Cancel this booking? This cannot be undone.",
+      noShowConfirm: "Mark as no-show? This cannot be undone.",
     },
     showAll: "Show all dates and statuses",
   },
@@ -3149,6 +3222,8 @@ const enUS: Messages = {
   },
   leaves: {
     manage: {
+      typeCreated: "Leave type added",
+      typeDeleted: "Leave type deleted",
       types: "Leave types",
       apply: "Request leave",
       retry: "Retry",
@@ -3170,7 +3245,7 @@ const enUS: Messages = {
       accrualAmount: "Days granted",
       requiresApproval: "Requires approval",
       save: "Save",
-      deleteConfirm: "Delete this leave type?",
+      deleteConfirm: 'Delete the leave type "{name}"?',
       createFailed: "Could not add the leave type",
       deleteFailed: "Could not delete the leave type",
     },
@@ -3239,6 +3314,8 @@ const enUS: Messages = {
       noticeTag: "notice",
     },
     messages: {
+      approveSuccess: "Leave request approved",
+      rejectSuccess: "Leave request rejected",
       loadFailed: "Loading the leave data failed.",
       initFailed: "Initializing the leave data failed.",
       submitSuccess: "Leave request submitted successfully!",
@@ -3272,6 +3349,27 @@ const enUS: Messages = {
     },
   },
   cashier: {
+    pendingRefunds: {
+      title: "Refunds awaiting approval",
+      approve: "Approve",
+      reject: "Reject",
+      confirmApprove:
+        "Approve the {amount} ({method}) refund for order {number}? This cannot be undone.",
+      confirmApproveClosed:
+        "Approve the {amount} ({method}) refund for order {number}? The shift that requested it has ended, so the cash comes out of the current shift on {register}.",
+      needsShift:
+        "This cash comes out of {register}. Open a shift there first, then approve.",
+      confirmReject:
+        "Reject the {amount} ({method}) refund for order {number}?",
+      approved: "Refund approved",
+      rejected: "Refund rejected",
+      failed: "Could not decide the refund. Refresh and try again.",
+    },
+    chooseRegister: "Choose register",
+    chooseRegisterHint:
+      "Several registers have an open shift. Choose one first.",
+    removeDiscount: "Remove discount",
+    receiptPrinted: "Receipt sent to print",
     title: "Cashier",
     subtitle: "Process order payments and refunds",
     shift: "Current Shift",
@@ -3433,6 +3531,14 @@ const enUS: Messages = {
     countedCash: "Cash counted",
   },
   settings: {
+    validation: {
+      required: "Fill in this field.",
+      nonNegative: "Enter a number of 0 or more.",
+      currencyStep: "The amount must be a multiple of {step}.",
+      positiveInteger: "Enter a whole number of 1 or more.",
+      percent: "Enter a number from 0 to 100.",
+      displayOrder: "Enter a whole number from 0 to 1000.",
+    },
     bookingSlots: {
       title: "Booking capacity",
       subtitle:
@@ -3902,7 +4008,7 @@ const enUS: Messages = {
     },
     confirms: {
       resetDefaults:
-        "Are you sure you want to reset all settings to defaults? This cannot be undone.",
+        "Reset console preferences to defaults? This resets the interface language, auto sign-out, preparation-time reminder and default preparation time, order retention, table settings, notifications and security. Restaurant details, business hours, currency, time zone, tax, fees and ordering options are not changed. It applies after you save.",
       resetDefaultsTitle: "Reset to Defaults",
       resetDefaultsAction: "Reset",
       regenerateQR:
@@ -4028,14 +4134,20 @@ const enUS: Messages = {
       shareCodeGenerated: "New share code generated: {shareCode}",
       splitBillInDev: "Split bill is under development..",
       exportInDev: "Export report is under development..",
+      exported: "Report exported",
     },
     prompts: {
       enterShareCode: "Enter group share code:",
     },
     whatsappMessage:
       "Let's order together!\nShare code: {shareCode}\nLink: {shareUrl}",
+    finalizeNeedsItems: "No items yet, so the order cannot be finished.",
+    generateShareCodeConfirm:
+      "A share code creates a new group order. Continue?",
   },
   serviceView: {
+    claimRoleHint:
+      "Only service crew can claim deliveries. You can view the waiting orders here.",
     title: "Service Station",
     refresh: "Refresh",
     readyForDelivery: "Ready for Delivery",
@@ -4073,6 +4185,14 @@ const enUS: Messages = {
     actionFailed: "That did not work. Try again.",
   },
   pos: {
+    cashOutOverTitle: "More than the drawer should hold",
+    cashOutOverMessage:
+      "Paying out {amount} exceeds the expected drawer cash of {expected}. Continue?",
+    registerHasOpenShift:
+      "This register has an open shift. End the shift first.",
+    drawerCountHint:
+      "Records the counted amount only; the drawer balance does not change.",
+    orderNotFound: "Order not found. Check the order number.",
     title: "POS System",
     subtitle: "Complete point-of-sale management system",
     tabs: {
@@ -4157,7 +4277,7 @@ const enUS: Messages = {
     operationType: "Operation Type",
     cashIn: "Cash In",
     cashOut: "Cash Out",
-    drawerCount: "Drawer Count",
+    drawerCount: "Drawer count record",
     refund: "Refund",
     description: "Description",
     descriptionPlaceholder: "Enter description",
@@ -4176,12 +4296,13 @@ const enUS: Messages = {
       maintenance: "Maintenance",
     },
     transactionType: {
+      closing: "Closing count",
       opening: "Shift opened",
       sale: "Sale Payment",
       refund: "Refund",
       cashIn: "Cash In",
       cashOut: "Cash Out",
-      drawerCount: "Drawer Count",
+      drawerCount: "Drawer count record",
     },
     alerts: {
       paymentSuccess: "Payment processed successfully",
@@ -4464,6 +4585,7 @@ const enUS: Messages = {
         "Employees you remove appear here and can be restored at any time.",
     },
     modal: {
+      fullNameRequired: "Enter the full name",
       hourlyRateLabel: "Hourly wage ({symbol}, optional)",
       hourlyRateHint:
         "Used for labor cost in the P&L; leave blank to use the shift template's rate.",
@@ -4528,6 +4650,7 @@ const enUS: Messages = {
       createdSignIn: "Employee created. They sign in at {url}",
     },
     errors: {
+      usernameTaken: "This username is already taken",
       hourlyRatePrecision:
         "The hourly wage does not fit this currency's smallest unit.",
       saveFailed: "Save failed",
@@ -5087,6 +5210,7 @@ const enUS: Messages = {
       regenerateTitle: "Regenerate Table Detail",
       switchModeTitle: "Switch Mode Table Detail",
     },
+    title: "Table details",
   },
   seatManagement: {
     title: "Seat Management",
@@ -5141,6 +5265,9 @@ const enUS: Messages = {
         "Are you sure you want to regenerate QR codes for all seats?",
       regenerateAllSuccess: "All QR codes regenerated",
       printFailed: "Failed to prepare seat QR codes for printing",
+      numberTaken: "This table already has that seat number.",
+      updateSuccess: "Seat updated",
+      deleteSuccess: "Seat deleted",
     },
   },
   qrRotation: {
@@ -5254,6 +5381,7 @@ const enUS: Messages = {
     update: "Update",
     createBtn: "Create",
     endBeforeStart: "The end must be after the start.",
+    requiredHint: "Fill in the fields marked *, with a discount above 0.",
   },
   couponDistribute: {
     title: "Distribute coupon",
@@ -5813,7 +5941,7 @@ const enUS: Messages = {
     notesLabel: "Notes (optional)",
     notesPlaceholder: "Enter clock notes...",
     noSchedule: "No schedule today",
-    noScheduleHint: "You have no scheduled shift today",
+    noScheduleHint: "No shift is scheduled for today",
     processing: "Processing...",
     recentRecords: "Recent Clock Records",
     loadError: "Failed to load today's schedule",
@@ -6153,6 +6281,8 @@ const enUS: Messages = {
     bulkImportParsed: "Parsed {count} ingredients ready to import",
     bulkImportParseError: "Failed to parse CSV data",
     bulkImportFailed: "Ingredient import failed",
+    recipeQuantityRequired: "Enter a quantity above 0",
+    bulkImportNumberError: 'Line {line}: "{column}" is not a number',
     recipeSaveFailed: "Failed to save recipe",
     editRecipe: "Edit Recipe",
     addIngredientToRecipe: "Add Ingredient",
@@ -6173,6 +6303,7 @@ const enUS: Messages = {
       saved: "Ingredient saved",
       deleted: "“{name}” deleted",
       imported: "{count} ingredients imported",
+      recipeSaved: "Recipe saved",
       stockAdjusted: "Stock updated",
     },
     saveFailed: "Could not save the ingredient",
@@ -6229,6 +6360,8 @@ const enUS: Messages = {
     loadFailed: "Unable to load forecast data",
     generateFailed: "Unable to generate forecast",
     ingredientLoadFailed: "Unable to load ingredient forecast data",
+    notEnoughData: "There is not enough data to forecast this range.",
+    rangeOrderError: "The start date cannot be after the end date.",
     emptyForecastHistory:
       "No forecast items were generated. Complete more orders to build forecast history.",
     noSupplier: "No Supplier",
@@ -6329,6 +6462,7 @@ const enUS: Messages = {
     infoCachingDesc: "Similar queries are cached to save API costs",
     showKey: "Show",
     hideKey: "Hide",
+    providerTestFailed: "The API key or model is not correct",
   },
   productAnalytics: {
     title: "Product Analytics",
@@ -6337,7 +6471,7 @@ const enUS: Messages = {
     loadError: "Load failed",
     loadFailed: "Unable to load product analytics data",
     noData: "No analytics data",
-    noDataHint: "Select a time range and wait for data to load",
+    noDataHint: "No sales in this period. Try a longer range.",
     trafficDrivers: "Traffic Drivers",
     trafficDriversDesc: "Popular dishes that attract customers",
     bestsellers: "Bestsellers",
