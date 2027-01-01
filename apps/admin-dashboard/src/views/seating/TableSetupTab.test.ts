@@ -396,6 +396,50 @@ describe("TableSetupTab", () => {
     );
   });
 
+  it("sorts numbers naturally and shows the table name", async () => {
+    const wrapper = await mountTab(
+      ["A10", "A2", "A1"].map((number, id) =>
+        buildTable({ id: id + 1, number, name: "窗邊" }),
+      ),
+    );
+    expect(wrapper.findAll("li .font-semibold").map((el) => el.text())).toEqual(
+      ["A1 · 窗邊", "A2 · 窗邊", "A10 · 窗邊"],
+    );
+  });
+
+  it("previews a batch, catches duplicates and resumes from the first failed number", async () => {
+    const wrapper = await mountTab([buildTable({ number: "A09" })]);
+    await wrapper.get('[data-testid="open-create-table"]').trigger("click");
+    const first = wrapper.get<HTMLInputElement>("#table-number");
+    const count = wrapper.get<HTMLInputElement>("#table-count");
+    await first.setValue("A08");
+    await count.setValue(3);
+    expect(wrapper.text()).toContain("A08 – A10");
+    await wrapper.get("form").trigger("submit");
+    expect(api.post).not.toHaveBeenCalled();
+    expect(toastMock.warning).toHaveBeenCalledWith(
+      expect.stringContaining("A09"),
+    );
+    await first.setValue("B08");
+    await wrapper.get("#table-capacity").setValue(6);
+    vi.mocked(api.post)
+      .mockResolvedValue({ data: { success: true } } as never)
+      .mockResolvedValueOnce({ data: { success: true } } as never)
+      .mockRejectedValueOnce(new Error("offline"));
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(first.element.value).toBe("B09");
+    expect(count.element.value).toBe("2");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(vi.mocked(api.post).mock.calls.map(([, body]) => body)).toEqual(
+      ["B08", "B09", "B09", "B10"].map((number) =>
+        expect.objectContaining({ number, capacity: 6 }),
+      ),
+    );
+    expect(wrapper.find("#table-count").exists()).toBe(false);
+  });
+
   it("chunks bulk QR regeneration into batches of 50", async () => {
     const manyTables = Array.from({ length: 55 }, (_, index) =>
       buildTable({ id: index + 1, number: `T${index + 1}` }),

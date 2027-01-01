@@ -3191,6 +3191,10 @@ const viVN: Messages = {
     totalCount: "Tổng cộng {count} bàn",
     listTruncated:
       "Đang hiển thị {limit} bàn đầu tiên; hãy lọc danh sách để quản lý phần còn lại.",
+    batchCount: "Số bàn cần thêm",
+    batchHint:
+      "Để tạo bàn liên tiếp, hãy kết thúc mã bàn bằng chữ số, ví dụ A01.",
+    batchStopped: "Đã thêm {count} bàn. Dừng ở bàn {number}.",
     modeSwitchWarning:
       "Chuyển chế độ sẽ xóa các chỗ ngồi hiện có và làm mất hiệu lực nhãn QR đã in.",
     addTable: "Thêm bàn",

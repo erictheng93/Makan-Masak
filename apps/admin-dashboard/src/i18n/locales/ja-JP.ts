@@ -3198,6 +3198,9 @@ const jaJP: Messages = {
     totalCount: "全{count}卓",
     listTruncated:
       "先頭の{limit}卓を表示しています。残りを管理するには絞り込んでください。",
+    batchCount: "追加する卓数",
+    batchHint: "連番で追加する場合は、A01のように末尾に数字を付けてください。",
+    batchStopped: "{count}卓を追加しました。{number}で停止しました。",
     modeSwitchWarning:
       "モードを切り替えると既存の座席が削除され、印刷済みの座席QRラベルは無効になります。",
     addTable: "テーブル追加",

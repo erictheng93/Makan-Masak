@@ -563,6 +563,10 @@ const enUS: Messages = {
     totalCount: "{count} tables total",
     listTruncated:
       "Showing the first {limit} tables; narrow the list to manage the rest.",
+    batchCount: "Tables to add",
+    batchHint:
+      "For consecutive tables, end the first number with digits, e.g. A01.",
+    batchStopped: "Added {count} tables. Creation stopped at {number}.",
     modeSwitchWarning:
       "Switching modes deletes existing seats and invalidates printed seat QR labels.",
     addTable: "Add Table",

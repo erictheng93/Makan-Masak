@@ -564,6 +564,10 @@ const idID: Messages = {
     totalCount: "Total {count} meja",
     listTruncated:
       "Menampilkan {limit} meja pertama; persempit daftar untuk mengelola sisanya.",
+    batchCount: "Jumlah meja baru",
+    batchHint:
+      "Untuk penomoran berurutan, akhiri nomor meja dengan angka, misalnya A01.",
+    batchStopped: "{count} meja ditambahkan. Berhenti di meja {number}.",
     modeSwitchWarning:
       "Mengganti mode akan menghapus kursi yang ada dan membatalkan label QR kursi yang telah dicetak.",
     addTable: "Tambah Meja",

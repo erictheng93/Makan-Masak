@@ -208,6 +208,11 @@
           <div class="min-w-0 flex-1 basis-40">
             <p class="font-semibold [overflow-wrap:anywhere]">
               {{ table.tableNumber }}
+              <span
+                v-if="table.tableName && table.tableName !== table.tableNumber"
+                class="font-normal"
+                >· {{ table.tableName }}</span
+              >
             </p>
             <p class="text-xs text-ios-secondary">
               {{ table.capacity }} {{ t("tables.people") }}
@@ -308,10 +313,10 @@
       size="lg"
       form
       persistent
-      @close="closeTableModal"
+      @close="!isSavingTable && closeTableModal()"
       @submit="saveTable"
     >
-      <div class="grid gap-4 sm:grid-cols-2">
+      <fieldset :disabled="isSavingTable" class="grid gap-4 sm:grid-cols-2">
         <div>
           <label class="label" for="table-number">
             {{ t("tables.form.tableNumber") }}
@@ -320,11 +325,32 @@
             id="table-number"
             v-model="tableForm.tableNumber"
             data-testid="table-number"
+            maxlength="50"
             type="text"
             required
             autofocus
             class="input"
           />
+        </div>
+        <div v-if="!editingTable">
+          <label class="label" for="table-count">{{
+            t("tables.batchCount")
+          }}</label>
+          <input
+            id="table-count"
+            v-model.number="batchCount"
+            type="number"
+            min="1"
+            :max="MAX_BATCH_TABLES"
+            required
+            class="input"
+          />
+          <p class="mt-1 text-xs text-ios-secondary" role="status">
+            <template v-if="batchCount > 1 && batchNumbers.length">
+              {{ batchNumbers[0] }} – {{ batchNumbers.at(-1) }}
+            </template>
+            <template v-else>{{ t("tables.batchHint") }}</template>
+          </p>
         </div>
         <div>
           <label class="label" for="table-name">{{
@@ -377,23 +403,28 @@
             class="input"
           />
         </div>
-      </div>
-      <div class="mt-6">
-        <QRModeSelector
-          v-model="tableForm.qrMode"
-          v-model:seat-config="tableForm.seatConfig"
-          :max-seat-count="tableForm.capacity"
-          :seat-count-read-only="
-            Boolean(
-              editingTable &&
-              editingTable.qrMode === 'seat' &&
-              tableForm.qrMode === 'seat',
-            )
-          "
-        />
-      </div>
+        <div class="mt-2 sm:col-span-2">
+          <QRModeSelector
+            v-model="tableForm.qrMode"
+            v-model:seat-config="tableForm.seatConfig"
+            :max-seat-count="tableForm.capacity"
+            :seat-count-read-only="
+              Boolean(
+                editingTable &&
+                editingTable.qrMode === 'seat' &&
+                tableForm.qrMode === 'seat',
+              )
+            "
+          />
+        </div>
+      </fieldset>
       <template #footer>
-        <button type="button" class="btn-secondary" @click="closeTableModal">
+        <button
+          type="button"
+          class="btn-secondary"
+          :disabled="isSavingTable"
+          @click="closeTableModal"
+        >
           {{ t("common.cancel") }}
         </button>
         <button
@@ -675,6 +706,30 @@ watch(
   },
 );
 
+const MAX_BATCH_TABLES = 200;
+const batchCount = ref(1);
+const batchNumbers = computed(() => {
+  const first = tableForm.value.tableNumber.trim();
+  const count = batchCount.value;
+  if (count === 1) return [first];
+  const digits = first.match(/\d+$/)?.[0];
+  if (
+    !digits ||
+    !Number.isInteger(count) ||
+    count < 1 ||
+    count > MAX_BATCH_TABLES
+  )
+    return [];
+  const prefix = first.slice(0, -digits.length);
+  return Array.from(
+    { length: count },
+    (_, index) =>
+      prefix +
+      (BigInt(digits) + BigInt(index)).toString().padStart(digits.length, "0"),
+  );
+});
+
+const tableNumberOrder = new Intl.Collator(undefined, { numeric: true });
 const filteredTables = computed(() => {
   const query = searchQuery.value.toLowerCase();
   const status = statusFilter.value;
@@ -698,7 +753,7 @@ const filteredTables = computed(() => {
       }
       return true;
     })
-    .sort((a, b) => a.tableNumber.localeCompare(b.tableNumber));
+    .sort((a, b) => tableNumberOrder.compare(a.tableNumber, b.tableNumber));
 });
 
 const statusOptions = computed(() =>
@@ -1066,6 +1121,7 @@ const closeTableModal = () => {
   showTableModal.value = false;
   editingTable.value = null;
   tableForm.value = defaultTableForm();
+  batchCount.value = 1;
 };
 
 const isSavingTable = ref(false);
@@ -1082,7 +1138,25 @@ const saveTable = async () => {
 
   // Captured before closeTableModal() clears editingTable
   const isEdit = Boolean(editingTable.value);
-  let createdResponse: { data?: { data?: ApiTable } } | undefined;
+  const numbers = batchNumbers.value;
+  const batch = !isEdit && numbers.length > 1;
+  let completed = 0;
+  let created: ApiTable | undefined;
+  if (
+    !isEdit &&
+    (!numbers.length || numbers.some((number) => number.length > 50))
+  ) {
+    toast.warning(t("tables.batchHint"));
+    return;
+  }
+  if (batch) {
+    const existing = new Set(tables.value.map((table) => table.tableNumber));
+    const duplicate = numbers.find((number) => existing.has(number));
+    if (duplicate) {
+      toast.warning(`${duplicate} · ${t("tables.alert.numberTaken")}`);
+      return;
+    }
+  }
 
   try {
     const isExistingSeatMode =
@@ -1128,27 +1202,35 @@ const saveTable = async () => {
       const { id } = editingTable.value;
       await track(() => api.put(`/tables/${id}`, payload));
     } else {
-      createdResponse = await track(() =>
-        api.post("/tables", {
-          restaurantId,
-          number: trimmedNumber,
-          name: trimmedName || undefined,
-          capacity: tableForm.value.capacity,
-          location: trimmedLocation || undefined,
-          isActive,
-          isOccupied,
-          qrMode: tableForm.value.qrMode,
-          seatCount:
-            tableForm.value.qrMode === "seat"
-              ? tableForm.value.seatConfig.count
-              : 0,
-          seatNumberingStyle: tableForm.value.seatConfig.numberingStyle,
-        }),
-      );
+      const details = {
+        restaurantId,
+        name: trimmedName || undefined,
+        capacity: tableForm.value.capacity,
+        location: trimmedLocation || undefined,
+        isActive,
+        isOccupied,
+        qrMode: tableForm.value.qrMode,
+        seatCount:
+          tableForm.value.qrMode === "seat"
+            ? tableForm.value.seatConfig.count
+            : 0,
+        seatNumberingStyle: tableForm.value.seatConfig.numberingStyle,
+      };
+      created = await track(async () => {
+        let last: ApiTable | undefined;
+        for (const number of numbers) {
+          const response = await api.post<ApiTable>("/tables", {
+            ...details,
+            number,
+          });
+          last = response.data?.data;
+          completed++;
+        }
+        return last;
+      });
     }
     closeTableModal();
-    const created = createdResponse?.data?.data;
-    if (created?.id) {
+    if (!batch && created?.id) {
       tables.value = [...tables.value, mapTable(created)];
       tablePagination.value.total += 1;
     } else {
@@ -1162,6 +1244,17 @@ const saveTable = async () => {
   } catch (error) {
     markErrorHandled(error);
     console.error("Failed to save table:", error);
+    if (batch && completed < numbers.length) {
+      tableForm.value.tableNumber = numbers[completed];
+      batchCount.value = numbers.length - completed;
+      await fetchTables();
+      toast.warning(
+        t("tables.batchStopped", {
+          count: completed,
+          number: numbers[completed],
+        }),
+      );
+    }
     // The API answers these with a 409 and a specific code. Showing only
     // "儲存失敗" left the owner retrying forever with no idea that the seat
     // count is managed elsewhere, capacity cannot drop below it, or the table
