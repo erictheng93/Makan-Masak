@@ -154,9 +154,14 @@
               v-if="order.status === 'pending'"
               type="button"
               class="btn-ghost btn-sm -ml-3 mt-1 text-ios-red"
+              :disabled="cancellingIds.has(order.id)"
               @click="cancelOrder(order.id)"
             >
-              {{ t("orderTracking.cancelOrder") }}
+              {{
+                cancellingIds.has(order.id)
+                  ? t("common.loading")
+                  : t("orderTracking.cancelOrder")
+              }}
             </button>
             <OrderReviewSection
               :order-id="order.id"
@@ -247,6 +252,7 @@ const { confirm: confirmModal } = useConfirmModal();
 const toast = useToast();
 
 const orders = ref<Order[]>([]);
+const cancellingIds = ref(new Set<string>());
 const isLoading = ref(false);
 const loadFailed = ref(false);
 const filters = reactive({
@@ -328,12 +334,14 @@ const cancelOrder = async (orderId: string) => {
     message: t("orderHistory.confirmCancelOrder"),
     confirmLabel: t("orderHistory.cancelOrder"),
   });
-  if (!confirmed) return;
+  if (!confirmed || cancellingIds.value.has(orderId)) return;
 
+  cancellingIds.value.add(orderId);
   try {
     await customerOrderApi.cancelOrder(orderId);
     toast.success(t("toast.orderCancelled"));
-    await loadOrders();
+    const row = orders.value.find((order) => order.id === orderId);
+    if (row) row.status = "cancelled";
   } catch (error) {
     console.error("Failed to cancel order:", error);
     toast.error(
@@ -341,6 +349,8 @@ const cancelOrder = async (orderId: string) => {
         ? t("orderAttempt.cancelPaidRequiresStaff")
         : t("toast.cancelOrderFailed"),
     );
+  } finally {
+    cancellingIds.value.delete(orderId);
   }
 };
 

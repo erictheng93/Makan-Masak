@@ -150,6 +150,7 @@
                 order.status === 'pending' ? 'btn-primary' : 'btn-secondary'
               "
               :data-testid="`admin-order-update-${order.id}`"
+              :disabled="rowActions.isPending(order.id)"
               @click="updateOrderStatus(order)"
             >
               {{ getNextStepText(order.status) }}
@@ -159,18 +160,28 @@
               type="button"
               class="btn-secondary flex-1"
               :data-testid="`admin-order-refund-${order.id}`"
+              :disabled="rowActions.isPending(order.id)"
               @click="refundOrder(order)"
             >
-              {{ t("orders.actions.refund") }}
+              {{
+                working[order.id] === "refund"
+                  ? t("common.processing")
+                  : t("orders.actions.refund")
+              }}
             </button>
             <button
               v-if="canCancel(order.status)"
               type="button"
               class="btn-secondary text-ios-red"
               :data-testid="`admin-order-cancel-${order.id}`"
+              :disabled="rowActions.isPending(order.id)"
               @click="cancelOrder(order)"
             >
-              {{ t("orders.actions.cancel") }}
+              {{
+                working[order.id] === "cancel"
+                  ? t("common.processing")
+                  : t("orders.actions.cancel")
+              }}
             </button>
           </div>
         </li>
@@ -238,6 +249,7 @@
                         : 'btn-secondary'
                     "
                     :data-testid="`admin-order-update-${order.id}`"
+                    :disabled="rowActions.isPending(order.id)"
                     @click="updateOrderStatus(order)"
                   >
                     {{ getNextStepText(order.status) }}
@@ -247,18 +259,28 @@
                     type="button"
                     class="btn-secondary btn-sm"
                     :data-testid="`admin-order-refund-${order.id}`"
+                    :disabled="rowActions.isPending(order.id)"
                     @click="refundOrder(order)"
                   >
-                    {{ t("orders.actions.refund") }}
+                    {{
+                      working[order.id] === "refund"
+                        ? t("common.processing")
+                        : t("orders.actions.refund")
+                    }}
                   </button>
                   <button
                     v-if="canCancel(order.status)"
                     type="button"
                     class="btn-ghost btn-sm text-ios-red"
                     :data-testid="`admin-order-cancel-${order.id}`"
+                    :disabled="rowActions.isPending(order.id)"
                     @click="cancelOrder(order)"
                   >
-                    {{ t("orders.actions.cancel") }}
+                    {{
+                      working[order.id] === "cancel"
+                        ? t("common.processing")
+                        : t("orders.actions.cancel")
+                    }}
                   </button>
                 </div>
               </td>
@@ -418,6 +440,7 @@
           type="button"
           class="btn-primary"
           data-testid="admin-order-detail-update"
+          :disabled="rowActions.isPending(selectedOrder.id)"
           @click="updateOrderStatus(selectedOrder)"
         >
           {{ getNextStepText(selectedOrder.status) }}
@@ -441,6 +464,7 @@ import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-err
 import { useAuthStore } from "@/stores/auth";
 import { useCurrency } from "@/composables/useCurrency";
 import { useDateFormatter } from "@/composables/useDateFormatter";
+import { useRowWrites } from "@/composables/useRowWrites";
 import { useOrderStore } from "@/stores/order";
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
 import { useLiveOrderRefresh } from "@/composables/useLiveOrderRefresh";
@@ -506,6 +530,15 @@ const clearFilters = () => {
 };
 const isCompact = useIsCompactViewport();
 const selectedOrder = ref<Order | null>(null);
+// Follow the row across refetches; keep the last one if it leaves the page.
+watch(
+  () => orderStore.orders.find((o) => o.id === selectedOrder.value?.id),
+  (row) => {
+    if (row) selectedOrder.value = row as Order;
+  },
+);
+const rowActions = useRowWrites<string>();
+const working = ref<Record<string, "cancel" | "refund">>({});
 const isLoading = computed(() => orderStore.isLoading || waiting.value);
 const isEditingItems = ref(false);
 
@@ -677,42 +710,47 @@ const canRefund = (order: Order) => {
   );
 };
 
-const refundOrder = async (order: Order) => {
-  if (!order.paymentTransactionId) return;
+const refundOrder = (order: Order) =>
+  rowActions.run(order.id, async () => {
+    if (!order.paymentTransactionId) return;
 
-  // A refund is terminal -- RefundService.processRefund completes it
-  // synchronously and nothing in this UI can reverse it. Every other
-  // money-adjacent action here confirms first.
-  const confirmed = await confirmModal({
-    type: "danger",
-    title: t("orders.actions.refund"),
-    message: t("orders.confirms.refundOrder", {
-      number: getOrderNumber(order),
-    }),
-    confirmLabel: t("orders.confirms.refundOrderConfirm"),
-  });
-  if (!confirmed) return;
-
-  try {
-    await api.post("/payments/refund", {
-      transactionId: order.paymentTransactionId,
-      reason: `Refund requested from order ${getOrderNumber(order)}`,
+    // A refund is terminal -- RefundService.processRefund completes it
+    // synchronously and nothing in this UI can reverse it. Every other
+    // money-adjacent action here confirms first.
+    const confirmed = await confirmModal({
+      type: "danger",
+      title: t("orders.actions.refund"),
+      message: t("orders.confirms.refundOrder", {
+        number: getOrderNumber(order),
+      }),
+      confirmLabel: t("orders.confirms.refundOrderConfirm"),
     });
-    await refreshOrders();
-  } catch (error) {
-    // `error` is the raw AxiosError, whose .message is "Request failed with
-    // status code 404" -- useless to a shop owner. Resolve the server's code
-    // to a translated sentence instead.
-    toast.error(
-      resolveUserFacingError(error, t, {
-        codeKeys: {
-          MARKET_CHECKOUT_REFUND_UNASSIGNED: "orders.refundMarketUnassigned",
-        },
-        fallbackKey: "orders.refundFailed",
-      }).message,
-    );
-  }
-};
+    if (!confirmed) return;
+
+    working.value[order.id] = "refund";
+    try {
+      await api.post("/payments/refund", {
+        transactionId: order.paymentTransactionId,
+        reason: `Refund requested from order ${getOrderNumber(order)}`,
+      });
+      toast.success(t("cashier.alerts.refundRecorded"));
+      await refetchOrdersAndStats();
+    } catch (error) {
+      // `error` is the raw AxiosError, whose .message is "Request failed with
+      // status code 404" -- useless to a shop owner. Resolve the server's code
+      // to a translated sentence instead.
+      toast.error(
+        resolveUserFacingError(error, t, {
+          codeKeys: {
+            MARKET_CHECKOUT_REFUND_UNASSIGNED: "orders.refundMarketUnassigned",
+          },
+          fallbackKey: "orders.refundFailed",
+        }).message,
+      );
+    } finally {
+      delete working.value[order.id];
+    }
+  });
 
 // The stat cards are restaurant-wide and independent of list filters.
 watch(searchQuery, (value, _, onCleanup) => {
@@ -731,10 +769,18 @@ const viewOrderDetails = (order: Order) => {
 const updateOrderStatus = async (order: Order) => {
   const nextStatus = getNextStatus(order.status);
   if (nextStatus) {
-    const success = await orderStore.updateOrderStatus(
-      order.id,
-      nextStatus as OrderStatus,
+    // A dialog whose order left the list has no row for the store to patch.
+    const detached = !orderStore.orders.some((o) => o.id === order.id);
+    const success = await rowActions.run(order.id, () =>
+      orderStore.updateOrderStatus(order.id, nextStatus as OrderStatus),
     );
+    if (success === undefined) return;
+    if (success && detached && selectedOrder.value?.id === order.id) {
+      selectedOrder.value = {
+        ...selectedOrder.value,
+        status: nextStatus as OrderStatus,
+      };
+    }
     if (!success) {
       toast.error(orderStore.error || t("orders.updateFailed"));
       return;
@@ -753,37 +799,45 @@ const updateOrderStatus = async (order: Order) => {
   }
 };
 
-const cancelOrder = async (order: Order) => {
-  // Cancelling a paid order only records the refund: staff return the money.
-  const isPaid =
-    order.paymentStatus === "completed" ||
-    order.paymentStatus === "partial_refunded";
-  const confirmed = await confirmModal({
-    type: "danger",
-    // The dismiss button is labelled 取消 by the modal itself, so titling the
-    // dialog and its confirm button with orders.actions.cancel ("取消") too put
-    // three identical labels on screen -- nothing but colour told the owner
-    // which 取消 aborted the dialog and which cancelled the order.
-    title: t("orders.confirms.cancelOrderTitle"),
-    message: isPaid
-      ? t(
-          order.paymentMethod === "cash"
-            ? "orders.confirms.cancelPaidOrderCash"
-            : "orders.confirms.cancelPaidOrder",
-          {
-            number: getOrderNumber(order),
-            amount: formatPrice(order.totalAmount - (order.refundAmount ?? 0)),
-          },
-        )
-      : t("orders.confirms.cancelOrder", { number: getOrderNumber(order) }),
-    confirmLabel: t("orders.confirms.cancelOrderConfirm"),
+const cancelOrder = (order: Order) =>
+  rowActions.run(order.id, async () => {
+    // Cancelling a paid order only records the refund: staff return the money.
+    const isPaid =
+      order.paymentStatus === "completed" ||
+      order.paymentStatus === "partial_refunded";
+    const confirmed = await confirmModal({
+      type: "danger",
+      // The dismiss button is labelled 取消 by the modal itself, so titling the
+      // dialog and its confirm button with orders.actions.cancel ("取消") too put
+      // three identical labels on screen -- nothing but colour told the owner
+      // which 取消 aborted the dialog and which cancelled the order.
+      title: t("orders.confirms.cancelOrderTitle"),
+      message: isPaid
+        ? t(
+            order.paymentMethod === "cash"
+              ? "orders.confirms.cancelPaidOrderCash"
+              : "orders.confirms.cancelPaidOrder",
+            {
+              number: getOrderNumber(order),
+              amount: formatPrice(
+                order.totalAmount - (order.refundAmount ?? 0),
+              ),
+            },
+          )
+        : t("orders.confirms.cancelOrder", { number: getOrderNumber(order) }),
+      confirmLabel: t("orders.confirms.cancelOrderConfirm"),
+    });
+    if (!confirmed) return;
+    working.value[order.id] = "cancel";
+    try {
+      if (!(await orderStore.cancelOrder(order.id))) {
+        toast.error(orderStore.error || t("orderStore.cancelFailed"));
+      }
+      await refetchOrdersAndStats();
+    } finally {
+      delete working.value[order.id];
+    }
   });
-  if (!confirmed) return;
-  if (!(await orderStore.cancelOrder(order.id))) {
-    toast.error(orderStore.error || t("orderStore.cancelFailed"));
-  }
-  await refreshOrders();
-};
 
 const canUpdateStatus = (status: string) => {
   const nextStatus = getNextStatus(status) as OrderStatus | null;

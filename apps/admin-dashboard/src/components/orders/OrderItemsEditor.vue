@@ -128,6 +128,16 @@
     </div>
 
     <p
+      v-if="busy"
+      class="flex items-center gap-2 text-sm text-ios-secondary"
+      role="status"
+      data-testid="edit-busy"
+    >
+      <ArrowPathIcon class="h-4 w-4 animate-spin" aria-hidden="true" />
+      {{ t("common.processing") }}
+    </p>
+
+    <p
       v-if="errorMessage"
       class="text-sm text-ios-red-deep bg-ios-red-soft rounded-xl px-3 py-2"
       role="alert"
@@ -151,7 +161,12 @@
  * in the API. This component only assumes the order is editable.
  */
 import { computed, ref } from "vue";
-import { MinusIcon, PlusIcon, TrashIcon } from "@heroicons/vue/24/outline";
+import {
+  ArrowPathIcon,
+  MinusIcon,
+  PlusIcon,
+  TrashIcon,
+} from "@heroicons/vue/24/outline";
 import { useOrderStore } from "@/stores/order";
 import { api } from "@/services/api";
 import { useCurrency } from "@/composables/useCurrency";

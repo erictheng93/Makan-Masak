@@ -9,6 +9,7 @@ import { customerOrderApi } from "@/services/customerOrderApi";
  * the orders the API returned.
  */
 const push = vi.hoisted(() => vi.fn());
+const confirm = vi.hoisted(() => vi.fn());
 vi.mock("vue-router", () => ({
   useRouter: () => ({ push }),
 }));
@@ -32,7 +33,7 @@ vi.mock("@/composables/useCurrency", () => ({
 }));
 
 vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
-  useConfirmModal: () => ({ confirm: vi.fn().mockResolvedValue(false) }),
+  useConfirmModal: () => ({ confirm }),
 }));
 
 vi.mock("vue-toastification", () => ({
@@ -96,6 +97,38 @@ function mountView() {
 describe("OrderHistoryView", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("locks the row while cancelling and patches it without reloading", async () => {
+    confirm.mockResolvedValue(true);
+    vi.mocked(customerOrderApi.getMyOrders).mockResolvedValue({
+      orders: [order()],
+      pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+    } as never);
+    let finish!: () => void;
+    vi.mocked(customerOrderApi.cancelOrder).mockReturnValue(
+      new Promise<never>((resolve) => {
+        finish = resolve as () => void;
+      }),
+    );
+    const wrapper = mountView();
+    await flushPromises();
+    const cancel = () =>
+      wrapper
+        .findAll("button")
+        .find((b) => /cancelOrder|common.loading/.test(b.text()));
+
+    await cancel()!.trigger("click");
+    await flushPromises();
+    expect(cancel()!.attributes("disabled")).toBeDefined();
+    await cancel()!.trigger("click");
+    finish();
+    await flushPromises();
+
+    expect(customerOrderApi.cancelOrder).toHaveBeenCalledOnce();
+    expect(customerOrderApi.getMyOrders).toHaveBeenCalledOnce();
+    expect(cancel()).toBeUndefined();
+    expect(wrapper.text()).toContain("orderTracking.status.cancelled");
   });
 
   it("leads back home and on to the profile", async () => {

@@ -1177,4 +1177,67 @@ describe("CashierView", () => {
       );
     });
   });
+
+  it("cannot file a second refund once one is waiting for approval", async () => {
+    vi.mocked(api.post).mockResolvedValue({
+      data: { success: true, data: { approvalRequired: true } },
+    } as never);
+    const wrapper = mount(CashierView, { global });
+    await flushPromises();
+    await wrapper.get('[data-testid="cashier-open-refund"]').trigger("click");
+    await wrapper
+      .get('[data-testid="cashier-refund-order-number"]')
+      .setValue("order-1");
+    await wrapper.get('[data-testid="cashier-refund-amount"]').setValue("10");
+    await wrapper
+      .get('[data-testid="cashier-refund-reason"]')
+      .setValue("wrong_order");
+
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(api.post).toHaveBeenCalledOnce();
+    expect(
+      wrapper
+        .get('[data-testid="cashier-confirm-refund"]')
+        .attributes("disabled"),
+    ).toBeDefined();
+    wrapper.unmount();
+  });
+
+  it("does not list a paid order again from a poll sent before the payment", async () => {
+    vi.useFakeTimers();
+    const wrapper = mount(CashierView, { global });
+    await flushPromises();
+    const get = vi.mocked(api.get).getMockImplementation()!;
+    const unpaid = await get("/orders");
+    let answer!: () => void;
+    let held = false;
+    vi.mocked(api.get).mockImplementation((url: string, ...rest) => {
+      if (url !== "/orders") return get(url, ...rest);
+      if (held)
+        return Promise.resolve({ data: { success: true, data: [] } } as never);
+      held = true;
+      return new Promise((resolve) => (answer = () => resolve(unpaid)));
+    });
+    vi.mocked(api.post).mockResolvedValue({
+      data: { success: true, data: { transactionId: "txn-1" } },
+    } as never);
+    await vi.advanceTimersByTimeAsync(15_000);
+
+    await wrapper.find(".cursor-pointer").trigger("click");
+    await wrapper.get('[data-testid="cash-quick-exact"]').trigger("click");
+    await wrapper.get('[data-testid="pay-btn"]').trigger("click");
+    await flushPromises();
+    answer();
+    await flushPromises();
+
+    expect(
+      wrapper.get('[data-testid="cashier-pending-orders"]').text(),
+    ).not.toContain("ORD-206");
+    wrapper.unmount();
+    vi.useRealTimers();
+  });
 });

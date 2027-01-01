@@ -517,4 +517,20 @@ describe("GroupOrdersView finalization recovery", () => {
     const field = wrapper.get('[data-testid="host-recovery-code"]');
     expect((field.element as HTMLInputElement).value).toBe("recovery-abc");
   });
+
+  it("creates one group order for a double tap on the share code button", async () => {
+    vi.mocked(groupOrdersService.generateShareCode).mockReturnValue(
+      new Promise(() => {}),
+    );
+    const wrapper = mount(GroupOrdersView);
+    await flushPromises();
+    const button = wrapper.get('[data-testid="generate-share-code"]');
+
+    await button.trigger("click");
+    await button.trigger("click");
+
+    expect(button.attributes("disabled")).toBeDefined();
+    expect(groupOrdersService.generateShareCode).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
 });

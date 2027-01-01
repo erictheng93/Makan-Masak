@@ -41,6 +41,8 @@ interface Props {
   /** Empty while the table is still ordering. */
   splitBills: GroupSplitBill[];
   mySplitBill?: GroupSplitBill;
+  /** My settlement is being sent. */
+  settling?: boolean;
 }
 
 const props = defineProps<Props>();
@@ -379,10 +381,14 @@ function memberTagClass(memberId: string): string {
           type="button"
           data-testid="settle-my-share"
           class="btn-primary btn-lg mt-2 w-full"
+          :disabled="settling"
           @click="emit('settle-my-share')"
         >
-          {{ t("group.settleMyShare") }}
-          {{ formatPrice(mySplitBill.totalAmount) }}
+          <template v-if="settling">{{ t("payment.processing") }}</template>
+          <template v-else>
+            {{ t("group.settleMyShare") }}
+            {{ formatPrice(mySplitBill.totalAmount) }}
+          </template>
         </button>
         <p
           v-else-if="mySplitBill"

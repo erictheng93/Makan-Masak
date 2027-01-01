@@ -1500,6 +1500,47 @@ describe("MenuView", () => {
 
       expect(wrapper.find('[data-testid="item-modal"]').exists()).toBe(true);
     });
+
+    it("retries with the saved item's new version after the links fail", async () => {
+      const wrapper = mountMenuView();
+      const existing = menuItem({ updatedAt: 1 });
+      menuItems.value = [existing];
+      fetchItemGroups.mockResolvedValue(linked());
+      saveItemGroups.mockResolvedValue(false);
+      saveMenuItem.mockImplementation(async () => {
+        menuItems.value = [menuItem({ updatedAt: 2 })];
+        return "saved";
+      });
+
+      await editItem(wrapper, existing);
+      await flushPromises();
+      await wrapper.get('[data-testid="item-modal"] form').trigger("submit");
+      await flushPromises();
+
+      expect(wrapper.vm.menuItemForm.updatedAt).toBe(2);
+      expect(saveMenuItem).toHaveBeenCalledWith(expect.anything(), 1, {
+        quiet: true,
+      });
+    });
+
+    it("ignores links that arrive after another item was opened", async () => {
+      const wrapper = mountMenuView();
+      const first = menuItem();
+      const second = menuItem({ id: 2 });
+      menuItems.value = [first, second];
+      let answer!: (links: unknown) => void;
+      fetchItemGroups.mockImplementationOnce(
+        () => new Promise((resolve) => (answer = resolve)),
+      );
+
+      await editItem(wrapper, first);
+      await editItem(wrapper, second);
+      await flushPromises();
+      answer(linked());
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(wrapper.vm.usesSharedOptionGroups).toBe(false);
+    });
   });
 
   it("reorders option rows", async () => {

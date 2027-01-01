@@ -20,6 +20,7 @@ import {
   clearCustomerAccessToken,
   setCustomerAccessToken,
 } from "@/services/customerAccessToken";
+import { resetFollowing } from "@/composables/useFollowing";
 
 // The failure paths below are driven on purpose and the code logs each one.
 const silencedConsole: Array<{ mockRestore: () => void }> = [];
@@ -522,6 +523,7 @@ describe("MarketDetailView", () => {
     toastSuccess.mockReset();
     toastError.mockReset();
     vi.mocked(discoveryApi.getTakeawayEligibility).mockReset();
+    resetFollowing();
     vi.mocked(customerIdentityApi.listFavorites).mockReset();
     vi.mocked(customerIdentityApi.listFavorites).mockResolvedValue([]);
     vi.mocked(customerIdentityApi.addFavorite).mockReset();
@@ -631,6 +633,33 @@ describe("MarketDetailView", () => {
     expect(wrapper.get('[data-testid="market-favorite-toggle"]').text()).toBe(
       "markets.detail.follow",
     );
+  });
+
+  it("flips the heart before the server answers and restores it on failure", async () => {
+    setCustomerAccessToken("customer-token");
+    let fail!: (error: Error) => void;
+    vi.mocked(customerIdentityApi.addFavorite).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = reject;
+      }),
+    );
+    const wrapper = mountView();
+    await flushPromises();
+    const heart = () => wrapper.get('[data-testid="market-favorite-toggle"]');
+
+    await heart().trigger("click");
+    expect(heart().attributes("aria-pressed")).toBe("true");
+    await vi.waitFor(() =>
+      expect(customerIdentityApi.addFavorite).toHaveBeenCalledOnce(),
+    );
+    wrapper.unmount();
+    fail(new Error("offline"));
+    await vi.waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "markets.detail.favoriteSyncFailed",
+      ),
+    );
+    expect(localStorage.getItem("makanmakan_favorite_markets")).toBe("[]");
   });
 
   it("opens vendors from the stall map", async () => {

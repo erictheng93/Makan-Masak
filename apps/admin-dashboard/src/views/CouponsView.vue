@@ -160,7 +160,7 @@
             <button
               type="button"
               class="btn-secondary btn-sm"
-              :disabled="statusAction.pending.value"
+              :disabled="rows.isPending(coupon.id)"
               @click="setCouponActive(coupon, !coupon.isActive)"
             >
               {{ toggleText(coupon) }}
@@ -170,7 +170,7 @@
               type="button"
               class="btn-secondary btn-sm text-ios-red"
               :disabled="
-                statusAction.pending.value || deleteAction.pending.value
+                rows.isPending(coupon.id) || deleteAction.pending.value
               "
               @click="deleteCoupon(coupon)"
             >
@@ -278,7 +278,7 @@
                   <button
                     type="button"
                     class="btn-ghost btn-sm"
-                    :disabled="statusAction.pending.value"
+                    :disabled="rows.isPending(coupon.id)"
                     @click="setCouponActive(coupon, !coupon.isActive)"
                   >
                     {{ toggleText(coupon) }}
@@ -288,7 +288,7 @@
                     type="button"
                     class="btn-ghost btn-sm text-ios-red"
                     :disabled="
-                      statusAction.pending.value || deleteAction.pending.value
+                      rows.isPending(coupon.id) || deleteAction.pending.value
                     "
                     @click="deleteCoupon(coupon)"
                   >
@@ -368,7 +368,8 @@
 import { ref, computed, onMounted, onUnmounted, watch } from "vue";
 import { useToast } from "vue-toastification";
 import { useI18n } from "@/i18n";
-import { useAsyncAction } from "@/composables/useAsyncAction";
+import { parseApiError, useAsyncAction } from "@/composables/useAsyncAction";
+import { useRowWrites } from "@/composables/useRowWrites";
 import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import { useUndoToast } from "@/composables/useUndoToast";
 import { useCurrency } from "@/composables/useCurrency";
@@ -392,7 +393,7 @@ import { useAsyncModals } from "@/composables/useAsyncModals";
 import { useAuthStore } from "@/stores/auth";
 import { useModuleAccessStore } from "@makanmasak/shared/stores/moduleAccess";
 import LoadError from "@makanmasak/shared/components/LoadError.vue";
-import { extractApiErrorCode } from "@/utils/errorHandler";
+import { extractApiErrorCode, markErrorHandled } from "@/utils/errorHandler";
 
 const { t } = useI18n();
 const { formatPrice } = useCurrency();
@@ -456,8 +457,13 @@ const loadError = ref(false);
 const { confirm: confirmModal } = useConfirmModal();
 const FILTER_STATUSES = ["active", "expired", "exhausted", "inactive"];
 
+// One status write per coupon; list reads wait for writes so rows stay put.
+const rows = useRowWrites<Coupon["id"]>();
+let latestFetch = 0;
+
 // Fetch coupons function
 const fetchCoupons = async () => {
+  const request = ++latestFetch;
   isLoading.value = true;
   loadError.value = false;
   try {
@@ -470,7 +476,8 @@ const fetchCoupons = async () => {
     if (filters.value.discountType)
       params.discountType = filters.value.discountType;
 
-    const response = await api.get("/coupons", params);
+    const response = await rows.read(() => api.get("/coupons", params));
+    if (request !== latestFetch) return;
     const body = response.data as {
       success: boolean;
       data: Coupon[];
@@ -481,10 +488,11 @@ const fetchCoupons = async () => {
       pagination: body.pagination,
     };
   } catch (error) {
+    if (request !== latestFetch) return;
     loadError.value = true;
     console.error("Failed to fetch coupons:", error);
   } finally {
-    isLoading.value = false;
+    if (request === latestFetch) isLoading.value = false;
   }
 };
 
@@ -505,7 +513,7 @@ const discountText = (coupon: Coupon) =>
 const usageText = (coupon: Coupon) =>
   `${paidUseCount(coupon)} / ${coupon.usageLimit || t("coupons.table.unlimited")}`;
 const toggleText = (coupon: Coupon) => {
-  if (rowBusyId.value === coupon.id) return t("common.saving");
+  if (rows.isPending(coupon.id)) return t("common.saving");
   return coupon.isActive
     ? t("coupons.actions.deactivate")
     : t("coupons.actions.activate");
@@ -549,12 +557,14 @@ const saveAction = useAsyncAction(
     const editing = editingCoupon.value;
     try {
       if (editing) {
-        const res = await api.put<Coupon>(`/coupons/${editing.id}`, couponData);
+        const res = await rows.track(() =>
+          api.put<Coupon>(`/coupons/${editing.id}`, couponData),
+        );
         const updated = res?.data?.data;
         if (updated?.id === editing.id) patchCoupon(editing.id, updated);
         else void fetchCoupons();
       } else {
-        await api.post("/coupons", couponData);
+        await rows.track(() => api.post("/coupons", couponData));
         void fetchCoupons();
       }
     } catch (error) {
@@ -604,56 +614,51 @@ const viewCouponStats = async (coupon: Coupon) => {
   }
 };
 
-// Optimistic: the row flips at once and flips back if the request fails.
-const rowBusyId = ref<Coupon["id"] | null>(null);
-const statusAction = useAsyncAction(
-  async (id: Coupon["id"], isActive: boolean) => {
-    const before =
-      couponsData.value?.data.find((c) => c.id === id)?.isActive ?? !isActive;
-    rowBusyId.value = id;
-    patchCoupon(id, { isActive });
+// Optimistic and reversible, so no confirmation: flip at once, flip back on
+// failure, offer Undo on success.
+const setCouponActive = (coupon: Coupon, isActive: boolean) =>
+  rows.run(coupon.id, async () => {
+    const find = () => couponsData.value?.data.find((c) => c.id === coupon.id);
+    const before = find()?.isActive ?? !isActive;
+    patchCoupon(coupon.id, { isActive });
     try {
-      const res = isActive
-        ? await api.put<Coupon>(`/coupons/${id}`, { isActive: true })
-        : await api.post<Coupon>(`/coupons/${id}/deactivate`);
+      const res = await rows.track(() =>
+        isActive
+          ? api.put<Coupon>(`/coupons/${coupon.id}`, { isActive: true })
+          : api.post<Coupon>(`/coupons/${coupon.id}/deactivate`),
+      );
       const updated = res?.data?.data;
-      if (updated?.id === id) patchCoupon(id, updated);
+      if (updated?.id === coupon.id) patchCoupon(coupon.id, updated);
     } catch (error) {
-      patchCoupon(id, { isActive: before });
-      throw error;
-    } finally {
-      rowBusyId.value = null;
+      if (find()?.isActive === isActive) {
+        patchCoupon(coupon.id, { isActive: before });
+      }
+      markErrorHandled(error);
+      toast.error(parseApiError(error).message ?? t("errors.saveFailed"));
+      return;
     }
     void fetchStats();
-    return isActive;
-  },
-);
-
-// Reversible, so no confirmation: apply now, offer Undo.
-const setCouponActive = async (coupon: Coupon, isActive: boolean) => {
-  if ((await statusAction.run(coupon.id, isActive)) === undefined) return;
-  undoToast(
-    t(
-      isActive
-        ? "coupons.messages.activateSuccess"
-        : "coupons.messages.deactivateSuccess",
-    ),
-    () => void setCouponActive(coupon, !isActive),
-  );
-};
+    undoToast(
+      t(
+        isActive
+          ? "coupons.messages.activateSuccess"
+          : "coupons.messages.deactivateSuccess",
+      ),
+      () => void setCouponActive(coupon, !isActive),
+    );
+  });
 
 const deleteAction = useAsyncAction(
   async (id: Coupon["id"]) => {
-    await api.delete(`/coupons/${id}`);
+    await rows.track(() => api.delete(`/coupons/${id}`));
     if (couponsData.value) {
       const data = couponsData.value.data.filter((c) => c.id !== id);
-      couponsData.value = {
-        data,
-        pagination: {
-          total: Math.max(0, couponsData.value.pagination.total - 1),
-        },
-      };
-      if (data.length === 0) void fetchCoupons();
+      const total = Math.max(0, couponsData.value.pagination.total - 1);
+      couponsData.value = { data, pagination: { total } };
+      // Other pages exist: pull the next rows up behind the ones shown.
+      const lastPage = Math.max(1, Math.ceil(total / pageSize));
+      if (currentPage.value > lastPage) currentPage.value = lastPage;
+      else if (data.length === 0 || total > data.length) void fetchCoupons();
     }
     void fetchStats();
     return true;

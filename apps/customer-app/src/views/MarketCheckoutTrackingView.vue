@@ -326,9 +326,14 @@
                   type="button"
                   data-testid="market-checkout-child-track"
                   class="btn-ghost btn-sm -mr-3 shrink-0"
+                  :disabled="openingOrderId !== null"
                   @click="openChildOrder(order)"
                 >
-                  {{ t("markets.checkout.viewStallOrder") }}
+                  {{
+                    openingOrderId === order.orderId
+                      ? t("common.loading")
+                      : t("markets.checkout.viewStallOrder")
+                  }}
                 </button>
               </div>
             </li>
@@ -395,6 +400,9 @@ const paymentError = ref<string | null>(null);
 const onlinePaymentUnavailable = ref(false);
 const paymentActionMessage = ref<string | null>(null);
 const orderAccessError = ref<string | null>(null);
+const openingOrderId = ref<
+  MarketCheckoutSummary["childOrders"][number]["orderId"] | null
+>(null);
 const voucherCode = ref("");
 const voucherError = ref<string | null>(null);
 const voucherSuccess = ref<string | null>(null);
@@ -611,6 +619,18 @@ function handleProviderNextAction(
 async function openChildOrder(
   order: MarketCheckoutSummary["childOrders"][number],
 ) {
+  if (openingOrderId.value !== null) return;
+  openingOrderId.value = order.orderId;
+  try {
+    await recoverAndOpenOrder(order);
+  } finally {
+    openingOrderId.value = null;
+  }
+}
+
+async function recoverAndOpenOrder(
+  order: MarketCheckoutSummary["childOrders"][number],
+) {
   orderAccessError.value = null;
   if (!activateMarketCheckoutGuestToken(props.checkoutId, order.orderId)) {
     // Two ways to prove this checkout is yours, tried in that order. A signed-in
@@ -654,7 +674,7 @@ async function openChildOrder(
     }
   }
 
-  router.push({
+  await router.push({
     name: "ShopOrderTracking",
     params: {
       restaurantId: order.restaurantId,

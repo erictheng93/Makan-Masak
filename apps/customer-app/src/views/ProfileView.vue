@@ -100,9 +100,10 @@
         <button
           type="button"
           class="btn-secondary btn-lg w-full text-ios-red"
+          :disabled="loggingOut"
           @click="handleLogout"
         >
-          {{ t("profile.logoutAccount") }}
+          {{ loggingOut ? t("common.loading") : t("profile.logoutAccount") }}
         </button>
       </template>
     </main>
@@ -137,6 +138,7 @@ const { confirm: confirmModal } = useConfirmModal();
 const isLoading = ref(false);
 const loadFailed = ref(false);
 const saving = ref(false);
+const loggingOut = ref(false);
 const settingsMessage = ref("");
 const profile = ref({
   id: "",
@@ -227,8 +229,9 @@ const handleLogout = async () => {
     message: t("orderHistory.confirmLogout"),
     confirmLabel: t("orderHistory.logout"),
   });
-  if (!confirmed) return;
+  if (!confirmed || loggingOut.value) return;
 
+  loggingOut.value = true;
   await authStore.logout();
   router.push("/login");
 };

@@ -80,6 +80,8 @@
         :table-number="table.tableNumber"
         :table-capacity="table.capacity"
         :seats="seats"
+        :track="track"
+        @seat-updated="patchSeat"
         @update="loadSeats"
       />
 
@@ -105,7 +107,7 @@
             <button
               type="button"
               class="btn-primary"
-              :disabled="!isTableQrReady"
+              :disabled="!isTableQrReady || isPending('qr')"
               @click="printQRCode"
             >
               {{ t("tableDetail.qrCode.print") }}
@@ -113,7 +115,7 @@
             <button
               type="button"
               class="btn-secondary"
-              :disabled="!isTableQrReady"
+              :disabled="!isTableQrReady || isPending('qr')"
               @click="downloadQRCode"
             >
               {{ t("tableDetail.qrCode.download") }}
@@ -121,6 +123,7 @@
             <button
               type="button"
               class="btn-ghost text-ios-red"
+              :disabled="isPending('qr')"
               @click="regenerateQRCode"
             >
               {{ t("tableDetail.qrCode.regenerate") }}
@@ -153,7 +156,7 @@
         <button
           type="submit"
           class="btn-primary"
-          :disabled="newQRMode === table.qrMode"
+          :disabled="newQRMode === table.qrMode || isPending('mode')"
         >
           {{ t("tableDetail.modeSwitch.confirm") }}
         </button>
@@ -181,12 +184,14 @@ import {
   printQRCodeSheetInWindow,
   toPrintableDataUrl,
 } from "@/utils/qrPrintSheet";
+import { useRowWrites } from "@/composables/useRowWrites";
 
 const { t } = useI18n();
 const toast = useToast();
 const { confirm: confirmModal } = useConfirmModal();
 const router = useRouter();
 const route = useRoute();
+const { run, isPending, track, read } = useRowWrites<"qr" | "mode">();
 
 // 響應式數據
 const isLoading = ref(true);
@@ -256,9 +261,9 @@ const loadSeats = async () => {
   if (table.value.qrMode !== "seat" || !table.value.id) return;
 
   try {
-    const response = await api.get("/seats", {
-      tableId: table.value.id,
-    });
+    const response = await read(() =>
+      api.get("/seats", { tableId: table.value.id }),
+    );
     if (response.data.success && response.data.data) {
       seats.value = unwrapApiList<Seat>(response.data.data);
     }
@@ -267,37 +272,46 @@ const loadSeats = async () => {
   }
 };
 
-const switchQRMode = async () => {
-  if (table.value.status === "occupied") {
-    toast.error(t("tableDetail.confirm.occupiedError"));
-    return;
-  }
-
-  const modeName =
-    newQRMode.value === "table"
-      ? t("tableDetail.tableMode")
-      : t("tableDetail.seatMode");
-  const confirmed = await confirmModal({
-    type: "warning",
-    title: t("tableDetail.confirm.switchModeTitle"),
-    message: t("tableDetail.confirm.switchMode", { mode: modeName }),
-    confirmLabel: t("tableDetail.confirm.switchModeAction"),
-  });
-  if (!confirmed) return;
-
-  try {
-    await api.put(`/tables/${table.value.id}`, {
-      qrMode: newQRMode.value,
-      seatCount: newQRMode.value === "seat" ? newSeatConfig.value.count : 0,
-      seatNumberingStyle: newSeatConfig.value.numberingStyle,
-    });
-    showModeSwitchModal.value = false;
-    await loadTableData();
-  } catch (error) {
-    console.error("Failed to switch QR mode:", error);
-    toast.error(t("tableDetail.confirm.switchFailed"));
-  }
+const patchSeat = (updated: { id: number }) => {
+  seats.value = seats.value.map((seat) =>
+    seat.id === updated.id ? ({ ...seat, ...updated } as Seat) : seat,
+  );
 };
+
+const switchQRMode = () =>
+  run("mode", async () => {
+    if (table.value.status === "occupied") {
+      toast.error(t("tableDetail.confirm.occupiedError"));
+      return;
+    }
+
+    const modeName =
+      newQRMode.value === "table"
+        ? t("tableDetail.tableMode")
+        : t("tableDetail.seatMode");
+    const confirmed = await confirmModal({
+      type: "warning",
+      title: t("tableDetail.confirm.switchModeTitle"),
+      message: t("tableDetail.confirm.switchMode", { mode: modeName }),
+      confirmLabel: t("tableDetail.confirm.switchModeAction"),
+    });
+    if (!confirmed) return;
+
+    try {
+      await track(() =>
+        api.put(`/tables/${table.value.id}`, {
+          qrMode: newQRMode.value,
+          seatCount: newQRMode.value === "seat" ? newSeatConfig.value.count : 0,
+          seatNumberingStyle: newSeatConfig.value.numberingStyle,
+        }),
+      );
+      showModeSwitchModal.value = false;
+      await loadTableData();
+    } catch (error) {
+      console.error("Failed to switch QR mode:", error);
+      toast.error(t("tableDetail.confirm.switchFailed"));
+    }
+  });
 
 const downloadQRCode = async () => {
   if (!isTableQrReady.value) {
@@ -325,32 +339,32 @@ const printQRCode = async () => {
   }
 };
 
-const regenerateQRCode = async () => {
-  const confirmed = await confirmModal({
-    type: "warning",
-    title: t("tableDetail.confirm.regenerateTitle"),
-    message: t("tableDetail.confirm.regenerateConfirm"),
-    confirmLabel: t("tableDetail.confirm.regenerateAction"),
-  });
-  if (!confirmed) return;
+const regenerateQRCode = () =>
+  run("qr", async () => {
+    const confirmed = await confirmModal({
+      type: "warning",
+      title: t("tableDetail.confirm.regenerateTitle"),
+      message: t("tableDetail.confirm.regenerateConfirm"),
+      confirmLabel: t("tableDetail.confirm.regenerateAction"),
+    });
+    if (!confirmed) return;
 
-  try {
-    const response = await api.post(
-      `/tables/${table.value.id}/regenerate-qr`,
-      {},
-    );
-    if (response.data.success && response.data.data) {
-      const result = response.data.data as { qrCode: string };
-      table.value.qrCode = result.qrCode;
-      table.value.pendingQrCode = "";
-      table.value.pendingQrCodeVersion = null;
-      table.value.pendingQrPreparedAt = null;
+    try {
+      const response = await track(() =>
+        api.post(`/tables/${table.value.id}/regenerate-qr`, {}),
+      );
+      if (response.data.success && response.data.data) {
+        const result = response.data.data as { qrCode: string };
+        table.value.qrCode = result.qrCode;
+        table.value.pendingQrCode = "";
+        table.value.pendingQrCodeVersion = null;
+        table.value.pendingQrPreparedAt = null;
+      }
+    } catch (error) {
+      console.error("Failed to regenerate QR code:", error);
+      toast.error(t("tableDetail.confirm.regenerateFailed"));
     }
-  } catch (error) {
-    console.error("Failed to regenerate QR code:", error);
-    toast.error(t("tableDetail.confirm.regenerateFailed"));
-  }
-};
+  });
 
 const loadTableData = async () => {
   const tableId = route.params.id;
@@ -358,7 +372,7 @@ const loadTableData = async () => {
 
   isLoading.value = true;
   try {
-    const response = await api.get(`/tables/${tableId}`);
+    const response = await read(() => api.get(`/tables/${tableId}`));
     if (response.data.success && response.data.data) {
       const data = unwrapApiPayload<{
         id: number | string;

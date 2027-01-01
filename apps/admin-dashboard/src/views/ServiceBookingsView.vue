@@ -127,7 +127,7 @@
               class="btn-sm"
               :class="action.class"
               :data-testid="action.testId"
-              :disabled="isSaving"
+              :disabled="isPending(booking.id)"
               @click="action.run"
             >
               {{ action.label }}
@@ -209,7 +209,7 @@
                     class="btn-sm"
                     :class="action.class"
                     :data-testid="action.testId"
-                    :disabled="isSaving"
+                    :disabled="isPending(booking.id)"
                     @click="action.run"
                   >
                     {{ action.label }}
@@ -240,6 +240,7 @@ import {
   type ServiceBooking,
   type ServiceBookingStatus,
 } from "@/services/serviceBookingsService";
+import { useRowWrites } from "@/composables/useRowWrites";
 
 const authStore = useAuthStore();
 const { t } = useI18n();
@@ -258,7 +259,8 @@ const STATUS_BADGES: Record<ServiceBookingStatus, string> = {
 
 const bookings = ref<ServiceBooking[]>([]);
 const isLoading = ref(false);
-const isSaving = ref(false);
+const { run, isPending, track, read } = useRowWrites<string>();
+let latestLoad = 0;
 const errorMessage = ref("");
 const successMessage = ref("");
 
@@ -277,11 +279,11 @@ watch(
   },
 );
 
-// Customers book while this page is open. Skip a tick mid-load or mid-action.
+// Customers book while this page is open. Skip a tick mid-load.
 const bookingsPoller = createVisibilityAwarePoller({
   intervalMs: 30_000,
   onTick: () => {
-    if (isLoading.value || isSaving.value) return;
+    if (isLoading.value) return;
     return loadBookings({ background: true });
   },
 });
@@ -305,56 +307,95 @@ async function loadBookings({ background = false } = {}) {
     isLoading.value = true;
     errorMessage.value = "";
   }
+  const load = ++latestLoad;
   try {
-    bookings.value = await serviceBookingsService.listBookings({
-      restaurantId: authStore.restaurantId,
-      date: filters.date || undefined,
-      status: filters.status || undefined,
-    });
+    const rows = await read(() =>
+      serviceBookingsService.listBookings({
+        restaurantId: authStore.restaurantId!,
+        date: filters.date || undefined,
+        status: filters.status || undefined,
+      }),
+    );
+    if (load === latestLoad) bookings.value = rows;
   } catch (error) {
+    if (load !== latestLoad) return;
     console.error("Load service bookings failed:", error);
     if (!background) {
       errorMessage.value = t("serviceBookings.messages.loadFailed");
     }
   } finally {
-    if (!background) isLoading.value = false;
+    if (!background && load === latestLoad) isLoading.value = false;
   }
 }
 
-async function runAction(action: () => Promise<string>) {
-  isSaving.value = true;
-  errorMessage.value = "";
-  successMessage.value = "";
-  try {
-    successMessage.value = await action();
-    await loadBookings();
-  } catch (error) {
-    console.error("Service booking action failed:", error);
-    errorMessage.value = resolveUserFacingError(error, t, {
-      codeKeys: {
-        BOOKING_REFUND_FAILED: "serviceBookings.messages.cancelRefundFailed",
-      },
-      fallbackKey: "serviceBookings.messages.updateFailed",
-    }).message;
-    // A failed refund still cancelled the booking.
-    await loadBookings({ background: true });
-  } finally {
-    isSaving.value = false;
+const findBooking = (id: string) =>
+  bookings.value.find((booking) => booking.id === id);
+
+/** Applies the server's row, which may then fall outside the status filter. */
+function patchBooking(id: string, updated: Partial<ServiceBooking>) {
+  const row = findBooking(id);
+  if (!row) return;
+  Object.assign(row, updated);
+  if (filters.status && row.status !== filters.status) {
+    bookings.value = bookings.value.filter((booking) => booking.id !== id);
   }
+}
+
+function runAction(id: string, action: () => Promise<string>) {
+  return run(id, async () => {
+    errorMessage.value = "";
+    successMessage.value = "";
+    try {
+      successMessage.value = await action();
+    } catch (error) {
+      console.error("Service booking action failed:", error);
+      errorMessage.value = resolveUserFacingError(error, t, {
+        codeKeys: {
+          BOOKING_REFUND_FAILED: "serviceBookings.messages.cancelRefundFailed",
+        },
+        fallbackKey: "serviceBookings.messages.updateFailed",
+      }).message;
+      // A failed refund still cancelled the booking.
+      await loadBookings({ background: true });
+    }
+  });
 }
 
 async function confirmCash(id: string): Promise<string> {
-  await serviceBookingsService.confirmCash(id);
+  patchBooking(id, await track(() => serviceBookingsService.confirmCash(id)));
   return t("serviceBookings.messages.confirmCashSuccess");
 }
 
+/** Shows the new status at once and puts the old one back on failure. */
+async function setStatusNow(
+  id: string,
+  status: ServiceBookingStatus,
+  request: () => Promise<ServiceBooking>,
+) {
+  const row = findBooking(id);
+  if (!row) return;
+  const previous = row.status;
+  row.status = status;
+  try {
+    patchBooking(id, await track(request));
+  } catch (error) {
+    const current = findBooking(id);
+    if (current?.status === status) current.status = previous;
+    throw error;
+  }
+}
+
 async function completeBooking(id: string): Promise<string> {
-  await serviceBookingsService.complete(id);
+  await setStatusNow(id, "completed", () =>
+    serviceBookingsService.complete(id),
+  );
   return t("serviceBookings.messages.completeSuccess");
 }
 
 async function markNoShow(id: string): Promise<string> {
-  await serviceBookingsService.markNoShow(id);
+  await setStatusNow(id, "no_show", () =>
+    serviceBookingsService.markNoShow(id),
+  );
   return t("serviceBookings.messages.noShowSuccess");
 }
 
@@ -390,8 +431,11 @@ async function cancelBooking(booking: ServiceBooking) {
   ) {
     return;
   }
-  await runAction(async () => {
-    await serviceBookingsService.cancel(booking.id);
+  await runAction(booking.id, async () => {
+    patchBooking(
+      booking.id,
+      await track(() => serviceBookingsService.cancel(booking.id)),
+    );
     return t("serviceBookings.messages.cancelSuccess");
   });
 }
@@ -411,7 +455,7 @@ function actionsFor(booking: ServiceBooking) {
       testId: `booking-confirm-cash-${id}`,
       class: "btn-primary",
       label: t("serviceBookings.actions.confirmCash"),
-      run: () => runAction(() => confirmCash(id)),
+      run: () => runAction(id, () => confirmCash(id)),
     });
   }
   if (booking.status === "confirmed") {
@@ -420,13 +464,13 @@ function actionsFor(booking: ServiceBooking) {
         testId: `booking-complete-${id}`,
         class: "btn-secondary",
         label: t("serviceBookings.actions.complete"),
-        run: () => runAction(() => completeBooking(id)),
+        run: () => runAction(id, () => completeBooking(id)),
       },
       {
         testId: `booking-no-show-${id}`,
         class: "btn-secondary",
         label: t("serviceBookings.actions.noShow"),
-        run: () => runAction(() => markNoShow(id)),
+        run: () => runAction(id, () => markNoShow(id)),
       },
     );
   }

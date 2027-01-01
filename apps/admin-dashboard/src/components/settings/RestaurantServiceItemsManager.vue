@@ -86,7 +86,7 @@
           {{ t("settings.serviceItems.empty") }}
         </p>
         <ul v-else class="divide-y divide-ios-separator">
-          <li v-for="service in services" :key="service.id" class="py-3">
+          <li v-for="service in visibleServices" :key="service.id" class="py-3">
             <div class="flex flex-wrap items-center gap-2">
               <h3 class="text-sm font-medium">{{ service.name }}</h3>
               <span class="badge">
@@ -372,6 +372,7 @@
           v-model="serviceImportText"
           rows="7"
           data-testid="service-import-csv"
+          :disabled="isImportingServices"
           class="w-full font-mono"
           :aria-label="t('settings.serviceItems.importTitle')"
           placeholder="name,serviceType,description,priceCents,priceLabel,durationMinutes,requiresBooking,bookingUrl,tags,sortOrder,isActive,isPublic"
@@ -428,6 +429,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from "vue";
+import Papa from "papaparse";
 import { useRouter } from "vue-router";
 import { useToast } from "vue-toastification";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
@@ -442,6 +444,7 @@ import type {
 import { restaurantServiceItemsService } from "@/services/restaurantServiceItemsService";
 import { useI18n } from "@/i18n";
 import { useCurrency } from "@/composables/useCurrency";
+import { useRowWrites } from "@/composables/useRowWrites";
 import {
   buildRestaurantServiceItemImportTemplate,
   parseRestaurantServiceItemImport,
@@ -489,6 +492,11 @@ const {
   centsToMajor,
 } = useCurrency();
 const services = ref<RestaurantServiceItem[]>([]);
+const rows = useRowWrites<number>();
+/** A row being deleted is hidden at once, and comes back if that fails. */
+const visibleServices = computed(() =>
+  services.value.filter((item) => !rows.isPending(item.id)),
+);
 const isLoading = ref(false);
 const isSaving = ref(false);
 const error = ref<string | null>(null);
@@ -535,8 +543,9 @@ async function loadServices() {
   isLoading.value = true;
   error.value = null;
   try {
-    services.value = await restaurantServiceItemsService.list(
-      props.restaurantId,
+    const restaurantId = props.restaurantId;
+    services.value = await rows.read(() =>
+      restaurantServiceItemsService.list(restaurantId),
     );
   } catch (loadError) {
     error.value = resolveUserFacingError(loadError, t, {
@@ -658,22 +667,34 @@ async function importServices() {
   isImportingServices.value = true;
   serviceImportError.value = "";
   serviceImportResult.value = null;
+  const text = serviceImportText.value;
+  let created = 0;
   try {
     for (const item of parsed.items) {
       await restaurantServiceItemsService.create(props.restaurantId, item);
+      created++;
     }
     serviceImportResult.value = parsed.items.length;
     hasCompletedMarketServiceGap.value = true;
     serviceImportText.value = "";
     showImport.value = false;
-    await loadServices();
   } catch (importError) {
+    if (created) serviceImportText.value = withoutRows(text, created);
     serviceImportError.value = resolveUserFacingError(importError, t, {
       fallbackKey: "settings.serviceItems.importFailed",
     }).message;
   } finally {
     isImportingServices.value = false;
   }
+  await loadServices();
+}
+
+/** The CSV without its first `count` data rows, so a retry cannot repeat them. */
+function withoutRows(text: string, count: number) {
+  const [header, ...data] = Papa.parse<string[]>(text, {
+    skipEmptyLines: "greedy",
+  }).data;
+  return Papa.unparse([header, ...data.slice(count)], { newline: "\n" });
 }
 
 function returnToMarketReadiness() {
@@ -726,15 +747,20 @@ async function deleteService(service: RestaurantServiceItem) {
   if (!confirmed) return;
 
   error.value = null;
-  try {
-    await restaurantServiceItemsService.remove(props.restaurantId, service.id);
-    services.value = services.value.filter((item) => item.id !== service.id);
-    toast.success(t("settings.serviceItems.deleted"));
-  } catch (deleteError) {
-    error.value = resolveUserFacingError(deleteError, t, {
-      fallbackKey: "settings.serviceItems.deleteFailed",
-    }).message;
-  }
+  const restaurantId = props.restaurantId;
+  await rows.run(service.id, async () => {
+    try {
+      await rows.track(() =>
+        restaurantServiceItemsService.remove(restaurantId, service.id),
+      );
+      services.value = services.value.filter((item) => item.id !== service.id);
+      toast.success(t("settings.serviceItems.deleted"));
+    } catch (deleteError) {
+      error.value = resolveUserFacingError(deleteError, t, {
+        fallbackKey: "settings.serviceItems.deleteFailed",
+      }).message;
+    }
+  });
 }
 
 function paymentRequirementLabel(service: RestaurantServiceItem) {

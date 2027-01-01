@@ -60,9 +60,14 @@
             type="button"
             :data-testid="`shop-deactivate-${shop.id}`"
             class="btn-secondary btn-sm shrink-0"
+            :disabled="writes.isPending(shop.id)"
             @click="deactivate(shop)"
           >
-            {{ t("shopManagement.deactivate") }}
+            {{
+              writes.isPending(shop.id)
+                ? t("common.processing")
+                : t("shopManagement.deactivate")
+            }}
           </button>
           <button
             v-else
@@ -94,6 +99,8 @@ import { api, unwrapApiList } from "@/services/api";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import LoadError from "@makanmasak/shared/components/LoadError.vue";
+import { useRowWrites } from "@/composables/useRowWrites";
+import { markErrorHandled } from "@/utils/errorHandler";
 import PermanentDeleteShopModal from "./PermanentDeleteShopModal.vue";
 
 interface Shop {
@@ -114,6 +121,7 @@ const { confirm } = useConfirmModal();
 const shops = ref<Shop[]>([]);
 const deleteTarget = ref<Shop | null>(null);
 
+const writes = useRowWrites<string>();
 const loading = ref(true);
 const loadError = ref(false);
 
@@ -142,17 +150,20 @@ async function deactivate(shop: Shop) {
     confirmLabel: t("shopManagement.deactivate"),
   });
   if (!ok) return;
-  try {
-    await api.delete(`/restaurants/${shop.id}`);
-    shop.isActive = false;
-    toast.success(t("shopManagement.deactivated"));
-  } catch (e) {
-    toast.error(
-      resolveUserFacingError(e, t, {
-        fallbackKey: "shopManagement.deactivateFailed",
-      }).message,
-    );
-  }
+  await writes.run(shop.id, async () => {
+    try {
+      await api.delete(`/restaurants/${shop.id}`);
+      shop.isActive = false;
+      toast.success(t("shopManagement.deactivated"));
+    } catch (e) {
+      markErrorHandled(e);
+      toast.error(
+        resolveUserFacingError(e, t, {
+          fallbackKey: "shopManagement.deactivateFailed",
+        }).message,
+      );
+    }
+  });
 }
 
 function onDeleted(id: string) {

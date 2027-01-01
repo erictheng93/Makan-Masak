@@ -369,4 +369,27 @@ describe("MyShiftsView (admin dashboard)", () => {
     expect(cancelSwapRequest).toHaveBeenCalledWith(7);
     expect(toastSuccess).toHaveBeenCalledWith("myShifts.cancelSuccess");
   });
+
+  it("marks a request cancelled at once and puts it back on failure", async () => {
+    getSwapRequests.mockResolvedValue({ data: [buildRequest()] });
+    let fail!: (e: Error) => void;
+    cancelSwapRequest.mockReturnValue(
+      new Promise((_, reject) => (fail = reject)),
+    );
+    const wrapper = mount(MyShiftsView);
+    await flushPromises();
+    const status = () =>
+      wrapper.get('[data-testid="my-request-row"]').attributes("data-status");
+
+    await wrapper
+      .find('[data-testid="cancel-request-button"]')
+      .trigger("click");
+    await flushPromises();
+    expect(status()).toBe("cancelled");
+
+    fail(new Error("offline"));
+    await flushPromises();
+    expect(status()).toBe("pending");
+    expect(toastError).toHaveBeenCalledOnce();
+  });
 });

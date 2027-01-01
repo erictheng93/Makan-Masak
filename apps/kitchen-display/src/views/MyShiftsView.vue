@@ -108,9 +108,14 @@
             type="button"
             data-testid="cancel-request-button"
             class="btn-secondary mt-3 text-ios-red"
+            :disabled="cancelling.has(request.id)"
             @click="cancelRequest(request)"
           >
-            {{ t("myShifts.cancelRequest") }}
+            {{
+              cancelling.has(request.id)
+                ? t("common.processing")
+                : t("myShifts.cancelRequest")
+            }}
           </button>
         </li>
       </ul>
@@ -230,6 +235,8 @@ const requestTypes: SwapRequestType[] = ["swap", "cover", "drop"];
 const urgencies: SwapUrgency[] = ["low", "normal", "high", "urgent"];
 
 const loading = ref(true);
+let loadedOnce = false;
+const cancelling = reactive(new Set<number>());
 const loadError = ref("");
 const submitting = ref(false);
 const formError = ref("");
@@ -330,7 +337,7 @@ async function loadAll() {
     return;
   }
 
-  loading.value = true;
+  loading.value = !loadedOnce;
   loadError.value = "";
 
   try {
@@ -344,6 +351,7 @@ async function loadAll() {
     ]);
     shifts.value = shiftRows;
     myRequests.value = requestRows;
+    loadedOnce = true;
   } catch (error) {
     loadError.value = resolveUserFacingError(error, t, {
       fallbackKey: "myShifts.loadFailed",
@@ -399,6 +407,8 @@ async function submit() {
 }
 
 async function cancelRequest(request: MySwapRequest) {
+  if (cancelling.has(request.id)) return;
+  cancelling.add(request.id);
   try {
     await schedulingApi.cancelSwapRequest(request.id);
     toast.success(t("myShifts.cancelSuccess"));
@@ -409,6 +419,8 @@ async function cancelRequest(request: MySwapRequest) {
         fallbackKey: "myShifts.cancelFailed",
       }).message,
     );
+  } finally {
+    cancelling.delete(request.id);
   }
 }
 

@@ -159,12 +159,13 @@
       :title="selectedFeedback?.subject ?? ''"
       size="lg"
       persistent
-      @close="selectedFeedback = null"
+      @close="closeDetail"
     >
       <FeedbackDetail
         v-if="selectedFeedback"
         :feedback="selectedFeedback"
-        @status-changed="onStatusChanged"
+        :status-busy="isPending(selectedFeedback.id)"
+        @status-change="changeStatus"
         @reply-added="onReplyAdded"
         @reply-updated="onReplyUpdated"
         @reply-deleted="onReplyDeleted"
@@ -187,6 +188,7 @@ import { useI18n } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
 import { UserRole } from "@/types";
 import { useFeedback } from "@/composables/useFeedback";
+import { useRowWrites } from "@/composables/useRowWrites";
 import FeedbackForm from "@/components/feedback/FeedbackForm.vue";
 import FeedbackDetail from "@/components/feedback/FeedbackDetail.vue";
 import FeedbackStats from "@/components/feedback/FeedbackStats.vue";
@@ -199,8 +201,17 @@ import type {
 const { t } = useI18n();
 const { formatDateTime } = useDateFormatter();
 const authStore = useAuthStore();
-const { isLoading, fetchFeedback, fetchFeedbackById, fetchStats } =
-  useFeedback();
+const {
+  isLoading,
+  fetchFeedback,
+  fetchFeedbackById,
+  fetchStats,
+  updateStatus,
+} = useFeedback();
+const { run, track, read, isPending } = useRowWrites<number>();
+let latestList = 0;
+// Bumped on open and close, so a late reply cannot reopen or swap the dialog.
+let detailRequest = 0;
 
 const isAdmin = computed(() => authStore.user?.role === UserRole.ADMIN);
 const showForm = ref(false);
@@ -289,11 +300,14 @@ async function loadFeedback() {
   if (filters.priority) params.priority = filters.priority;
 
   loadFailed.value = false;
+  const request = ++latestList;
   try {
-    const result = await fetchFeedback(params);
+    const result = await read(() => fetchFeedback(params));
+    if (request !== latestList) return;
     feedbackList.value = result.feedback;
     pagination.value = result.pagination;
   } catch {
+    if (request !== latestList) return;
     loadFailed.value = true; // useFeedback has already said why
   }
 }
@@ -307,8 +321,19 @@ function changePage(page: number) {
   loadFeedback();
 }
 
-async function openDetail(item: FeedbackItem) {
-  selectedFeedback.value = await fetchFeedbackById(item.id);
+async function showDetail(id: number) {
+  const request = ++detailRequest;
+  const fresh = await read(() => fetchFeedbackById(id));
+  if (request === detailRequest) selectedFeedback.value = fresh;
+}
+
+function openDetail(item: FeedbackItem) {
+  return showDetail(item.id);
+}
+
+function closeDetail() {
+  detailRequest++;
+  selectedFeedback.value = null;
 }
 
 async function onSubmitted() {
@@ -316,22 +341,37 @@ async function onSubmitted() {
   await Promise.all([loadFeedback(), loadStats()]);
 }
 
-function onStatusChanged(status: string) {
-  if (selectedFeedback.value) {
+// Set on the list row and the open ticket, whichever still shows this id.
+function setStatus(id: number, status: string) {
+  const row = feedbackList.value.find((f) => f.id === id);
+  if (row) row.status = status;
+  if (selectedFeedback.value?.id === id) {
     selectedFeedback.value = { ...selectedFeedback.value, status };
-    const idx = feedbackList.value.findIndex(
-      (f) => f.id === selectedFeedback.value!.id,
-    );
-    if (idx !== -1)
-      feedbackList.value[idx] = { ...feedbackList.value[idx], status };
-    loadStats();
   }
 }
 
+function changeStatus(status: string) {
+  const ticket = selectedFeedback.value;
+  if (!ticket) return;
+  const { id, status: previous } = ticket;
+  void run(id, async () => {
+    setStatus(id, status);
+    try {
+      await track(() => updateStatus(id, status));
+    } catch {
+      // useFeedback has already said why.
+      const shown =
+        feedbackList.value.find((f) => f.id === id) ??
+        (selectedFeedback.value?.id === id ? selectedFeedback.value : null);
+      if (shown?.status === status) setStatus(id, previous);
+      return;
+    }
+    void loadStats();
+  });
+}
+
 async function onReplyAdded() {
-  if (selectedFeedback.value) {
-    selectedFeedback.value = await fetchFeedbackById(selectedFeedback.value.id);
-  }
+  if (selectedFeedback.value) await showDetail(selectedFeedback.value.id);
 }
 
 function onReplyUpdated(responseId: number, message: string) {

@@ -26,6 +26,7 @@ const ingredientApi = vi.hoisted(() => ({
   getMissingRecipes: vi.fn(),
   getRecipe: vi.fn(),
   setRecipe: vi.fn(),
+  remove: vi.fn(),
 }));
 
 vi.mock("@/services/ingredientApi", () => ({ ingredientApi }));
@@ -36,7 +37,7 @@ vi.mock("@/stores/auth", () => ({
   useAuthStore: () => ({ restaurantId: "restaurant-1" }),
 }));
 vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
-  useConfirmModal: () => ({ confirm: vi.fn() }),
+  useConfirmModal: () => ({ confirm: async () => true }),
 }));
 // Echo the fallback key so each test records which one its path uses — a key
 // that does not exist in the locale files would otherwise render as the raw
@@ -202,4 +203,45 @@ describe("IngredientsView recipe editing", () => {
       ],
     });
   });
+});
+
+it("removes a deleted ingredient at once and puts it back on failure", async () => {
+  ingredientApi.list.mockResolvedValue({
+    items: [ingredient(1, "Flour")],
+    total: 1,
+  });
+  ingredientApi.getCategories.mockResolvedValue([]);
+  let fail!: (error: Error) => void;
+  ingredientApi.remove.mockReturnValueOnce(
+    new Promise((_resolve, reject) => (fail = reject)),
+  );
+  const wrapper = mountView();
+  await flushPromises();
+  const table = () => wrapper.findComponent({ name: "IngredientTable" });
+
+  table().vm.$emit("delete", ingredient(1, "Flour"));
+  await flushPromises();
+  expect(table().exists()).toBe(false);
+
+  fail(new Error("boom"));
+  await flushPromises();
+  expect(table().props("items")).toHaveLength(1);
+});
+
+it("pulls the next page's rows up after a delete", async () => {
+  ingredientApi.list.mockResolvedValue({
+    items: [ingredient(1, "Flour"), ingredient(2, "Salt")],
+    total: 51,
+  });
+  ingredientApi.getCategories.mockResolvedValue([]);
+  ingredientApi.remove.mockResolvedValueOnce(undefined);
+  const wrapper = mountView();
+  await flushPromises();
+  ingredientApi.list.mockClear();
+
+  wrapper
+    .findComponent({ name: "IngredientTable" })
+    .vm.$emit("delete", ingredient(1, "Flour"));
+  await flushPromises();
+  expect(ingredientApi.list).toHaveBeenCalledOnce();
 });

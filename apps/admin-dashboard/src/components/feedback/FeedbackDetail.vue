@@ -46,11 +46,22 @@
         />
       </div>
       <div class="flex justify-end gap-2">
-        <button type="button" class="btn-secondary" @click="cancelFeedbackEdit">
+        <button
+          type="button"
+          class="btn-secondary"
+          :disabled="isPending('ticket')"
+          @click="cancelFeedbackEdit"
+        >
           {{ t("feedback.cancelEdit") }}
         </button>
-        <button type="submit" class="btn-primary" :disabled="!isEditFormValid">
-          {{ t("feedback.saveEdit") }}
+        <button
+          type="submit"
+          class="btn-primary"
+          :disabled="!isEditFormValid || isPending('ticket')"
+        >
+          {{
+            isPending("ticket") ? t("common.saving") : t("feedback.saveEdit")
+          }}
         </button>
       </div>
     </form>
@@ -107,6 +118,7 @@
         <select
           v-if="isAdmin"
           :value="feedback.status"
+          :disabled="statusBusy"
           :aria-label="t('feedback.allStatuses')"
           @change="handleStatusChange"
         >
@@ -129,6 +141,7 @@
             class="btn-ghost btn-icon text-ios-red"
             :title="t('feedback.deleteFeedback')"
             :aria-label="t('feedback.deleteFeedback')"
+            :disabled="isPending('ticket')"
             @click="handleDeleteFeedback"
           >
             <Trash2 class="h-4 w-4" aria-hidden="true" />
@@ -177,6 +190,7 @@
                 class="btn-ghost btn-icon"
                 :title="t('feedback.deleteReply')"
                 :aria-label="t('feedback.deleteReply')"
+                :disabled="isPending(`reply-${response.id}`)"
                 @click="handleDeleteResponse(response.id)"
               >
                 <Trash2 class="h-4 w-4" aria-hidden="true" />
@@ -196,6 +210,7 @@
               <button
                 type="button"
                 class="btn-secondary btn-sm"
+                :disabled="isPending(`reply-${response.id}`)"
                 @click="cancelEdit"
               >
                 {{ t("feedback.cancelEdit") }}
@@ -203,12 +218,18 @@
               <button
                 type="button"
                 :disabled="
-                  !editingMessage.trim() || editingMessage === response.message
+                  !editingMessage.trim() ||
+                  editingMessage === response.message ||
+                  isPending(`reply-${response.id}`)
                 "
                 class="btn-primary btn-sm"
                 @click="handleUpdateResponse(response.id)"
               >
-                {{ t("feedback.saveEdit") }}
+                {{
+                  isPending(`reply-${response.id}`)
+                    ? t("common.saving")
+                    : t("feedback.saveEdit")
+                }}
               </button>
             </div>
           </template>
@@ -262,6 +283,7 @@ import { useDateFormatter } from "@/composables/useDateFormatter";
 import { useAuthStore } from "@/stores/auth";
 import { UserRole } from "@/types";
 import { useFeedback } from "@/composables/useFeedback";
+import { useRowWrites } from "@/composables/useRowWrites";
 import { safeExternalHref } from "@/utils/safeExternalHref";
 import type {
   FeedbackItem,
@@ -309,9 +331,10 @@ const EDIT_SELECTS = [
   },
 ] as const;
 
-const props = defineProps<{ feedback: FeedbackItem }>();
+const props = defineProps<{ feedback: FeedbackItem; statusBusy?: boolean }>();
 const emit = defineEmits<{
-  statusChanged: [status: string];
+  // The view writes the status: a rollback must survive this dialog closing.
+  statusChange: [status: string];
   replyAdded: [];
   replyUpdated: [responseId: number, message: string];
   replyDeleted: [responseId: number];
@@ -325,12 +348,12 @@ const { confirm } = useConfirmModal();
 const authStore = useAuthStore();
 const {
   addResponse,
-  updateStatus,
   updateResponse,
   deleteResponse,
   updateFeedback,
   deleteFeedback,
 } = useFeedback();
+const { run, isPending } = useRowWrites<string>();
 
 const isAdmin = computed(() => authStore.user?.role === UserRole.ADMIN);
 const currentUserId = computed(() => authStore.user?.id);
@@ -394,9 +417,11 @@ async function handleSaveFeedback() {
     return;
   }
 
-  const updated = await updateFeedback(props.feedback.id, payload);
-  emit("feedbackUpdated", updated);
-  isEditingFeedback.value = false;
+  await run("ticket", async () => {
+    const updated = await updateFeedback(props.feedback.id, payload);
+    emit("feedbackUpdated", updated);
+    isEditingFeedback.value = false;
+  });
 }
 
 const confirmDelete = (title: string, message: string) =>
@@ -408,8 +433,10 @@ async function handleDeleteFeedback() {
     t("feedback.deleteConfirm"),
   );
   if (!confirmed) return;
-  await deleteFeedback(props.feedback.id);
-  emit("feedbackDeleted");
+  await run("ticket", async () => {
+    await deleteFeedback(props.feedback.id);
+    emit("feedbackDeleted");
+  });
 }
 
 const visibleResponses = computed(() => props.feedback.responses ?? []);
@@ -436,14 +463,14 @@ function cancelEdit() {
 }
 
 async function handleUpdateResponse(responseId: number) {
-  if (!editingMessage.value.trim()) return;
-  await updateResponse(
-    props.feedback.id,
-    responseId,
-    editingMessage.value.trim(),
-  );
-  emit("replyUpdated", responseId, editingMessage.value.trim());
-  cancelEdit();
+  const message = editingMessage.value.trim();
+  if (!message) return;
+  await run(`reply-${responseId}`, async () => {
+    await updateResponse(props.feedback.id, responseId, message);
+    emit("replyUpdated", responseId, message);
+    // Another reply may have been opened for editing meanwhile.
+    if (editingResponseId.value === responseId) cancelEdit();
+  });
 }
 
 async function handleDeleteResponse(responseId: number) {
@@ -452,14 +479,14 @@ async function handleDeleteResponse(responseId: number) {
     t("feedback.deleteReplyConfirm"),
   );
   if (!confirmed) return;
-  await deleteResponse(props.feedback.id, responseId);
-  emit("replyDeleted", responseId);
+  await run(`reply-${responseId}`, async () => {
+    await deleteResponse(props.feedback.id, responseId);
+    emit("replyDeleted", responseId);
+  });
 }
 
-async function handleStatusChange(e: Event) {
-  const status = (e.target as HTMLSelectElement).value;
-  await updateStatus(props.feedback.id, status);
-  emit("statusChanged", status);
+function handleStatusChange(e: Event) {
+  emit("statusChange", (e.target as HTMLSelectElement).value);
 }
 
 const isReplying = ref(false);

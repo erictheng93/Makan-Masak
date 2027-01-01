@@ -119,13 +119,19 @@
           <button
             type="button"
             class="btn-primary btn-sm"
+            :disabled="isBusy?.(request.id)"
             @click="emit('approve', request)"
           >
-            {{ t("swapRequests.approve") }}
+            {{
+              isBusy?.(request.id)
+                ? t("common.processing")
+                : t("swapRequests.approve")
+            }}
           </button>
           <button
             type="button"
             class="btn-ghost btn-sm text-ios-red"
+            :disabled="isBusy?.(request.id)"
             @click="emit('reject', request)"
           >
             {{ t("swapRequests.reject") }}
@@ -149,6 +155,8 @@ import { ArrowPathIcon } from "@heroicons/vue/24/outline";
 interface Props {
   requests: SwapRequest[];
   loading?: boolean;
+  /** Whether this request's approval is being saved. */
+  isBusy?: (requestId: SwapRequest["id"]) => boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {

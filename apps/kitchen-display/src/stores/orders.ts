@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { ref, computed, watchEffect, onScopeDispose } from "vue";
+import { ref, computed, watch, watchEffect, onScopeDispose } from "vue";
 import { kitchenApi } from "@/services/kitchenApi";
 import { offlineService } from "@/services/offlineService";
 import type {
@@ -40,6 +40,54 @@ const isOrderStatus = (value: unknown): value is OrderStatus =>
 // The statuses the kitchen board shows; the REST list returns exactly these.
 const isKitchenBoardStatus = (value: unknown): boolean =>
   value === "confirmed" || value === "preparing" || value === "ready";
+
+// Forward-only ranks: our own writes and overlays never move anything back.
+const ITEM_RANK: Record<ItemStatus, number> = {
+  pending: 0,
+  preparing: 1,
+  ready: 2,
+  completed: 3,
+};
+const ORDER_RANK: Partial<Record<OrderStatus, number>> = {
+  confirmed: 1,
+  preparing: 2,
+  ready: 3,
+  delivered: 4,
+};
+
+const advanceItem = (
+  order: KitchenOrder,
+  itemId: number,
+  status: ItemStatus,
+  at: string,
+  orderStatus?: OrderStatus,
+): boolean => {
+  const item = order.items.find((i) => i.id === itemId);
+  if (!item) return false;
+
+  if (ITEM_RANK[status] >= ITEM_RANK[item.status]) {
+    item.status = status;
+    if (status === "preparing" && !item.startedAt) item.startedAt = at;
+    else if (status === "ready" && !item.completedAt) item.completedAt = at;
+  }
+  if (
+    orderStatus &&
+    !((ORDER_RANK[orderStatus] ?? 9) < (ORDER_RANK[order.status] ?? 0))
+  ) {
+    order.status = orderStatus;
+  }
+  return true;
+};
+
+/** An online item tap, kept until a list request sent after its reply lands. */
+interface ItemTap {
+  orderId: string | number;
+  itemId: number;
+  status: ItemStatus;
+  at: string;
+  orderStatus?: OrderStatus;
+  confirmed?: number;
+}
 
 const normalizeEventType = (type: KitchenSSEEvent["type"]) => {
   switch (type) {
@@ -198,6 +246,8 @@ export const useOrdersStore = defineStore("orders", () => {
   let latestFetch = 0;
   let boardRestaurant: string | undefined;
   let realtimeEventCount = 0;
+  const itemTaps = new Map<string, ItemTap>();
+  let replyCount = 0;
   // Orders already heard or shown, so catching up chimes only for the rest.
   const knownOrderIds = new Set<string>();
   let hasServerBaseline = false;
@@ -261,6 +311,41 @@ export const useOrdersStore = defineStore("orders", () => {
     stats.value.urgentOrders = urgent;
   });
 
+  // Server or cached data may predate taps that are queued, in flight, or
+  // answered after the request was sent: put those back on top of it.
+  const overlayTaps = (list: KitchenOrder[], sentAt: number) => {
+    const advance = (
+      orderId: string | number,
+      itemId: number,
+      status: ItemStatus,
+      at: string,
+      orderStatus?: OrderStatus,
+    ) => {
+      const order = list.find((o) => sameOrderId(o.id, orderId));
+      if (order) advanceItem(order, itemId, status, at, orderStatus);
+    };
+
+    for (const { type, orderId, itemId, timestamp } of offlineService
+      .pendingActions.value) {
+      if (!itemId || (type !== "start_cooking" && type !== "mark_ready"))
+        continue;
+      advance(
+        orderId,
+        itemId,
+        type === "mark_ready" ? "ready" : "preparing",
+        new Date(timestamp).toISOString(),
+      );
+    }
+
+    for (const [key, tap] of itemTaps) {
+      if (tap.confirmed !== undefined && tap.confirmed <= sentAt) {
+        itemTaps.delete(key);
+        continue;
+      }
+      advance(tap.orderId, tap.itemId, tap.status, tap.at, tap.orderStatus);
+    }
+  };
+
   /**
    * 從 API 獲取訂單資料
    */
@@ -283,12 +368,14 @@ export const useOrdersStore = defineStore("orders", () => {
 
     try {
       let eventsBefore = realtimeEventCount;
+      let sentAt = replyCount;
       let response = await kitchenApi.getOrders(restaurantId);
       if (!current()) return;
       // The response may predate an event applied while it was in flight, so
       // ask again. Only once: constant traffic must not keep this looping.
       if (eventsBefore !== realtimeEventCount) {
         eventsBefore = realtimeEventCount;
+        sentAt = replyCount;
         response = await kitchenApi.getOrders(restaurantId);
         if (!current()) return;
       }
@@ -310,8 +397,10 @@ export const useOrdersStore = defineStore("orders", () => {
         }
         hasServerBaseline = true;
 
-        orders.value = allOrders;
+        // Cache what the server said, before local taps are laid over it.
         offlineService.cacheOrders(allOrders, restaurantId);
+        overlayTaps(allOrders, sentAt);
+        orders.value = allOrders;
         stats.value = response.data.stats;
         lastUpdated.value = new Date();
 
@@ -325,6 +414,7 @@ export const useOrdersStore = defineStore("orders", () => {
       if (!current()) return;
       const cachedOrders = offlineService.getCachedOrders(restaurantId);
       if (shouldQueueOfflineAction() && cachedOrders.length > 0) {
+        overlayTaps(cachedOrders, -1);
         orders.value = cachedOrders;
         updateStats();
         lastUpdated.value = new Date();
@@ -601,25 +691,10 @@ export const useOrdersStore = defineStore("orders", () => {
     if (orderIndex === -1) return;
 
     const order = orders.value[orderIndex];
-    const itemIndex = order.items.findIndex((i) => i.id === itemId);
-    if (itemIndex === -1) return;
-
-    order.items[itemIndex].status = status;
-
-    const now = new Date().toISOString();
-    if (status === "preparing" && !order.items[itemIndex].startedAt) {
-      order.items[itemIndex].startedAt = now;
-    } else if (status === "ready" && !order.items[itemIndex].completedAt) {
-      order.items[itemIndex].completedAt = now;
-    }
-
     // Only the server response (or its realtime order event) may move a card
-    // between columns. Offline actions intentionally remain a local item
-    // preview until their queued request is accepted and the next refresh
-    // supplies the canonical parent status.
-    if (orderStatus) {
-      order.status = orderStatus;
-    }
+    // between columns (#412): callers pass orderStatus from a reply only.
+    const now = new Date().toISOString();
+    if (!advanceItem(order, itemId, status, now, orderStatus)) return;
     orders.value[orderIndex] = { ...order };
     updateStats();
   };
@@ -627,84 +702,99 @@ export const useOrdersStore = defineStore("orders", () => {
   const shouldQueueOfflineAction = () =>
     !offlineService.isOnline.value || !navigator.onLine;
 
+  const findItem = (orderId: string | number, itemId: number) =>
+    orders.value
+      .find((o) => sameOrderId(o.id, orderId))
+      ?.items.find((i) => i.id === itemId);
+
   /**
-   * 開始製作訂單項目
+   * Returns true when only queued, false when a tap on this item is already in
+   * flight (nothing sent), undefined once the server accepted it.
    */
-  const startCooking = async (
+  const moveItem = async (
+    action: "start_cooking" | "mark_ready",
     restaurantId: number | string,
     orderId: string | number,
     itemId: number,
   ) => {
-    try {
-      if (shouldQueueOfflineAction()) {
-        offlineService.queueAction(
-          "start_cooking",
-          orderId,
-          { restaurantId, status: "preparing" },
-          itemId,
-        );
-        applyItemStatus(orderId, itemId, "preparing");
-        return true; // queued, not done
-      }
-
-      const response = await kitchenApi.startCooking(
-        restaurantId,
+    const status = action === "mark_ready" ? "ready" : "preparing";
+    if (shouldQueueOfflineAction()) {
+      offlineService.queueAction(
+        action,
         orderId,
+        { restaurantId, status },
         itemId,
       );
+      applyItemStatus(orderId, itemId, status);
+      return true;
+    }
 
-      if (response.success && response.data) {
-        applyItemStatus(
-          orderId,
-          itemId,
-          "preparing",
-          response.data.orderStatus,
+    const key = `${orderId}:${itemId}`;
+    const earlier = itemTaps.get(key);
+    if (earlier && earlier.confirmed === undefined) return false;
+
+    const item = findItem(orderId, itemId);
+    const before = item && {
+      status: item.status,
+      startedAt: item.startedAt,
+      completedAt: item.completedAt,
+    };
+    const tap: ItemTap = {
+      orderId,
+      itemId,
+      status,
+      at: new Date().toISOString(),
+      orderStatus: earlier?.orderStatus,
+    };
+    itemTaps.set(key, tap);
+    applyItemStatus(orderId, itemId, status);
+
+    try {
+      const response = await (
+        action === "mark_ready"
+          ? kitchenApi.markItemReady
+          : kitchenApi.startCooking
+      ).call(kitchenApi, restaurantId, orderId, itemId);
+      if (!response.success || !response.data) {
+        throw new Error(
+          response.error ||
+            (action === "mark_ready" ? "標記完成失敗" : "開始製作失敗"),
         );
-      } else {
-        throw new Error(response.error || "開始製作失敗");
       }
+      tap.orderStatus = response.data.orderStatus;
+      tap.confirmed = ++replyCount;
+      applyItemStatus(orderId, itemId, status, response.data.orderStatus);
     } catch (error: unknown) {
-      console.error("Failed to start cooking:", error);
+      itemTaps.delete(key);
+      const current = findItem(orderId, itemId);
+      if (before && current?.status === status) {
+        Object.assign(current, before);
+        updateStats();
+      }
+      // The reply may be all that was lost, or another screen was first.
+      if (boardRestaurant !== undefined) void fetchOrders(restaurantId);
+      console.error(`Failed to ${action}:`, error);
       throw error;
     }
   };
+
+  /**
+   * 開始製作訂單項目
+   */
+  const startCooking = (
+    restaurantId: number | string,
+    orderId: string | number,
+    itemId: number,
+  ) => moveItem("start_cooking", restaurantId, orderId, itemId);
 
   /**
    * 標記項目完成
    */
-  const markReady = async (
+  const markReady = (
     restaurantId: number | string,
     orderId: string | number,
     itemId: number,
-  ) => {
-    try {
-      if (shouldQueueOfflineAction()) {
-        offlineService.queueAction(
-          "mark_ready",
-          orderId,
-          { restaurantId, status: "ready" },
-          itemId,
-        );
-        applyItemStatus(orderId, itemId, "ready");
-        return true; // queued, not done
-      }
-
-      const response = await kitchenApi.markItemReady(
-        restaurantId,
-        orderId,
-        itemId,
-      );
-
-      if (response.success && response.data) {
-        applyItemStatus(orderId, itemId, "ready", response.data.orderStatus);
-      } else {
-        throw new Error(response.error || "標記完成失敗");
-      }
-    } catch (error: unknown) {
-      console.error("Failed to mark ready:", error);
-      throw error;
-    }
-  };
+  ) => moveItem("mark_ready", restaurantId, orderId, itemId);
 
   /**
    * 批量開始製作訂單所有項目
@@ -882,6 +972,7 @@ export const useOrdersStore = defineStore("orders", () => {
     latestFetch++;
     boardRestaurant = undefined;
     knownOrderIds.clear();
+    itemTaps.clear();
     hasServerBaseline = false;
     missedOrders.value = null;
     orders.value = [];
@@ -899,6 +990,15 @@ export const useOrdersStore = defineStore("orders", () => {
     error.value = null;
     lastUpdated.value = null;
   };
+
+  // Once queued actions are sent (or discarded), show what the server holds.
+  watch(
+    () => offlineService.pendingActions.value.length,
+    (length, previous) => {
+      if (previous > 0 && length === 0 && boardRestaurant !== undefined)
+        void fetchOrders(boardRestaurant);
+    },
+  );
 
   return {
     // State

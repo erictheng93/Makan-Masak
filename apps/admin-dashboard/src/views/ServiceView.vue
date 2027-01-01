@@ -136,9 +136,14 @@
               v-if="order.status === 'ready' && !order.localPhase"
               type="button"
               class="btn-primary btn-lg"
-              :disabled="busyOrderId === order.id"
+              :disabled="rowWrites.isPending(order.id)"
               @click="startDelivery(order)"
             >
+              <ArrowPathIcon
+                v-if="rowWrites.isPending(order.id)"
+                class="h-4 w-4 animate-spin"
+                aria-hidden="true"
+              />
               {{ t("serviceView.startDelivery") }}
             </button>
             <button
@@ -148,7 +153,7 @@
               "
               type="button"
               class="btn-primary btn-lg"
-              :disabled="busyOrderId === order.id"
+              :disabled="rowWrites.isPending(order.id)"
               @click="completeDelivery(order)"
             >
               {{ t("serviceView.confirmDelivery") }}
@@ -235,6 +240,7 @@ import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useI18n } from "@/i18n";
 import { useDateFormatter } from "@/composables/useDateFormatter";
+import { useRowWrites } from "@/composables/useRowWrites";
 import { useAuthStore } from "@/stores/auth";
 import { api, unwrapApiData } from "@/services/api";
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
@@ -283,7 +289,7 @@ interface ServiceOrder {
 const now = ref(Date.now());
 const ordersLoaded = ref(false);
 const loadFailed = ref(false);
-const busyOrderId = ref<string | null>(null);
+const rowWrites = useRowWrites<string>();
 const selectedTable = ref("");
 const todayDelivered = ref(0);
 const deliveryEfficiency = ref(0);
@@ -466,16 +472,26 @@ const filteredOrders = computed(() => {
 });
 
 // 方法
+const updateAverageDeliveryTime = () => {
+  const records = todayDeliveryRecords.value;
+  if (records.length === 0) return;
+  avgDeliveryTime.value = Math.round(
+    records.reduce((sum, r) => sum + r.duration, 0) / records.length,
+  );
+};
+
 const refreshOrders = async () => {
   try {
     // Auth may hydrate after this view is created, or change without a reload.
     syncDeliveryPhasesWithAuthenticatedSession();
 
     // Delivery in progress is local to this device, so only fetch server-ready orders.
-    const response = await api.get("/orders", {
-      status: "ready",
-      restaurantId: authStore.restaurantId,
-    });
+    const response = await rowWrites.read(() =>
+      api.get("/orders", {
+        status: "ready",
+        restaurantId: authStore.restaurantId,
+      }),
+    );
     const data = unwrapApiData<ApiOrder[]>(response);
     if (Array.isArray(data)) {
       // `/orders` is paginated. Only an explicitly single-page response proves
@@ -515,11 +531,13 @@ const refreshOrders = async () => {
     // Also fetch today's delivered orders for the timeline
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
-    const deliveredResponse = await api.get("/orders", {
-      status: "delivered",
-      restaurantId: authStore.restaurantId,
-      dateFrom: todayStart.toISOString(),
-    });
+    const deliveredResponse = await rowWrites.read(() =>
+      api.get("/orders", {
+        status: "delivered",
+        restaurantId: authStore.restaurantId,
+        dateFrom: todayStart.toISOString(),
+      }),
+    );
     const deliveredData = unwrapApiData<ApiOrder[]>(deliveredResponse);
     if (Array.isArray(deliveredData)) {
       todayDelivered.value = deliveredData.length;
@@ -542,16 +560,7 @@ const refreshOrders = async () => {
         };
       });
 
-      // Calculate avg delivery time
-      if (todayDeliveryRecords.value.length > 0) {
-        const totalDuration = todayDeliveryRecords.value.reduce(
-          (sum, r) => sum + r.duration,
-          0,
-        );
-        avgDeliveryTime.value = Math.round(
-          totalDuration / todayDeliveryRecords.value.length,
-        );
-      }
+      updateAverageDeliveryTime();
 
       // Calculate efficiency (on-time percentage estimate)
       deliveryEfficiency.value =
@@ -583,89 +592,95 @@ watch(getDeliveryPhaseStorageKey, (storageKey, previousStorageKey) => {
   }
 });
 
-const startDelivery = async (order: ServiceOrder) => {
-  if (busyOrderId.value) return;
-  busyOrderId.value = order.id;
-  try {
-    const response = await api.post(`/orders/${order.id}/delivery-claim`);
-    const claimed = unwrapApiData<ApiOrder>(response);
-    const index = orders.value.findIndex(
-      (candidate) => candidate.id === order.id,
-    );
-    if (index > -1 && claimed) {
-      orders.value[index].localPhase = "delivering";
-      orders.value[index].deliveryStartTime = claimed.deliveryStartTime;
-      orders.value[index].assignedTo = claimed.deliveryAssignedTo ?? undefined;
+// A claim can lose to a colleague, so it waits for the server.
+const startDelivery = (order: ServiceOrder) =>
+  rowWrites.run(order.id, async () => {
+    try {
+      const response = await rowWrites.track(() =>
+        api.post(`/orders/${order.id}/delivery-claim`),
+      );
+      const claimed = unwrapApiData<ApiOrder>(response);
+      const row = orders.value.find((candidate) => candidate.id === order.id);
+      if (row && claimed) {
+        row.localPhase = "delivering";
+        row.deliveryStartTime = claimed.deliveryStartTime;
+        row.assignedTo = claimed.deliveryAssignedTo ?? undefined;
+      }
+    } catch (err) {
+      console.error("Failed to claim delivery", err);
+      toast.error(t("serviceView.actionFailed"));
+      await refreshOrders();
     }
-  } catch (err) {
-    console.error("Failed to claim delivery", err);
-    toast.error(t("serviceView.actionFailed"));
-    await refreshOrders();
-  } finally {
-    busyOrderId.value = null;
-  }
-};
+  });
 
-const completeDelivery = async (order: ServiceOrder) => {
-  if (busyOrderId.value) return;
-  busyOrderId.value = order.id;
-  try {
+const completeDelivery = (order: ServiceOrder) =>
+  rowWrites.run(order.id, async () => {
     syncDeliveryPhasesWithAuthenticatedSession();
 
-    await api.put(`/orders/${order.id}/status`, {
-      status: "delivered",
-      notes: `Delivered by service crew`,
-    });
+    const findRow = () => orders.value.find((o) => o.id === order.id);
+    const row = findRow();
+    const previous = row && {
+      status: row.status,
+      localPhase: row.localPhase,
+      deliveredAt: row.deliveredAt,
+    };
+    const phaseKey = String(order.id);
+    const storedPhase = localDeliveryPhases.value[phaseKey];
+    const previousAverage = avgDeliveryTime.value;
+    const recordId = `local-${order.id}`;
 
-    // The server now carries this order's truth, so drop the local phase.
-    delete localDeliveryPhases.value[String(order.id)];
+    delete localDeliveryPhases.value[phaseKey];
     persistDeliveryPhases();
+    if (row) {
+      row.status = "delivered";
+      row.localPhase = undefined;
+      row.deliveredAt = new Date().toISOString();
 
-    // Update local state optimistically
-    const index = orders.value.findIndex((o) => o.id === order.id);
-    if (index > -1) {
-      orders.value[index].status = "delivered";
-      orders.value[index].localPhase = undefined;
-      orders.value[index].deliveredAt = new Date().toISOString();
-
-      // Update statistics
       todayDelivered.value++;
-
-      // Add to today's delivery records
-      const duration = order.deliveryStartTime
-        ? Math.round(
-            (new Date().getTime() -
-              new Date(order.deliveryStartTime).getTime()) /
-              (1000 * 60),
-          )
-        : 0;
       todayDeliveryRecords.value.unshift({
-        id: `local-${Date.now()}`,
+        id: recordId,
         orderNumber: order.orderNumber,
         completedAt: formatClockTime(new Date()) || "-",
-        duration,
+        duration: order.deliveryStartTime
+          ? Math.round(
+              (Date.now() - new Date(order.deliveryStartTime).getTime()) /
+                (1000 * 60),
+            )
+          : 0,
       });
-
-      // Recalculate avg delivery time
-      if (todayDeliveryRecords.value.length > 0) {
-        const totalDuration = todayDeliveryRecords.value.reduce(
-          (sum, r) => sum + r.duration,
-          0,
-        );
-        avgDeliveryTime.value = Math.round(
-          totalDuration / todayDeliveryRecords.value.length,
-        );
-      }
+      updateAverageDeliveryTime();
     }
-  } catch (err) {
-    console.error("Complete delivery error:", err);
-    toast.error(t("serviceView.actionFailed"));
-    // Refresh from server on error
-    await refreshOrders();
-  } finally {
-    busyOrderId.value = null;
-  }
-};
+
+    try {
+      await rowWrites.track(() =>
+        api.put(`/orders/${order.id}/status`, {
+          status: "delivered",
+          notes: `Delivered by service crew`,
+        }),
+      );
+    } catch (err) {
+      console.error("Complete delivery error:", err);
+      const current = findRow();
+      if (previous && current?.status === "delivered") {
+        Object.assign(current, previous);
+      }
+      const index = todayDeliveryRecords.value.findIndex(
+        (r) => r.id === recordId,
+      );
+      if (index > -1) {
+        todayDeliveryRecords.value.splice(index, 1);
+        todayDelivered.value--;
+        avgDeliveryTime.value = previousAverage;
+      }
+      if (storedPhase) {
+        localDeliveryPhases.value[phaseKey] = storedPhase;
+        persistDeliveryPhases();
+      }
+      toast.error(t("serviceView.actionFailed"));
+      // Refresh from server on error
+      await refreshOrders();
+    }
+  });
 
 const contact = (scheme: "tel" | "sms") => {
   const phone = selectedOrderForContact.value?.customerInfo.phone;

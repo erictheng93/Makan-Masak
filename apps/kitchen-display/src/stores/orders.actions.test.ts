@@ -32,6 +32,7 @@ vi.mock("@/services/kitchenApi", () => ({
 vi.mock("@/services/offlineService", () => ({
   offlineService: {
     isOnline: { value: true },
+    pendingActions: { value: [] },
     queueAction: vi.fn(),
     cacheOrders: vi.fn(),
     getCachedOrders: vi.fn(() => []),

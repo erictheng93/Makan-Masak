@@ -228,6 +228,7 @@ import { useToast } from "vue-toastification";
 import { useAuthStore } from "@/stores/auth";
 import { useEmployeeList } from "@/composables/useEmployeeList";
 import { toLocalDateStr } from "@/utils/dateUtils";
+import { useRowWrites } from "@/composables/useRowWrites";
 import { schedulingService } from "@/services/schedulingService";
 import { leavesService } from "@/services/leavesService";
 import type { Employee } from "@/types/employee";
@@ -326,7 +327,12 @@ function goToToday() {
 
 // ── Data ─────────────────────────────────────────────────
 const shiftTemplates = ref<ShiftTemplate[]>([]);
-const schedules = ref<EmployeeSchedule[]>([]);
+const savedSchedules = ref<EmployeeSchedule[]>([]);
+const writes = useRowWrites<number>();
+/** A shift being removed is hidden at once, and comes back if that fails. */
+const schedules = computed(() =>
+  savedSchedules.value.filter((s) => !writes.isPending(s.id)),
+);
 const leaveRequests = ref<LeaveRequest[]>([]);
 const loading = ref(false);
 const loadError = ref<string | null>(null);
@@ -341,32 +347,34 @@ async function loadAll() {
     const startDateStr = toLocalDateStr(dateRange.value.start);
     const endDateStr = toLocalDateStr(dateRange.value.end);
 
-    const [templates, sched, leaves] = await Promise.all([
-      schedulingService.getShiftTemplates(restaurantId.value),
-      fetchAllPages((page, limit) =>
-        schedulingService
-          .getSchedules({
-            restaurantId: restaurantId.value!,
+    const [templates, sched, leaves] = await writes.read(() =>
+      Promise.all([
+        schedulingService.getShiftTemplates(restaurantId.value),
+        fetchAllPages((page, limit) =>
+          schedulingService
+            .getSchedules({
+              restaurantId: restaurantId.value!,
+              startDate: startDateStr,
+              endDate: endDateStr,
+              page,
+              limit,
+            })
+            .then((response) => response.data),
+        ),
+        fetchAllPages((page, limit) =>
+          leavesService.getRequests(restaurantId.value!, {
+            status: "approved",
             startDate: startDateStr,
             endDate: endDateStr,
             page,
             limit,
-          })
-          .then((response) => response.data),
-      ),
-      fetchAllPages((page, limit) =>
-        leavesService.getRequests(restaurantId.value!, {
-          status: "approved",
-          startDate: startDateStr,
-          endDate: endDateStr,
-          page,
-          limit,
-        }),
-      ),
-    ]);
+          }),
+        ),
+      ]),
+    );
 
     shiftTemplates.value = templates;
-    schedules.value = sched;
+    savedSchedules.value = sched;
     leaveRequests.value = leaves;
   } catch (e: unknown) {
     loadError.value = resolveUserFacingError(e, t, {
@@ -558,16 +566,15 @@ async function confirmAssign() {
 
   assigning.value = true;
   try {
-    const newSchedule = await schedulingService.createSchedule(
-      restaurantId.value,
-      {
+    const newSchedule = await writes.track(() =>
+      schedulingService.createSchedule(restaurantId.value!, {
         employeeId,
         shiftTemplateId: templateId,
         workDate: date,
         startTime: template.startTime,
         endTime: template.endTime,
         scheduledHours: template.durationMinutes / 60,
-      },
+      }),
     );
     const employee = users.value.find((u) => u.id === employeeId);
     const enrichedSchedule = {
@@ -577,7 +584,7 @@ async function confirmAssign() {
         ? { id: employee.id, fullName: employee.fullName || employee.username }
         : undefined,
     };
-    schedules.value = [...schedules.value, enrichedSchedule];
+    savedSchedules.value = [...savedSchedules.value, enrichedSchedule];
     pendingAssignment.value = null;
     toast.success(t("success.scheduled"));
   } catch (e: unknown) {
@@ -603,17 +610,21 @@ async function handleRemove(scheduleId: number) {
     confirmLabel: t("common.delete"),
   });
   if (!confirmed) return;
-  try {
-    await schedulingService.deleteSchedule(scheduleId);
-    schedules.value = schedules.value.filter((s) => s.id !== scheduleId);
-    toast.success(t("success.deleted"));
-  } catch (e: unknown) {
-    toast.error(
-      resolveUserFacingError(e, t, {
-        fallbackKey: "employees.scheduling.removeFailed",
-      }).message,
-    );
-  }
+  await writes.run(scheduleId, async () => {
+    try {
+      await writes.track(() => schedulingService.deleteSchedule(scheduleId));
+      savedSchedules.value = savedSchedules.value.filter(
+        (s) => s.id !== scheduleId,
+      );
+      toast.success(t("success.deleted"));
+    } catch (e: unknown) {
+      toast.error(
+        resolveUserFacingError(e, t, {
+          fallbackKey: "employees.scheduling.removeFailed",
+        }).message,
+      );
+    }
+  });
 }
 
 function handleCellClick(templateId: number, date: string) {

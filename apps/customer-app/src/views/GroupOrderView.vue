@@ -260,7 +260,13 @@ async function viewOrderTracking(): Promise<void> {
   }
 }
 
+function clearActionMessages(): void {
+  viewError.value = "";
+  splitNotice.value = "";
+}
+
 async function updateQuantity(itemId: string, quantity: number): Promise<void> {
+  clearActionMessages();
   try {
     await group.updateCartItem(itemId, { quantity });
   } catch (error) {
@@ -271,6 +277,7 @@ async function updateQuantity(itemId: string, quantity: number): Promise<void> {
 }
 
 async function removeItem(itemId: string): Promise<void> {
+  clearActionMessages();
   try {
     await group.removeFromCart(itemId);
   } catch (error) {
@@ -281,6 +288,7 @@ async function removeItem(itemId: string): Promise<void> {
 }
 
 async function changeFeeMode(mode: GroupOrderFeeMode): Promise<void> {
+  clearActionMessages();
   try {
     await group.setFeeMode(mode);
   } catch (error) {
@@ -290,15 +298,23 @@ async function changeFeeMode(mode: GroupOrderFeeMode): Promise<void> {
   }
 }
 
+const isSettlingShare = ref(false);
+
 async function settleMyShare(): Promise<void> {
+  if (isSettlingShare.value) return;
+  isSettlingShare.value = true;
+  clearActionMessages();
   try {
     await group.settleMyShare();
   } catch (error) {
     viewError.value = t(getGroupOrderErrorI18nKey(error, "group.settleFailed"));
+  } finally {
+    isSettlingShare.value = false;
   }
 }
 
 async function changeSplitMode(mode: SplitBillConfig["mode"]): Promise<void> {
+  clearActionMessages();
   try {
     await group.setSplitBillMode(mode);
   } catch {
@@ -321,6 +337,7 @@ async function submitGroupOrder(): Promise<void> {
     isSubmitting.value = false;
     return;
   }
+  clearActionMessages();
   submitError.value = "";
   orderPlacedWarning.value = "";
 
@@ -474,6 +491,7 @@ onUnmounted(() => {
           :order-status="group.groupOrder.value.status"
           :split-bills="group.splitBills.value"
           :my-split-bill="group.mySplitBill.value"
+          :settling="isSettlingShare"
           @update-quantity="updateQuantity"
           @remove-item="removeItem"
           @change-split-mode="changeSplitMode"

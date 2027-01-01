@@ -7,6 +7,7 @@ import Header from "./Header.vue";
 
 const realtimeStatus = ref("disconnected");
 const restaurantId = ref<string | null>("restaurant-1");
+const logout = vi.fn(() => new Promise<void>(() => {}));
 
 vi.mock("@/composables/useRealtimeConnection", () => ({
   useRealtimeConnection: () => ({
@@ -19,6 +20,7 @@ vi.mock("@/stores/auth", () => ({
   useAuthStore: () => ({
     user: { username: "owner", role: 1 },
     restaurantId,
+    logout,
   }),
 }));
 
@@ -104,5 +106,16 @@ describe("Header", () => {
     const wrapper = mountHeader();
 
     expect(wrapper.text()).toContain("header.realtime.noRestaurant");
+  });
+
+  it("locks the logout item while signing out", async () => {
+    const wrapper = mountHeader();
+    const item = wrapper.get('[data-testid="header-logout"]');
+
+    await item.trigger("click");
+    await item.trigger("click");
+
+    expect(item.attributes("disabled")).toBeDefined();
+    expect(logout).toHaveBeenCalledOnce();
   });
 });

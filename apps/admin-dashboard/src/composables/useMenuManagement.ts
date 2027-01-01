@@ -9,6 +9,8 @@ import {
 import { useRealtime } from "@/services/realtimeService";
 import { RealtimeEventType } from "@makanmasak/shared-types";
 import { api } from "@/services/api";
+import { useRowWrites } from "@/composables/useRowWrites";
+import { removeRow } from "@/utils/removeRow";
 import { useAuthStore } from "@/stores/auth";
 import { useToast } from "vue-toastification";
 import { useI18n } from "@/i18n";
@@ -137,18 +139,15 @@ const normalizeItem = (item: MenuItemData): MenuItemData => ({
   isAvailable: !!item.isAvailable,
 });
 
-// Bumped when an own write starts and ends: a fetch spanning either may hold a
-// snapshot from before that write and must not overwrite the local patch.
-let ownWriteEpoch = 0;
+// A menu read that overlaps an own write is asked again, so it cannot undo it.
+const menuWrites = useRowWrites<number>();
 
 async function trackOwnWrite<T>(write: () => Promise<T>): Promise<T> {
   ownWrites++;
-  ownWriteEpoch++;
   try {
-    return await write();
+    return await menuWrites.track(write);
   } finally {
     ownWrites--;
-    ownWriteEpoch++;
     lastOwnWriteEnd = Date.now();
   }
 }
@@ -213,7 +212,6 @@ export function useMenuManagement() {
     if (!authStore.restaurantId || disposed) return;
     const restaurantId = authStore.restaurantId;
     const request = ++menuRequest;
-    const epoch = ownWriteEpoch;
     // These lists outlive the page; another shop's dishes must not stand in.
     if (listedRestaurantId !== restaurantId) {
       listedRestaurantId = restaurantId;
@@ -222,20 +220,20 @@ export function useMenuManagement() {
     }
     isLoading.value = true;
     try {
-      const response = await api.get<{
-        categories: CategoryData[];
-        menuItems: MenuItemData[];
-      }>(`/menu/${restaurantId}?includeAll=true`, {
-        headers: { "Cache-Control": "no-cache" },
-      });
+      const response = await menuWrites.read(() =>
+        api.get<{
+          categories: CategoryData[];
+          menuItems: MenuItemData[];
+        }>(`/menu/${restaurantId}?includeAll=true`, {
+          headers: { "Cache-Control": "no-cache" },
+        }),
+      );
       if (
         disposed ||
         request !== menuRequest ||
         restaurantId !== authStore.restaurantId
       )
         return;
-      // An own write landed mid-flight; this snapshot may predate it.
-      if (epoch !== ownWriteEpoch) return void (await fetchMenu());
       const payload = response.data?.success ? response.data.data : undefined;
       loadFailed.value = !payload;
       if (payload) {
@@ -392,7 +390,7 @@ export function useMenuManagement() {
   const deleteCategory = async (categoryId: number) => {
     try {
       await trackOwnWrite(() => api.delete(`/menu/categories/${categoryId}`));
-      // Optimistically remove from local state
+      // The server has confirmed: drop the category and its dishes here too.
       categories.value = categories.value.filter((c) => c.id !== categoryId);
       menuItems.value = menuItems.value.filter(
         (i) => i.categoryId !== categoryId,
@@ -414,19 +412,39 @@ export function useMenuManagement() {
 
   const reorderCategories = async (orderedCategories: CategoryData[]) => {
     if (!authStore.restaurantId) return;
-    // Optimistic update
-    categories.value = orderedCategories;
+    const before = new Map(
+      categories.value.map((c, index) => [
+        c.id,
+        { index, sortOrder: c.sortOrder },
+      ]),
+    );
+    // Optimistic update, sortOrder included: a later category edit sends it.
+    categories.value = orderedCategories.map((c, i) => ({
+      ...c,
+      sortOrder: i,
+    }));
     try {
-      await api.patch(`/menu/${authStore.restaurantId}/categories/reorder`, {
-        categories: orderedCategories.map((c, i) => ({
-          id: c.id,
-          sortOrder: i,
-        })),
-      });
+      await trackOwnWrite(() =>
+        api.patch(`/menu/${authStore.restaurantId}/categories/reorder`, {
+          categories: orderedCategories.map((c, i) => ({
+            id: c.id,
+            sortOrder: i,
+          })),
+        }),
+      );
     } catch (error) {
       console.error("Failed to reorder categories:", error);
       toast.error(t("menu.errors.reorderFailed"));
-      await fetchMenu(); // rollback
+      categories.value = categories.value
+        .map((c) => ({
+          ...c,
+          sortOrder: before.get(c.id)?.sortOrder ?? c.sortOrder,
+        }))
+        .sort(
+          (a, b) =>
+            (before.get(a.id)?.index ?? 0) - (before.get(b.id)?.index ?? 0),
+        );
+      await fetchMenu();
     }
   };
 
@@ -463,6 +481,8 @@ export function useMenuManagement() {
       updatedAt?: number;
     },
     editingId?: number,
+    // `quiet`: the caller has more to write and reports success itself.
+    { quiet = false } = {},
   ): Promise<SaveMenuItemOutcome> => {
     if (!authStore.restaurantId) return "failed";
     try {
@@ -488,7 +508,7 @@ export function useMenuManagement() {
           }),
         );
         saved = response.data?.data;
-        toast.success(t("menu.toast.itemUpdated"));
+        if (!quiet) toast.success(t("menu.toast.itemUpdated"));
       } else {
         const { updatedAt: _updatedAt, ...createPayload } = payload;
         const response = await trackOwnWrite(() =>
@@ -614,9 +634,9 @@ export function useMenuManagement() {
   };
 
   const deleteMenuItem = async (item: MenuItemData) => {
+    const restore = removeRow(menuItems.value, item.id);
     try {
       await trackOwnWrite(() => api.delete(`/menu/items/${item.id}`));
-      menuItems.value = menuItems.value.filter((i) => i.id !== item.id);
       toast.success(t("menu.toast.itemDeleted"));
     } catch (error: unknown) {
       console.error("Failed to delete menu item:", error);
@@ -625,7 +645,8 @@ export function useMenuManagement() {
           fallbackKey: "menu.errors.deleteFailed",
         }).message,
       );
-      // Re-fetch to restore state if delete failed
+      restore();
+      // It may be gone already (deleted elsewhere), so check.
       await fetchMenu();
     }
   };
@@ -649,12 +670,16 @@ export function useMenuManagement() {
           isAvailable: !previous,
         }),
       );
-      // Keep the version fresh so a following edit does not hit a false conflict.
-      const updatedAt = response.data?.data?.updatedAt;
-      if (updatedAt) target.updatedAt = updatedAt;
+      // Version and fields travel together: a new updatedAt over an old price
+      // would let the next edit here silently revert another device's change.
+      const saved = response.data?.data;
+      if (saved && menuItems.value.some((i) => i.id === item.id)) {
+        upsertItem({ ...saved, id: item.id });
+      }
     } catch (error) {
       console.error("Failed to toggle status:", error);
-      target.isAvailable = previous;
+      const row = menuItems.value.find((i) => i.id === item.id);
+      if (row && row.isAvailable === !previous) row.isAvailable = previous;
       toast.error(t("menu.errors.toggleFailed"));
     } finally {
       togglingItemIds.delete(item.id);

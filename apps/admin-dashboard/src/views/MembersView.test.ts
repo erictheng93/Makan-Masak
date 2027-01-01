@@ -839,6 +839,50 @@ describe("MembersView", () => {
   });
 });
 
+describe("MembersView writes against the drawer", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    list.mockResolvedValue(listResponse([member()]));
+    stats.mockResolvedValue({
+      totalMembers: 1,
+      newThisMonth: 0,
+      repeatRate: 0,
+      avgOrderValueCents: 0,
+    });
+    getMember.mockResolvedValue(member());
+    listOrders.mockResolvedValue(ordersResponse([]));
+    confirmModal.mockResolvedValue(true);
+  });
+
+  it("keeps an unsaved note through a block and stays closed if closed", async () => {
+    let answer!: (value: MemberListItem) => void;
+    update.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const wrapper = await mountView();
+    await openFirstMember(wrapper);
+    await flushPromises();
+    await wrapper.get('[data-testid="member-note-input"]').setValue("vip");
+
+    await wrapper.get('[data-testid="member-block-toggle"]').trigger("click");
+    await flushPromises();
+    answer(member({ isBlocked: true }));
+    await flushPromises();
+    expect(
+      wrapper.get<HTMLTextAreaElement>('[data-testid="member-note-input"]')
+        .element.value,
+    ).toBe("vip");
+
+    update.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await wrapper.get('[data-testid="member-block-toggle"]').trigger("click");
+    await flushPromises();
+    await wrapper.get('[data-testid="member-detail-close"]').trigger("click");
+    answer(member());
+    await flushPromises();
+    expect(wrapper.find('[data-testid="member-note-input"]').exists()).toBe(
+      false,
+    );
+  });
+});
+
 describe("MembersView search ordering", () => {
   it("ignores an older response that arrives late", async () => {
     let resolveOld!: (value: unknown) => void;

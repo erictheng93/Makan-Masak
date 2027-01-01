@@ -67,46 +67,31 @@ export function isFavoriteMarket(marketId: string) {
   return listFavoriteMarkets().some((market) => market.id === marketId);
 }
 
-export function toggleFavoriteMarket(market: MarketListItem) {
-  const favorites = listFavoriteMarkets();
-  const exists = favorites.some((item) => item.id === market.id);
-  const nextFavorites = exists
-    ? favorites.filter((item) => item.id !== market.id)
-    : [
-        marketSnapshot(market),
-        ...favorites.filter((item) => item.id !== market.id),
-      ];
+export function removeFavoriteMarket(marketId: string) {
+  writeMarkets(
+    FAVORITES_KEY,
+    listFavoriteMarkets().filter((item) => item.id !== marketId),
+  );
+}
 
-  writeMarkets(FAVORITES_KEY, nextFavorites);
-  return !exists;
+export function setFavoriteMarket(market: MarketListItem, favorited: boolean) {
+  removeFavoriteMarket(market.id);
+  if (favorited) {
+    writeMarkets(FAVORITES_KEY, [
+      marketSnapshot(market),
+      ...listFavoriteMarkets(),
+    ]);
+  }
+}
+
+export function toggleFavoriteMarket(market: MarketListItem) {
+  const favorited = !isFavoriteMarket(market.id);
+  setFavoriteMarket(market, favorited);
+  return favorited;
 }
 
 export function isCustomerFavoriteSyncAvailable() {
   return hasCustomerAccessToken();
-}
-
-export async function syncFavoriteMarketPreference(
-  market: MarketListItem,
-  favorited: boolean,
-) {
-  if (!isCustomerFavoriteSyncAvailable()) return;
-
-  const favorites = await customerIdentityApi.listFavorites("market");
-  const existing = favorites.find(
-    (favorite) => favorite.targetId === market.id,
-  );
-
-  if (favorited && !existing) {
-    await customerIdentityApi.addFavorite({
-      targetType: "market",
-      targetId: market.id,
-    });
-    return;
-  }
-
-  if (!favorited && existing) {
-    await customerIdentityApi.removeFavorite(existing.id);
-  }
 }
 
 export async function hydrateFavoriteMarketsFromIdentity(

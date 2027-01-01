@@ -27,7 +27,7 @@ vi.mock("@/stores/auth", () => ({
 }));
 
 vi.mock("@/services/reservationService", () => ({
-  ReservationService: { listReservations: vi.fn() },
+  ReservationService: { listReservations: vi.fn(), markArrived: vi.fn() },
 }));
 
 function buildReservation(overrides = {}) {
@@ -119,6 +119,67 @@ describe("ReservationTab", () => {
     expect(ReservationService.listReservations).toHaveBeenLastCalledWith(
       expect.objectContaining({ page: 2 }),
     );
+    wrapper.unmount();
+  });
+
+  it("marks arrival at once, and puts it back when the server refuses", async () => {
+    vi.mocked(ReservationService.listReservations).mockResolvedValue({
+      success: true,
+      data: [buildReservation({ status: "confirmed" })],
+    } as never);
+    let reject!: (error: Error) => void;
+    vi.mocked(ReservationService.markArrived).mockReturnValue(
+      new Promise((_resolve, fail) => (reject = fail)),
+    );
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const wrapper = mount(ReservationTab);
+    await flushPromises();
+    const button = () =>
+      wrapper
+        .findAll("button")
+        .find((b) => b.text() === "reservation.markArrived");
+
+    const first = button()!;
+    await first.trigger("click");
+    await first.trigger("click");
+    expect(wrapper.get("tbody").text()).toContain("arrived");
+    expect(ReservationService.markArrived).toHaveBeenCalledOnce();
+
+    reject(new Error("refused"));
+    await flushPromises();
+    expect(button()).toBeDefined();
+    expect(toast.error).toHaveBeenCalledOnce();
+    consoleError.mockRestore();
+    wrapper.unmount();
+  });
+
+  it("pulls the next page's rows up when one leaves the status filter", async () => {
+    const confirmed = buildReservation({ status: "confirmed" });
+    vi.mocked(ReservationService.listReservations).mockImplementation(
+      async () =>
+        ({
+          success: true,
+          data: [{ ...confirmed }],
+          pagination: { page: 1, limit: 20, total: 21, totalPages: 2 },
+        }) as never,
+    );
+    vi.mocked(ReservationService.markArrived).mockResolvedValue({
+      data: { ...confirmed, status: "arrived" },
+    } as never);
+    const wrapper = mount(ReservationTab);
+    await flushPromises();
+    await wrapper.get("select").setValue("confirmed");
+    await flushPromises();
+    vi.mocked(ReservationService.listReservations).mockClear();
+
+    await wrapper
+      .findAll("button")
+      .find((b) => b.text() === "reservation.markArrived")!
+      .trigger("click");
+    await flushPromises();
+    expect(ReservationService.listReservations).toHaveBeenCalledOnce();
     wrapper.unmount();
   });
 });

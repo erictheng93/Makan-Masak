@@ -752,7 +752,11 @@ describe("PlatformMarketsView", () => {
       locationLabel: null,
       isPrimary: true,
     });
-    expect(marketsService.listAdminJoinRequests).toHaveBeenCalledTimes(2);
+    // The resolved row is dropped locally; the list is not asked for again.
+    expect(marketsService.listAdminJoinRequests).toHaveBeenCalledTimes(1);
+    expect(
+      wrapper.find('[data-testid="approve-join-request-7"]').exists(),
+    ).toBe(false);
     expect(marketsService.listPlatformReadiness).toHaveBeenCalledTimes(2);
   });
 
@@ -2191,6 +2195,56 @@ describe("PlatformMarketsView", () => {
 
     expect(discoveryService.reindex).toHaveBeenCalledOnce();
     expect(marketsService.listPlatformReadiness).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps unsaved edits in other vendor rows when one row is saved or removed", async () => {
+    const vendor = (restaurantId: string) => ({
+      restaurantId,
+      name: restaurantId,
+      type: "market_stall",
+      category: "food",
+      city: "台中市",
+      district: "西屯區",
+      supportsTakeaway: true,
+      supportsDelivery: false,
+      stallNumber: "A-01",
+      mapPosition: null,
+      isPrimary: false,
+    });
+    vi.mocked(marketsService.listMarketVendors).mockResolvedValue({
+      vendors: [vendor("r1"), vendor("r2"), vendor("r3")],
+      total: 3,
+      page: 1,
+      limit: 10,
+    });
+    vi.mocked(marketsService.updateVendor).mockResolvedValue({} as never);
+    vi.mocked(marketsService.removeVendor).mockResolvedValue(true);
+    const wrapper = mount(PlatformMarketsView);
+    await flushPromises();
+    await wrapper
+      .findAll("button")
+      .find((button) => button.text() === "編輯")!
+      .trigger("click");
+    await flushPromises();
+    const stall = (id: string) =>
+      wrapper.get(`[data-testid="attached-vendor-stall-${id}"]`);
+    const draft = () => (stall("r2").element as HTMLInputElement).value;
+
+    await stall("r2").setValue("B-09");
+    await stall("r1").setValue("A-02");
+    await wrapper
+      .get('[data-testid="attached-vendor-save-r1"]')
+      .trigger("click");
+    await flushPromises();
+    expect(draft()).toBe("B-09");
+    expect(marketsService.listMarketVendors).toHaveBeenCalledTimes(1);
+
+    await wrapper
+      .get('[data-testid="attached-vendor-remove-r3"]')
+      .trigger("click");
+    await flushPromises();
+    expect(marketsService.removeVendor).toHaveBeenCalledWith("market-1", "r3");
+    expect(draft()).toBe("B-09");
   });
 
   it("searches and paginates attached vendors for large markets", async () => {

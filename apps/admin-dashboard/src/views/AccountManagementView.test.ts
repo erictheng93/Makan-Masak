@@ -6,10 +6,11 @@ import type { Component } from "vue";
 
 const get = vi.hoisted(() => vi.fn());
 const post = vi.hoisted(() => vi.fn());
+const patch = vi.hoisted(() => vi.fn());
 const auth = vi.hoisted(() => ({ user: { id: "me", adminTier: "operator" } }));
 
 vi.mock("@/services/api", () => ({
-  api: { get, post, patch: vi.fn() },
+  api: { get, post, patch },
   unwrapApiList: (payload: unknown) => payload,
 }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => auth }));
@@ -100,5 +101,31 @@ describe("AccountManagementView", () => {
     await failed.get("button").trigger("click");
     await flushPromises();
     expect(wrapper.text()).toContain("尚無店主帳號");
+  });
+
+  it("locks the tier select while saving and shows the server's tier after a failure", async () => {
+    let fail!: (error: Error) => void;
+    patch.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    auth.user.adminTier = "administrator";
+    const wrapper = await mountView();
+    await wrapper
+      .get('[data-testid="account-management-tab-admins"]')
+      .trigger("click");
+    const select = wrapper.get(
+      '[data-testid="account-management-tier-select"]',
+    );
+
+    await select.setValue("support");
+    expect(select.attributes("disabled")).toBeDefined();
+    fail(new Error("offline"));
+    await flushPromises();
+
+    expect((select.element as HTMLSelectElement).value).toBe("administrator");
+    expect(select.attributes("disabled")).toBeUndefined();
+    auth.user.adminTier = "operator";
   });
 });

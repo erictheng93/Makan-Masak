@@ -358,6 +358,58 @@ describe("MarketCheckoutTrackingView", () => {
     });
   });
 
+  it("opens a stall order once while its token is being recovered", async () => {
+    localStorage.setItem(
+      "makanmakan_recent_market_checkouts",
+      JSON.stringify([
+        {
+          id: "checkout-1",
+          marketSlug: "fengjia",
+          marketName: "逢甲夜市",
+          childOrderCount: 1,
+          totalAmount: 160,
+          paymentStatus: "pending",
+          phoneLastDigits: "789",
+          createdAt: "2026-06-01T10:00:00.000Z",
+          updatedAt: Date.now(),
+        },
+      ]),
+    );
+    getMarketCheckout.mockResolvedValueOnce({
+      id: "checkout-1",
+      market: { id: "market-1", slug: "fengjia", name: "逢甲夜市" },
+      status: "submitted",
+      childOrders: [
+        {
+          restaurantId: "restaurant-1",
+          restaurantName: "雞排攤",
+          orderId: 101,
+          orderNumber: "A001",
+          totalAmount: 160,
+          tokenExpiresAt: "2026-06-01T12:00:00.000Z",
+        },
+      ],
+      subtotal: 16000,
+      createdAt: "2026-06-01T10:00:00.000Z",
+    });
+    recoverMarketCheckoutGuestToken.mockReturnValueOnce(new Promise(() => {}));
+
+    const wrapper = mountView();
+    await flushPromises();
+
+    await wrapper
+      .get('[data-testid="market-checkout-child-track"]')
+      .trigger("click");
+    await flushPromises();
+
+    const button = wrapper.get('[data-testid="market-checkout-child-track"]');
+    await button.trigger("click");
+
+    expect(button.attributes("disabled")).toBeDefined();
+    expect(recoverMarketCheckoutGuestToken).toHaveBeenCalledOnce();
+    expect(routerPush).not.toHaveBeenCalled();
+  });
+
   it("starts an aggregate market payment and renders the payment summary", async () => {
     getMarketCheckout.mockResolvedValueOnce({
       id: "checkout-1",

@@ -240,6 +240,8 @@ import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import ListPagination from "@/components/common/ListPagination.vue";
 import { useAuthStore } from "@/stores/auth";
 import { ingredientApi } from "@/services/ingredientApi";
+import { useRowWrites } from "@/composables/useRowWrites";
+import { removeRow } from "@/utils/removeRow";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import IngredientTable from "@/components/ingredients/IngredientTable.vue";
@@ -320,18 +322,18 @@ async function handleAdjust(input: {
   reason: ManualStockMovementReason;
   note: string | null;
 }) {
-  if (!restaurantId.value || !adjustingIngredient.value) return;
+  const target = adjustingIngredient.value;
+  if (!restaurantId.value || !target || adjusting.value) return;
   adjusting.value = true;
   adjustError.value = "";
   try {
-    await ingredientApi.adjustStock(
-      restaurantId.value,
-      adjustingIngredient.value.id,
-      input,
+    const saved = await writes.track(() =>
+      ingredientApi.adjustStock(restaurantId.value, target.id, input),
     );
     adjustingIngredient.value = undefined;
     toast.success(t("ingredients.toast.stockAdjusted"));
-    await loadIngredients();
+    // Only the low-stock filter can drop a row whose stock moved.
+    if (!patchRow(saved) || lowStockOnly.value) void loadIngredients();
   } catch (error) {
     console.error("Failed to adjust stock:", error);
     // INGREDIENT_STOCK_CONFLICT means someone else moved the stock between
@@ -452,27 +454,42 @@ function debouncedLoad() {
   }, 300);
 }
 
+const writes = useRowWrites<number>();
+let latestLoad = 0;
+
+function patchRow(saved: IngredientDefinitionResponse | undefined): boolean {
+  const index = ingredients.value.findIndex((row) => row.id === saved?.id);
+  if (!saved || index < 0) return false;
+  ingredients.value[index] = saved;
+  return true;
+}
+
 async function loadIngredients() {
   if (!restaurantId.value) return;
+  const request = ++latestLoad;
   loading.value = true;
   loadError.value = "";
   try {
-    const result = await ingredientApi.list(restaurantId.value, {
-      page: page.value,
-      limit,
-      search: searchQuery.value || undefined,
-      category: categoryFilter.value || undefined,
-      lowStock: lowStockOnly.value || undefined,
-    });
+    const result = await writes.read(() =>
+      ingredientApi.list(restaurantId.value, {
+        page: page.value,
+        limit,
+        search: searchQuery.value || undefined,
+        category: categoryFilter.value || undefined,
+        lowStock: lowStockOnly.value || undefined,
+      }),
+    );
+    if (request !== latestLoad) return;
     ingredients.value = result.items;
     total.value = result.total;
   } catch (error) {
+    if (request !== latestLoad) return;
     console.error("Failed to load ingredients:", error);
     loadError.value = resolveUserFacingError(error, t, {
       fallbackKey: "common.loadFailed",
     }).message;
   } finally {
-    loading.value = false;
+    if (request === latestLoad) loading.value = false;
   }
 }
 
@@ -500,27 +517,44 @@ async function handleSave(data: IngredientFormPayload) {
   if (!restaurantId.value || saving.value) return;
   saving.value = true;
   saveError.value = "";
+  const editing = editingIngredient.value;
   try {
-    if (editingIngredient.value) {
+    let saved: IngredientDefinitionResponse | undefined;
+    if (editing) {
       // Editing: null is meaningful here, it clears the column.
-      await ingredientApi.update(
-        restaurantId.value,
-        editingIngredient.value.id,
-        data,
+      saved = await writes.track(() =>
+        ingredientApi.update(restaurantId.value, editing.id, data),
       );
     } else {
       // Creating: the form emits undefined rather than null for blank optional
       // fields precisely because createIngredientSchema rejects null, so the
       // payload satisfies CreateIngredientRequest on this branch.
-      await ingredientApi.create(
-        restaurantId.value,
-        data as CreateIngredientRequest,
+      saved = await writes.track(() =>
+        ingredientApi.create(
+          restaurantId.value,
+          data as CreateIngredientRequest,
+        ),
       );
     }
     closeForm();
     toast.success(t("ingredients.toast.saved"));
-    await loadIngredients();
-    await loadCategories();
+    let patched = false;
+    if (editing) patched = patchRow(saved);
+    // A new row's place is only known here while everything is on one page.
+    else if (saved && total.value < limit) {
+      // Code-point order, as the server sorts names.
+      const next = ingredients.value.findIndex((row) => row.name > saved.name);
+      ingredients.value.splice(
+        next < 0 ? ingredients.value.length : next,
+        0,
+        saved,
+      );
+      total.value++;
+      patched = true;
+    }
+    // Filtered membership is the server's call; refresh behind the rows.
+    if (!patched || hasFilters.value) void loadIngredients();
+    void loadCategories();
   } catch (error) {
     console.error("Failed to save ingredient:", error);
     saveError.value = resolveUserFacingError(error, t, {
@@ -539,11 +573,19 @@ async function confirmDelete(item: IngredientDefinitionResponse) {
     confirmLabel: t("common.delete"),
   });
   if (!confirmed) return;
+  const restore = removeRow(ingredients.value, item.id);
+  total.value--;
   try {
-    await ingredientApi.remove(restaurantId.value, item.id);
+    await writes.track(() => ingredientApi.remove(restaurantId.value, item.id));
     toast.success(t("ingredients.toast.deleted", { name: item.name }));
-    await loadIngredients();
+    // Other pages exist: pull the next rows up behind the ones shown.
+    if (total.value > ingredients.value.length) {
+      page.value = Math.min(page.value, Math.ceil(total.value / limit));
+      void loadIngredients();
+    }
   } catch (error) {
+    restore();
+    total.value++;
     console.error("Failed to delete ingredient:", error);
     toast.error(
       resolveUserFacingError(error, t, {

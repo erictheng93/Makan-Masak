@@ -18,6 +18,7 @@
           :label="t('settings.qrcode.enableShopMode')"
           :hint="t('settings.qrcode.enableShopModeDesc')"
           data-testid="shop-mode-switch"
+          :disabled="isSavingShopSettings"
           @change="handleToggleShopMode"
         />
       </section>
@@ -323,34 +324,40 @@ const loadShopQRInfo = async () => {
       shopQR.qrCodeImageUrl = data.qrCodeImageUrl || "";
       shopQR.version = data.version || 1;
       if (data.settings) {
+        // Text typed but not saved survives the reload.
+        const draft = isDirty.value ? { ...shopQR.settings } : null;
         shopQR.settings = { ...shopQR.settings, ...data.settings };
+        savedSettings.value = JSON.stringify(shopQR.settings);
+        if (draft) shopQR.settings = draft;
       }
-      savedSettings.value = JSON.stringify(shopQR.settings);
     }
     loadState.value = "ready";
   } catch (error) {
     // silent-catch-ok: the section shows the failure with a retry button
     console.error("Failed to load shop QR info:", error);
-    loadState.value = "error";
+    if (loadState.value !== "ready") loadState.value = "error";
   }
 };
 
 const handleToggleShopMode = async () => {
+  const restaurantId = props.restaurantId;
+  // The switch is disabled while saving, so the old value is the opposite.
+  const enabled = shopQR.enabled;
+  if (!restaurantId) return;
+  if (enabled && !props.canEnable) {
+    shopQR.enabled = false;
+    toast.error(t("settings.alerts.fulfillmentRequired"));
+    return;
+  }
+  isSavingShopSettings.value = true;
   try {
-    const restaurantId = props.restaurantId;
-    if (!restaurantId) return;
-    if (shopQR.enabled && !props.canEnable) {
-      shopQR.enabled = false;
-      toast.error(t("settings.alerts.fulfillmentRequired"));
-      return;
-    }
     await api.put(`/restaurants/${restaurantId}/shop-mode`, {
-      enabled: shopQR.enabled,
-      settings: shopQR.settings,
+      enabled,
+      // Unsaved text waits for its own Save button.
+      settings: JSON.parse(savedSettings.value),
     });
-
     toast.success(
-      shopQR.enabled
+      enabled
         ? t("settings.alerts.shopModeEnabled")
         : t("settings.alerts.shopModeDisabled"),
     );
@@ -358,7 +365,9 @@ const handleToggleShopMode = async () => {
   } catch (error) {
     console.error("Failed to toggle shop mode:", error);
     toast.error(t("settings.alerts.operationFailed"));
-    shopQR.enabled = !shopQR.enabled;
+    shopQR.enabled = !enabled;
+  } finally {
+    isSavingShopSettings.value = false;
   }
 };
 
@@ -371,12 +380,13 @@ const saveShopSettings = async () => {
       toast.error(t("settings.alerts.fulfillmentRequired"));
       return;
     }
+    const sent = JSON.stringify(shopQR.settings);
     await api.put(`/restaurants/${restaurantId}/shop-mode`, {
       enabled: shopQR.enabled,
-      settings: shopQR.settings,
+      settings: JSON.parse(sent),
     });
 
-    savedSettings.value = JSON.stringify(shopQR.settings);
+    savedSettings.value = sent;
     toast.success(t("settings.alerts.settingsSaved"));
   } catch (error) {
     console.error("Failed to save shop settings:", error);

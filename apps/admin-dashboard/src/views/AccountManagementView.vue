@@ -5,6 +5,8 @@ import { useToast } from "vue-toastification";
 import { KeyRound, Users } from "@lucide/vue";
 import { api, unwrapApiList } from "@/services/api";
 import { useDateFormatter } from "@/composables/useDateFormatter";
+import { useRowWrites } from "@/composables/useRowWrites";
+import { markErrorHandled } from "@/utils/errorHandler";
 import type { Restaurant, PlatformUser, AdminTier } from "@/types";
 import { UserRole, ADMIN_TIERS } from "@/types";
 import { useAuthStore } from "@/stores/auth";
@@ -299,21 +301,30 @@ async function createAdmin() {
   }
 }
 
+const tierWrites = useRowWrites<string>();
+
 async function changeAdminTier(admin: PlatformUser, event: Event) {
-  const adminTier = (event.target as HTMLSelectElement).value as AdminTier;
-  try {
-    await api.patch(`/users/${admin.id}/admin-tier`, { adminTier });
-    toast.success(
-      t("accountManagement.tierChanged", { username: admin.username }),
-    );
-  } catch (e: unknown) {
-    toast.error(
-      resolveUserFacingError(e, t, {
-        fallbackKey: "accountManagement.tierChangeError",
-      }).message,
-    );
-  }
-  await fetchAdmins();
+  const select = event.target as HTMLSelectElement;
+  const adminTier = select.value as AdminTier;
+  await tierWrites.run(String(admin.id), async () => {
+    try {
+      await api.patch(`/users/${admin.id}/admin-tier`, { adminTier });
+      const row = admins.value.find((item) => item.id === admin.id);
+      if (row) row.adminTier = adminTier;
+      toast.success(
+        t("accountManagement.tierChanged", { username: admin.username }),
+      );
+    } catch (e: unknown) {
+      markErrorHandled(e);
+      toast.error(
+        resolveUserFacingError(e, t, {
+          fallbackKey: "accountManagement.tierChangeError",
+        }).message,
+      );
+      select.value = admin.adminTier ?? "operator";
+      await fetchAdmins();
+    }
+  });
 }
 
 // ============================================================
@@ -627,6 +638,7 @@ const isActive = (user: PlatformUser) =>
                   v-if="canManageAdmin(user)"
                   :value="user.adminTier ?? 'operator'"
                   data-testid="account-management-tier-select"
+                  :disabled="tierWrites.isPending(String(user.id))"
                   :aria-label="`${user.username} / ${t('accountManagement.tierCol')}`"
                   @change="changeAdminTier(user, $event)"
                 >

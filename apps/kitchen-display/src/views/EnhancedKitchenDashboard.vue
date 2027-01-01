@@ -295,6 +295,7 @@ const handleStartCooking = async (orderId: string | number, itemId: number) => {
       orderId,
       itemId,
     );
+    if (queued === false) return;
     await audioNotifications.handleOrderStartCooking();
     if (queued) toast.info(t("kitchen.queuedOffline"));
     else toast.success(t("kitchen.startedPreparing"));
@@ -312,9 +313,10 @@ const handleMarkReady = async (orderId: string | number, itemId: number) => {
       orderId,
       itemId,
     );
+    if (queued === false) return;
     await audioNotifications.handleOrderMarkReady();
     if (queued) toast.info(t("kitchen.queuedOffline"));
-    else toast.success(t("kitchen.orderCompleted"));
+    else toast.success(t("orders.itemCompleted"));
   } catch (error: unknown) {
     toast.error(
       `${t("kitchen.operationFailed")}：${resolveUserFacingError(error, t).message}`,
@@ -375,8 +377,6 @@ const handleUpdateOrderStatus = async (
           : undefined;
     if (await move?.(restaurantIdNum.value, orderId, itemId))
       toast.info(t("kitchen.queuedOffline"));
-
-    await fetchOrders();
   } catch (error: unknown) {
     toast.error(
       `${t("kitchen.updateStatusFailed")}：${resolveUserFacingError(error, t).message}`,

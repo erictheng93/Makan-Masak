@@ -43,13 +43,13 @@
       <div class="ui-stat">
         <dt>{{ t("scheduling.monthlySchedules") }}</dt>
         <dd class="ui-stat-value">
-          {{ isUnknown("schedules") ? "—" : schedules.length }}
+          {{ isUnknown("schedules") ? "—" : visibleSchedules.length }}
         </dd>
       </div>
       <div class="ui-stat">
         <dt>{{ t("shiftTemplates.title") }}</dt>
         <dd class="ui-stat-value">
-          {{ isUnknown("templates") ? "—" : shiftTemplates.length }}
+          {{ isUnknown("templates") ? "—" : visibleTemplates.length }}
         </dd>
       </div>
       <div v-if="conflicts.length" class="ui-stat">
@@ -77,7 +77,7 @@
           }}
         </span>
       </div>
-      <div v-if="clockedInLoading" class="ui-skeleton mx-4 mb-4 h-6" />
+      <div v-if="isFirstLoad('clockedIn')" class="ui-skeleton mx-4 mb-4 h-6" />
       <p
         v-else-if="!clockedInEmployees.length"
         class="px-4 pb-4 text-sm text-ios-secondary"
@@ -133,20 +133,20 @@
     </p>
     <SchedulingCalendar
       v-else-if="activeTab === 'calendar'"
-      :schedules="schedules"
-      :loading="schedulesLoading"
+      :schedules="visibleSchedules"
+      :loading="isFirstLoad('schedules')"
     />
     <SchedulingList
       v-else-if="activeTab === 'list'"
-      :schedules="schedules"
-      :loading="schedulesLoading"
+      :schedules="visibleSchedules"
+      :loading="isFirstLoad('schedules')"
       @edit="handleEditSchedule"
       @delete="handleDeleteSchedule"
     />
     <ShiftTemplatesList
       v-else-if="activeTab === 'templates'"
-      :templates="shiftTemplates"
-      :loading="templatesLoading"
+      :templates="visibleTemplates"
+      :loading="isFirstLoad('templates')"
       @add="showCreateTemplateModal"
       @edit="handleEditTemplate"
       @delete="handleDeleteTemplate"
@@ -154,14 +154,15 @@
     <SchedulingConflicts
       v-else-if="activeTab === 'conflicts'"
       :conflicts="conflicts"
-      :loading="conflictsLoading"
+      :loading="isFirstLoad('conflicts')"
       :employee-names="employeeNames"
       @resolve="noteFor = { conflict: $event }"
     />
     <SwapRequests
       v-else
       :requests="swapRequests"
-      :loading="swapsLoading"
+      :loading="isFirstLoad('swaps')"
+      :is-busy="isSwapBusy"
       @approve="handleApproveSwap"
       @reject="noteFor = { swap: $event }"
     />
@@ -169,7 +170,7 @@
     <ScheduleFormModal
       v-if="showScheduleModal"
       :schedule="selectedSchedule"
-      :shift-templates="shiftTemplates"
+      :shift-templates="visibleTemplates"
       :saving="saving"
       @save="handleSaveSchedule"
       @close="closeScheduleModal"
@@ -239,6 +240,7 @@ import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useDateFormatter } from "@/composables/useDateFormatter";
+import { useRowWrites } from "@/composables/useRowWrites";
 import { useAuthStore } from "@/stores/auth";
 import { unwrapApiList } from "@/services/api";
 import { schedulingService } from "@/services/schedulingService";
@@ -299,6 +301,16 @@ const selectedSchedule = ref<EmployeeSchedule | null>(null);
 const showTemplateFormModal = ref(false);
 const selectedTemplate = ref<ShiftTemplate | null>(null);
 
+const writes = useRowWrites<string>();
+const isSwapBusy = (id: SwapRequest["id"]) => writes.isPending(`swap:${id}`);
+/** A row being deleted is hidden at once, and comes back if that fails. */
+const visibleSchedules = computed(() =>
+  schedules.value.filter((s) => !writes.isPending(`schedule:${s.id}`)),
+);
+const visibleTemplates = computed(() =>
+  shiftTemplates.value.filter((t) => !writes.isPending(`template:${t.id}`)),
+);
+
 // Get restaurant ID from auth store — use authStore.restaurantId which handles admin managing other restaurants
 const restaurantId = computed(() => authStore.restaurantId || "");
 
@@ -323,7 +335,7 @@ const employeeNames = computed(() =>
   ),
 );
 
-/** Runs one change, says how it went, and reloads. */
+/** Runs one change, says how it went, and reloads behind the content. */
 async function change(
   action: () => Promise<unknown>,
   successKey: string,
@@ -332,7 +344,7 @@ async function change(
   if (saving.value) return false;
   saving.value = true;
   try {
-    await action();
+    await writes.track(action);
   } catch (err) {
     console.error(err);
     toast.error(
@@ -343,15 +355,43 @@ async function change(
     saving.value = false;
   }
   toast.success(t(successKey));
-  await refreshData();
+  void refreshData();
   return true;
 }
 
-const isUnknown = (section: "schedules" | "templates" | "clockedIn") =>
-  failed.value.has(section) ||
+/** Like `change`, for one row's button: only that row is locked. */
+const changeRow = (
+  key: string,
+  action: () => Promise<unknown>,
+  successKey: string,
+  failureKey: string,
+  onDone: () => void,
+) =>
+  writes.run(key, async () => {
+    try {
+      await writes.track(action);
+    } catch (err) {
+      console.error(err);
+      toast.error(
+        resolveUserFacingError(err, t, { fallbackKey: failureKey }).message,
+      );
+      return;
+    }
+    onDone();
+    toast.success(t(successKey));
+    void refreshData();
+  });
+
+/** Lists that have answered once: later reloads keep them on screen. */
+const loaded = ref(new Set<Section>());
+const isUnknown = (section: Section) => !loaded.value.has(section);
+const isFirstLoad = (section: Section) =>
+  isUnknown(section) &&
   {
     schedules: schedulesLoading,
     templates: templatesLoading,
+    conflicts: conflictsLoading,
+    swaps: swapsLoading,
     clockedIn: clockedInLoading,
   }[section].value;
 const TAB_SECTIONS: Record<string, Section> = {
@@ -361,9 +401,10 @@ const TAB_SECTIONS: Record<string, Section> = {
   conflicts: "conflicts",
   swaps: "swaps",
 };
-const tabFailed = computed(() =>
-  failed.value.has(TAB_SECTIONS[activeTab.value]),
-);
+const tabFailed = computed(() => {
+  const section = TAB_SECTIONS[activeTab.value];
+  return failed.value.has(section) && isUnknown(section);
+});
 
 function loadFailed(section: Section, err: unknown) {
   console.error(err);
@@ -379,12 +420,12 @@ const tabs = computed(() => [
   {
     id: "list",
     label: t("scheduling.list"),
-    badge: schedules.value.length,
+    badge: visibleSchedules.value.length,
   },
   {
     id: "templates",
     label: t("shiftTemplates.title"),
-    badge: shiftTemplates.value.length,
+    badge: visibleTemplates.value.length,
   },
   {
     id: "conflicts",
@@ -414,17 +455,20 @@ const fetchSchedules = async () => {
     const endDate = new Date();
     endDate.setDate(endDate.getDate() + 30);
 
-    schedules.value = await fetchAllPages(async (page, limit) =>
-      unwrapApiList<EmployeeSchedule>(
-        await schedulingService.getSchedules({
-          restaurantId: restaurantId.value,
-          startDate: formatDate(today),
-          endDate: formatDate(endDate),
-          page,
-          limit,
-        }),
+    schedules.value = await writes.read(() =>
+      fetchAllPages(async (page, limit) =>
+        unwrapApiList<EmployeeSchedule>(
+          await schedulingService.getSchedules({
+            restaurantId: restaurantId.value,
+            startDate: formatDate(today),
+            endDate: formatDate(endDate),
+            page,
+            limit,
+          }),
+        ),
       ),
     );
+    loaded.value.add("schedules");
   } catch (err) {
     loadFailed("schedules", err);
   } finally {
@@ -435,9 +479,10 @@ const fetchSchedules = async () => {
 const fetchShiftTemplates = async () => {
   templatesLoading.value = true;
   try {
-    shiftTemplates.value = await schedulingService.getShiftTemplates(
-      restaurantId.value,
+    shiftTemplates.value = await writes.read(() =>
+      schedulingService.getShiftTemplates(restaurantId.value),
     );
+    loaded.value.add("templates");
   } catch (err) {
     loadFailed("templates", err);
   } finally {
@@ -448,12 +493,15 @@ const fetchShiftTemplates = async () => {
 const fetchConflicts = async () => {
   conflictsLoading.value = true;
   try {
-    const response = await schedulingService.getConflicts({
-      restaurantId: restaurantId.value,
-      status: "unresolved",
-      limit: 50,
-    });
+    const response = await writes.read(() =>
+      schedulingService.getConflicts({
+        restaurantId: restaurantId.value,
+        status: "unresolved",
+        limit: 50,
+      }),
+    );
     conflicts.value = unwrapApiList<SchedulingConflict>(response);
+    loaded.value.add("conflicts");
   } catch (err) {
     loadFailed("conflicts", err);
   } finally {
@@ -464,12 +512,15 @@ const fetchConflicts = async () => {
 const fetchSwapRequests = async () => {
   swapsLoading.value = true;
   try {
-    const response = await schedulingService.getSwapRequests({
-      restaurantId: restaurantId.value,
-      status: "pending",
-      limit: 50,
-    });
+    const response = await writes.read(() =>
+      schedulingService.getSwapRequests({
+        restaurantId: restaurantId.value,
+        status: "pending",
+        limit: 50,
+      }),
+    );
     swapRequests.value = unwrapApiList<SwapRequest>(response);
+    loaded.value.add("swaps");
   } catch (err) {
     loadFailed("swaps", err);
   } finally {
@@ -484,6 +535,7 @@ const fetchClockedIn = async () => {
       restaurantId.value,
     );
     clockedInEmployees.value = response;
+    loaded.value.add("clockedIn");
   } catch (err) {
     loadFailed("clockedIn", err);
   } finally {
@@ -532,10 +584,13 @@ const handleDeleteSchedule = async (schedule: EmployeeSchedule) => {
     confirmLabel: t("common.delete"),
   });
   if (!confirmed) return;
-  await change(
+  await changeRow(
+    `schedule:${schedule.id}`,
     () => schedulingService.deleteSchedule(schedule.id),
     "success.deleted",
     "scheduling.deleteScheduleFailed",
+    () =>
+      (schedules.value = schedules.value.filter((s) => s.id !== schedule.id)),
   );
 };
 
@@ -589,10 +644,15 @@ const handleDeleteTemplate = async (template: ShiftTemplate) => {
     confirmLabel: t("common.delete"),
   });
   if (!confirmed) return;
-  await change(
+  await changeRow(
+    `template:${template.id}`,
     () => schedulingService.deleteShiftTemplate(template.id),
     "success.deleted",
     "scheduling.deleteTemplateFailed",
+    () =>
+      (shiftTemplates.value = shiftTemplates.value.filter(
+        (t) => t.id !== template.id,
+      )),
   );
 };
 
@@ -610,10 +670,15 @@ const handleApproveSwap = async (request: SwapRequest) => {
     toast.error(t("scheduling.cannotGetManagerInfo"));
     return;
   }
-  await change(
+  await changeRow(
+    `swap:${request.id}`,
     () => schedulingService.approveSwapRequest(request.id, managerId),
     "success.approved",
     "scheduling.approveSwapFailed",
+    () => {
+      const row = swapRequests.value.find((r) => r.id === request.id);
+      if (row) row.status = "approved";
+    },
   );
 };
 

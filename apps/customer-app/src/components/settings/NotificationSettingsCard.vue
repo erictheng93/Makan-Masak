@@ -128,12 +128,14 @@
             data-testid="enable-push-button"
             type="button"
             class="btn-secondary mt-3"
-            :disabled="pushUnavailable"
+            :disabled="pushUnavailable || enablingPush"
             :data-disabled="pushUnavailable ? 'true' : undefined"
             :aria-disabled="pushUnavailable ? 'true' : undefined"
             @click="enablePush"
           >
-            {{ t("notifications.enablePush") }}
+            {{
+              enablingPush ? t("common.loading") : t("notifications.enablePush")
+            }}
             <span v-if="pushUnavailable" class="text-xs">
               {{ t("notifications.pushUnavailable") }}
             </span>
@@ -194,6 +196,7 @@ const marketingConsented = ref(false);
 const quietStart = ref("");
 const quietEnd = ref("");
 const saving = ref(false);
+const enablingPush = ref(false);
 const quietHoursError = ref(false);
 const statusMessage = ref("");
 const statusIsError = ref(false);
@@ -278,7 +281,8 @@ const savePreferences = async (
 };
 
 const onMarketingChange = async (event: Event) => {
-  const granted = (event.target as HTMLInputElement).checked;
+  const input = event.target as HTMLInputElement;
+  const granted = input.checked;
   saving.value = true;
   quietHoursError.value = false;
   try {
@@ -302,16 +306,19 @@ const onMarketingChange = async (event: Event) => {
     reportFailure(error);
     // Re-read rather than assume: the consent may have landed and the
     // preference not, and the switch has to show what the server now holds.
-    await loadState();
+    await loadState().catch(() => undefined);
+    // Vue does not re-patch an unchanged `:checked`, so put the switch back by hand.
+    input.checked = marketingOn.value;
   } finally {
     saving.value = false;
   }
 };
 
 const onFollowedOnlyChange = async (event: Event) => {
-  await savePreferences({
-    followedOnly: (event.target as HTMLInputElement).checked,
-  });
+  const input = event.target as HTMLInputElement;
+  if (!(await savePreferences({ followedOnly: input.checked }))) {
+    input.checked = preferences.value.followedOnly;
+  }
 };
 
 const saveQuietHours = async () => {
@@ -340,6 +347,8 @@ const enablePush = async () => {
     statusMessage.value = t("notifications.pushUnavailable");
     return;
   }
+  if (enablingPush.value) return;
+  enablingPush.value = true;
   try {
     const permission = await customerPushService.requestPermission();
     if (permission !== "granted") {
@@ -358,6 +367,8 @@ const enablePush = async () => {
     console.warn("Failed to enable push:", error);
     statusIsError.value = true;
     statusMessage.value = t("notifications.pushFailed");
+  } finally {
+    enablingPush.value = false;
   }
 };
 

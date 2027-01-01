@@ -138,6 +138,7 @@
                 type="button"
                 class="btn-primary"
                 :data-testid="`queue-seat-${item.id}`"
+                :disabled="isPending(item.id)"
                 @click="seatCustomer(item)"
               >
                 {{ t("queue.assignSeat") }}
@@ -146,6 +147,7 @@
                 type="button"
                 class="btn-ghost"
                 :data-testid="`queue-expire-${item.id}`"
+                :disabled="isPending(item.id)"
                 @click="expireTicket(item)"
               >
                 {{ t("waitingList.expire") }}
@@ -320,12 +322,14 @@ import { api, unwrapApiData } from "@/services/api";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
 import { notifySeatingChanged } from "./seatingEvents";
+import { useRowWrites } from "@/composables/useRowWrites";
 
 const { t } = useI18n();
 const toast = useToast();
 const { confirm: confirmModal } = useConfirmModal();
 const authStore = useAuthStore();
 useRealtimeQueue();
+const { run, isPending, track, read } = useRowWrites<string>();
 
 interface Table {
   id: string;
@@ -416,10 +420,12 @@ const fetchTables = async () => {
   if (!authStore.restaurantId) return;
 
   try {
-    const response = await api.get("/tables", {
-      restaurantId: authStore.restaurantId,
-      limit: 100,
-    });
+    const response = await read(() =>
+      api.get("/tables", {
+        restaurantId: authStore.restaurantId,
+        limit: 100,
+      }),
+    );
     const data = unwrapApiData<Array<Record<string, unknown>>>(response);
     if (!Array.isArray(data)) return;
     tables.value = data
@@ -451,7 +457,7 @@ const refreshQueue = async () => {
   loading.value = true;
   try {
     const [queueData] = await Promise.all([
-      queueService.getQueue(authStore.restaurantId),
+      read(() => queueService.getQueue(authStore.restaurantId!)),
       fetchTables(),
     ]);
     queueItems.value = queueData;
@@ -483,9 +489,9 @@ const call = async (specificQueueId?: string, name?: string) => {
 
   calling.value = true;
   try {
-    const result = await queueService.callNext(authStore.restaurantId, {
-      specificQueueId,
-    });
+    const result = await track(() =>
+      queueService.callNext(authStore.restaurantId!, { specificQueueId }),
+    );
     if (result.success && result.data) {
       markCalled(result.data);
       const item = queueItems.value.find((i) => i.id === result.data!.id);
@@ -510,85 +516,100 @@ const callNextCustomer = () => call();
 const callCustomer = (item: QueueItem) => call(item.id, partyName(item));
 
 // The table was assigned when the party was called; seating uses that one.
-const seatCustomer = async (item: QueueItem) => {
-  const table = heldTable(item);
-  const params = { name: partyName(item), table: table?.number ?? "" };
-  const confirmed = await confirmModal({
-    type: "warning",
-    title: t("queue.assignSeat"),
-    message: t(
-      table ? "queue.seatConfirmAtTable" : "queue.seatConfirm",
-      params,
-    ),
-    confirmLabel: t("queue.confirmAssignment"),
-  });
-  if (!confirmed) return;
-
-  try {
-    const result = await queueService.seatCustomer(item.id, {
-      tableId: Number(item.assignedTableId),
+const seatCustomer = (item: QueueItem) =>
+  run(item.id, async () => {
+    const assigned = heldTable(item);
+    const params = { name: partyName(item), table: assigned?.number ?? "" };
+    const confirmed = await confirmModal({
+      type: "warning",
+      title: t("queue.assignSeat"),
+      message: t(
+        assigned ? "queue.seatConfirmAtTable" : "queue.seatConfirm",
+        params,
+      ),
+      confirmLabel: t("queue.confirmAssignment"),
     });
-    if (!result.success) {
-      toast.error(result.error || t("queue.alerts.seatFailed"));
-      return;
+    if (!confirmed) return;
+
+    try {
+      const result = await track(() =>
+        queueService.seatCustomer(item.id, {
+          tableId: Number(item.assignedTableId),
+        }),
+      );
+      if (!result.success) {
+        toast.error(result.error || t("queue.alerts.seatFailed"));
+        return;
+      }
+      queueItems.value = queueItems.value.filter((i) => i.id !== item.id);
+      const table = heldTable(item);
+      if (table) {
+        table.status = "occupied";
+        table.occupiedSince = new Date().toISOString();
+      }
+      toast.success(t("queue.alerts.seatSuccess"));
+      notifySeatingChanged();
+    } catch (err) {
+      toast.error(t("queue.alerts.seatRetry"));
+      console.error("Failed to seat customer:", err);
     }
-    queueItems.value = queueItems.value.filter((i) => i.id !== item.id);
-    if (table) {
-      table.status = "occupied";
-      table.occupiedSince = new Date().toISOString();
-    }
-    toast.success(t("queue.alerts.seatSuccess"));
-    notifySeatingChanged();
-  } catch (err) {
-    toast.error(t("queue.alerts.seatRetry"));
-    console.error("Failed to seat customer:", err);
-  }
-};
+  });
 
 // Nothing expires a party that never came, and its table stays held until then.
-const expireTicket = async (item: QueueItem) => {
-  const prompt = t("waitingList.expirePrompt");
-  const confirmed = await confirmModal({
-    type: "danger",
-    title: t("waitingList.expireTitle"),
-    message: item.hasPaidPreOrder
-      ? `${prompt} ${t("waitingList.paidPreOrderWarning")}`
-      : prompt,
-    confirmLabel: t("waitingList.expireAction"),
+const expireTicket = (item: QueueItem) =>
+  run(item.id, async () => {
+    const prompt = t("waitingList.expirePrompt");
+    const confirmed = await confirmModal({
+      type: "danger",
+      title: t("waitingList.expireTitle"),
+      message: item.hasPaidPreOrder
+        ? `${prompt} ${t("waitingList.paidPreOrderWarning")}`
+        : prompt,
+      confirmLabel: t("waitingList.expireAction"),
+    });
+    if (!confirmed) return;
+
+    try {
+      await track(() => WaitingListService.expireWaiting(item.id));
+      queueItems.value = queueItems.value.filter((i) => i.id !== item.id);
+      toast.success(t("waitingList.expireSuccess"));
+      notifySeatingChanged();
+    } catch (err) {
+      toast.error(t("waitingList.expireError"));
+      console.error("Failed to expire ticket:", err);
+    }
   });
-  if (!confirmed) return;
 
-  try {
-    await WaitingListService.expireWaiting(item.id);
-    queueItems.value = queueItems.value.filter((i) => i.id !== item.id);
-    toast.success(t("waitingList.expireSuccess"));
-    notifySeatingChanged();
-  } catch (err) {
-    toast.error(t("waitingList.expireError"));
-    console.error("Failed to expire ticket:", err);
-  }
-};
+const releaseTable = (table: Table) =>
+  run(`table:${table.id}`, async () => {
+    const confirmed = await confirmModal({
+      type: "warning",
+      title: t("queue.releaseTable"),
+      message: t("queue.releaseConfirm", { number: table.number }),
+      confirmLabel: t("queue.releaseTable"),
+    });
+    if (!confirmed) return;
 
-const releaseTable = async (table: Table) => {
-  const confirmed = await confirmModal({
-    type: "warning",
-    title: t("queue.releaseTable"),
-    message: t("queue.releaseConfirm", { number: table.number }),
-    confirmLabel: t("queue.releaseTable"),
+    const find = () => tables.value.find((row) => row.id === table.id);
+    const row = find();
+    if (!row) return;
+    const { status, occupiedSince } = row;
+    row.status = "available";
+    row.occupiedSince = null;
+    try {
+      await track(() => api.post(`/tables/${table.id}/release`));
+      toast.success(t("queue.alerts.cleanDone", { number: table.number }));
+      notifySeatingChanged();
+    } catch (err) {
+      const current = find();
+      if (current?.status === "available") {
+        current.status = status;
+        current.occupiedSince = occupiedSince;
+      }
+      toast.error(t("queue.alerts.cleanFailed"));
+      console.error("Failed to release table:", err);
+    }
   });
-  if (!confirmed) return;
-
-  try {
-    await api.post(`/tables/${table.id}/release`);
-    table.status = "available";
-    table.occupiedSince = null;
-    toast.success(t("queue.alerts.cleanDone", { number: table.number }));
-    notifySeatingChanged();
-  } catch (err) {
-    toast.error(t("queue.alerts.cleanFailed"));
-    console.error("Failed to release table:", err);
-  }
-};
 
 const addToQueue = () => {
   newQueueItem.value = emptyForm();
@@ -603,14 +624,16 @@ const submitAddToQueue = async () => {
 
   submitting.value = true;
   try {
-    const result = await queueService.joinQueue({
-      restaurantId,
-      customerName: form.customerName,
-      customerPhone: form.customerPhone,
-      partySize: form.partySize,
-      specialRequests: form.specialRequests || undefined,
-      queueType: "walkin",
-    });
+    const result = await track(() =>
+      queueService.joinQueue({
+        restaurantId,
+        customerName: form.customerName,
+        customerPhone: form.customerPhone,
+        partySize: form.partySize,
+        specialRequests: form.specialRequests || undefined,
+        queueType: "walkin",
+      }),
+    );
 
     if (result.success && result.data) {
       showAddDialog.value = false;

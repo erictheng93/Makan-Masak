@@ -48,6 +48,7 @@
         :menu-items="menuUnknown ? null : menuItems"
         :selected-category-id="selectedCategoryId"
         :compact="isCompact"
+        :deleting-id="deletingCategoryId"
         @select="selectedCategoryId = $event"
         @add-category="startAddCategory"
         @edit-category="startEditCategory"
@@ -271,6 +272,7 @@
           </section>
 
           <ImageAssistedMenuImport
+            :key="imageImportRound"
             :categories="categories"
             :source-images="imageMenuSourceImages"
             :is-publishing="isPublishingImageMenu"
@@ -1441,6 +1443,7 @@ const imageMenuErrors = ref<ImageAssistedMenuItemErrors>({});
 const imageMenuCategoryErrors = ref<ImageMenuCategoryErrors>({});
 const imageMenuCreatedCategoryIds = new Map<string, number>();
 const isPublishingImageMenu = ref(false);
+const imageImportRound = ref(0);
 const hasCompletedMarketProductGap = ref(false);
 const imageFileInput = ref<HTMLInputElement | null>(null);
 const {
@@ -1863,10 +1866,20 @@ const confirmDelete = async (
   }
 };
 
+// Deleting a category takes its dishes along, so it waits for the server.
+const deletingCategoryId = ref<number | null>(null);
 const handleDeleteCategory = (category: CategoryData) =>
   confirmDelete(
     t("menu.confirms.deleteCategory", { name: category.name }),
-    () => deleteCategory(category.id),
+    async () => {
+      if (deletingCategoryId.value !== null) return;
+      deletingCategoryId.value = category.id;
+      try {
+        await deleteCategory(category.id);
+      } finally {
+        deletingCategoryId.value = null;
+      }
+    },
   );
 
 // ── Menu Item Handlers ──
@@ -1902,6 +1915,7 @@ const switchToSharedOptionGroups = () => {
 };
 
 const openAddItemModal = () => {
+  itemGroupsRequest++;
   editingMenuItem.value = null;
   menuItemConflict.value = null;
   menuItemForm.value = {
@@ -1956,11 +1970,15 @@ const openAddItemModal = () => {
   showMenuItemModal.value = true;
 };
 
+// Bumped whenever the form changes dish, so a late reply cannot land on another.
+let itemGroupsRequest = 0;
 const loadItemOptionGroups = async (menuItemId: number) => {
+  const request = ++itemGroupsRequest;
   const [links] = await Promise.all([
     fetchItemGroups(menuItemId),
     fetchOptionGroupLibrary(),
   ]);
+  if (request !== itemGroupsRequest) return;
   itemOptionGroups.value = links;
   linksSnapshot.value = JSON.stringify(links);
   // An empty list means this item never moved off its JSON options, so it
@@ -2324,6 +2342,8 @@ const submitMenuItem = async () => {
   const nextImageId = menuItemForm.value.imageId || null;
   const editingItem = editingMenuItem.value;
   menuItemConflict.value = null;
+  // Links are a separate resource, written after the item.
+  const savesLinks = usesSharedOptionGroups.value && !!editingItem;
   const outcome = await saveMenuItem(
     {
       name: menuItemForm.value.name,
@@ -2370,6 +2390,7 @@ const submitMenuItem = async () => {
       updatedAt: menuItemForm.value.updatedAt,
     },
     editingItem?.id,
+    ...(savesLinks ? ([{ quiet: true }] as const) : []),
   );
   // Checked before the generic failure branch: "conflict" is truthy and needs
   // its own remedy, not the silent return a plain failure gets.
@@ -2385,16 +2406,27 @@ const submitMenuItem = async () => {
   if (outcome !== "saved") {
     return;
   }
-  // Links are a separate resource, so they are written after the item is
-  // known to have saved. A new item has no id to attach them to yet.
-  if (usesSharedOptionGroups.value && editingItem) {
+  deletePreviousImageIfChanged(oldImageId, nextImageId);
+  previousImageId.value = nextImageId;
+  // A new item has no id to attach links to yet.
+  if (savesLinks && editingItem) {
     const linksSaved = await saveItemGroups(
       editingItem.id,
       itemOptionGroups.value,
     );
-    if (!linksSaved) return;
+    if (!linksSaved) {
+      // The item did save: a retry has to carry its new version.
+      const saved = menuItems.value.find((row) => row.id === editingItem.id);
+      if (saved) {
+        editingMenuItem.value = saved;
+        menuItemForm.value.updatedAt = saved.updatedAt;
+      }
+      menuItemBaseline.value = copyForm(menuItemForm.value);
+      formSnapshot.value = JSON.stringify(menuItemForm.value);
+      return;
+    }
+    toast.success(t("menu.toast.itemUpdated"));
   }
-  deletePreviousImageIfChanged(oldImageId, nextImageId);
   if (isMarketProductGapContext.value) {
     hasCompletedMarketProductGap.value = true;
   }
@@ -2562,6 +2594,10 @@ const publishImageAssistedMenu = async (payload: {
       currencyCode.value,
     );
     await importMenuItems(ready.items);
+    // Published: empty the drafts, or a second click imports them again.
+    imageImportRound.value++;
+    imageMenuSourceImages.value = [];
+    imageMenuCreatedCategoryIds.clear();
     await fetchMenu();
     imageMenuPublishError.value = "";
     imageMenuErrors.value = {};

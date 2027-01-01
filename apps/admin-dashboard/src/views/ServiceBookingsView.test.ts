@@ -97,10 +97,10 @@ describe("ServiceBookingsView", () => {
   function configureServiceMocks() {
     vi.clearAllMocks();
     i18nMock.locale.value = "zh-TW";
-    vi.mocked(serviceBookingsService.listBookings).mockResolvedValue([
-      pendingBooking,
-      confirmedBooking,
-    ]);
+    // Fresh rows each time, as from the server: the view patches them.
+    vi.mocked(serviceBookingsService.listBookings).mockImplementation(
+      async () => [{ ...pendingBooking }, { ...confirmedBooking }],
+    );
     vi.mocked(serviceBookingsService.confirmCash).mockResolvedValue({
       ...pendingBooking,
       status: "confirmed",
@@ -253,6 +253,12 @@ describe("ServiceBookingsView", () => {
   });
 
   it("runs booking lifecycle actions", async () => {
+    // Each booking leaves "confirmed" once acted on, so no-show needs its own.
+    vi.mocked(serviceBookingsService.listBookings).mockResolvedValue([
+      { ...pendingBooking },
+      { ...confirmedBooking },
+      { ...confirmedBooking, id: "booking-3" },
+    ]);
     const wrapper = mount(ServiceBookingsView);
     await flushPromises();
 
@@ -271,10 +277,10 @@ describe("ServiceBookingsView", () => {
     expect(serviceBookingsService.complete).toHaveBeenCalledWith("booking-2");
 
     await wrapper
-      .get('[data-testid="booking-no-show-booking-2"]')
+      .get('[data-testid="booking-no-show-booking-3"]')
       .trigger("click");
     await flushPromises();
-    expect(serviceBookingsService.markNoShow).toHaveBeenCalledWith("booking-2");
+    expect(serviceBookingsService.markNoShow).toHaveBeenCalledWith("booking-3");
 
     await wrapper
       .get('[data-testid="booking-cancel-booking-1"]')
@@ -340,5 +346,27 @@ describe("ServiceBookingsView", () => {
     await flushPromises();
     expect(serviceBookingsService.cancel).toHaveBeenCalledTimes(2);
     expect(confirmModal).toHaveBeenCalledOnce();
+  });
+
+  it("completes at once, and puts the booking back when the server refuses", async () => {
+    let reject!: (error: Error) => void;
+    vi.mocked(serviceBookingsService.complete).mockReturnValue(
+      new Promise((_resolve, fail) => (reject = fail)),
+    );
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const wrapper = mount(ServiceBookingsView);
+    await flushPromises();
+    const complete = '[data-testid="booking-complete-booking-2"]';
+
+    await wrapper.get(complete).trigger("click");
+    expect(wrapper.find(complete).exists()).toBe(false);
+
+    reject(new Error("refused"));
+    await flushPromises();
+    expect(wrapper.find(complete).exists()).toBe(true);
+    expect(wrapper.text()).toContain("serviceBookings.messages.updateFailed");
+    consoleError.mockRestore();
   });
 });

@@ -248,6 +248,7 @@ import { CalendarIcon } from "@heroicons/vue/24/outline";
 import { useI18n } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
 import { useDateFormatter } from "@/composables/useDateFormatter";
+import { useRowWrites } from "@/composables/useRowWrites";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { schedulingService } from "@/services/schedulingService";
 import { unwrapApiList } from "@/services/api";
@@ -270,6 +271,7 @@ const formError = ref("");
 const schedules = ref<EmployeeSchedule[]>([]);
 const myRequests = ref<SwapRequest[]>([]);
 const formShift = ref<EmployeeSchedule | null>(null);
+const writes = useRowWrites<SwapRequest["id"]>();
 /** After a failed first load, "none" would be a guess. */
 const isKnown = computed(
   () =>
@@ -357,20 +359,22 @@ async function loadAll() {
     // employeeId is passed explicitly: the API pins it to the session user for
     // roles 2-4, but a manager opening their own page would otherwise see the
     // whole restaurant's shifts.
-    const [scheduleResponse, requestResponse] = await Promise.all([
-      schedulingService.getSchedules({
-        restaurantId: restaurantId.value,
-        employeeId: employeeId.value,
-        startDate: isoDate(-30),
-        endDate: isoDate(60),
-        limit: 100,
-      }),
-      schedulingService.getSwapRequests({
-        restaurantId: restaurantId.value,
-        requesterEmployeeId: employeeId.value,
-        limit: 50,
-      }),
-    ]);
+    const [scheduleResponse, requestResponse] = await writes.read(() =>
+      Promise.all([
+        schedulingService.getSchedules({
+          restaurantId: restaurantId.value,
+          employeeId: employeeId.value,
+          startDate: isoDate(-30),
+          endDate: isoDate(60),
+          limit: 100,
+        }),
+        schedulingService.getSwapRequests({
+          restaurantId: restaurantId.value,
+          requesterEmployeeId: employeeId.value,
+          limit: 50,
+        }),
+      ]),
+    );
 
     schedules.value = unwrapApiList<EmployeeSchedule>(scheduleResponse);
     myRequests.value = unwrapApiList<SwapRequest>(requestResponse);
@@ -457,16 +461,26 @@ async function cancelRequest(request: SwapRequest) {
   });
   if (!confirmed) return;
 
-  try {
-    await schedulingService.cancelSwapRequest(request.id);
+  await writes.run(request.id, async () => {
+    const find = () => myRequests.value.find((r) => r.id === request.id);
+    const row = find();
+    if (!row) return;
+    const previous = row.status;
+    row.status = "cancelled";
+    try {
+      await writes.track(() => schedulingService.cancelSwapRequest(request.id));
+    } catch (err) {
+      const current = find();
+      if (current?.status === "cancelled") current.status = previous;
+      toast.error(
+        resolveUserFacingError(err, t, { fallbackKey: "myShifts.cancelFailed" })
+          .message,
+      );
+      return;
+    }
     toast.success(t("myShifts.cancelSuccess"));
-    await loadAll();
-  } catch (err) {
-    toast.error(
-      resolveUserFacingError(err, t, { fallbackKey: "myShifts.cancelFailed" })
-        .message,
-    );
-  }
+    void loadAll();
+  });
 }
 
 onMounted(loadAll);

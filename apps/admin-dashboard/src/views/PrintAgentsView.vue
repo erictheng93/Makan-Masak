@@ -88,9 +88,14 @@
           type="button"
           data-testid="revoke-agent"
           class="btn-ghost btn-sm text-ios-red"
+          :disabled="rows.isPending(agent.id)"
           @click="revoke(agent)"
         >
-          {{ t("printAgents.revoke") }}
+          {{
+            rows.isPending(agent.id)
+              ? t("common.processing")
+              : t("printAgents.revoke")
+          }}
         </button>
       </li>
     </ul>
@@ -193,6 +198,7 @@ import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
+import { useRowWrites } from "@/composables/useRowWrites";
 import { useI18n } from "@/i18n";
 import { posService } from "@/services/posService";
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
@@ -228,6 +234,7 @@ const error = ref<string | null>(null);
 const issuedKey = ref<string | null>(null);
 const isSubmitting = ref(false);
 const issueError = ref("");
+const rows = useRowWrites<PrintAgent["id"]>();
 const form = ref({ label: "", registerId: "" });
 
 async function copy(text: string): Promise<void> {
@@ -275,8 +282,8 @@ async function load({ background = false } = {}): Promise<void> {
     error.value = null;
   }
   try {
-    agents.value = await posService.getPrintAgents(
-      authStore.restaurantId ?? undefined,
+    agents.value = await rows.read(() =>
+      posService.getPrintAgents(authStore.restaurantId ?? undefined),
     );
   } catch (cause) {
     if (background) {
@@ -307,17 +314,19 @@ async function issue(): Promise<void> {
   isSubmitting.value = true;
   issueError.value = "";
   try {
-    const issued = await posService.issuePrintAgent(
-      {
-        label: form.value.label,
-        registerId: form.value.registerId || undefined,
-      },
-      authStore.restaurantId ?? undefined,
+    const issued = await rows.track(() =>
+      posService.issuePrintAgent(
+        {
+          label: form.value.label,
+          registerId: form.value.registerId || undefined,
+        },
+        authStore.restaurantId ?? undefined,
+      ),
     );
     issuedKey.value = issued.key;
     form.value = { label: "", registerId: "" };
     isIssuing.value = false;
-    await load();
+    void load({ background: !error.value });
   } catch (cause) {
     // In the dialog, so the typed name and the list both stay.
     issueError.value = resolveUserFacingError(cause, t, {
@@ -339,19 +348,26 @@ async function revoke(agent: PrintAgent): Promise<void> {
   });
   if (!confirmed) return;
 
-  try {
-    await posService.revokePrintAgent(
-      agent.id,
-      authStore.restaurantId ?? undefined,
-    );
-    await load();
-  } catch (cause) {
-    toast.error(
-      resolveUserFacingError(cause, t, {
-        fallbackKey: "printAgents.revokeFailed",
-      }).message,
-    );
-  }
+  await rows.run(agent.id, async () => {
+    try {
+      await rows.track(() =>
+        posService.revokePrintAgent(
+          agent.id,
+          authStore.restaurantId ?? undefined,
+        ),
+      );
+    } catch (cause) {
+      toast.error(
+        resolveUserFacingError(cause, t, {
+          fallbackKey: "printAgents.revokeFailed",
+        }).message,
+      );
+      return;
+    }
+    // The list never includes revoked agents.
+    agents.value = agents.value.filter((a) => a.id !== agent.id);
+    void load({ background: true });
+  });
 }
 
 onBeforeUnmount(() => agentsPoller.stop());

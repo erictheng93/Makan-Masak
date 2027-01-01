@@ -675,7 +675,11 @@
         </button>
         <button
           type="submit"
-          :disabled="!canProcessRefund || refundAction.pending.value"
+          :disabled="
+            !canProcessRefund ||
+            refundAction.pending.value ||
+            refundNotice !== null
+          "
           data-testid="cashier-confirm-refund"
           class="btn-danger"
         >
@@ -954,6 +958,7 @@ import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-err
 import { toLocalDateStr } from "@/utils/dateUtils";
 import { useAuthStore } from "@/stores/auth";
 import { useAsyncAction } from "@/composables/useAsyncAction";
+import { useRowWrites } from "@/composables/useRowWrites";
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
 import { useLiveOrderRefresh } from "@/composables/useLiveOrderRefresh";
 import type {
@@ -984,6 +989,8 @@ const shiftError = ref(false);
 const isLoadingOrders = ref(false);
 const isLoadingShift = ref(false);
 const isProcessing = ref(false);
+// A poll sent before a payment must not list the order as unpaid again.
+const { track, read } = useRowWrites<string>();
 
 // Type definitions
 interface CashierOrderItem {
@@ -1283,12 +1290,14 @@ const validIsoDate = (value: unknown): string | undefined => {
 const loadOrders = async () => {
   isLoadingOrders.value = true;
   try {
-    const response = await api.get("/orders", {
-      status: "ready,delivered",
-      paymentStatus: "pending",
-      restaurantId: authStore.restaurantId,
-      limit: 50,
-    });
+    const response = await read(() =>
+      api.get("/orders", {
+        status: "ready,delivered",
+        paymentStatus: "pending",
+        restaurantId: authStore.restaurantId,
+        limit: 50,
+      }),
+    );
     if (response.data.success && response.data.data) {
       const payload = response.data.data;
       const rawOrders = unwrapApiList<ApiOrder>(payload);
@@ -1487,7 +1496,7 @@ const processPayment = async () => {
   isProcessing.value = true;
 
   try {
-    const response = await payOrder({
+    const payment = {
       orderId: String(selectedOrder.value.id),
       // MYR cash rounds to five sen. The bill itself stays unrounded.
       amount: amountDueCents.value / 100,
@@ -1495,7 +1504,8 @@ const processPayment = async () => {
       method: selectedPaymentMethod.value,
       registerId: currentShift.value.registerId,
       shiftId: currentShift.value.id,
-    });
+    };
+    const response = await track(() => payOrder(payment));
 
     if (response.data.success) {
       const { transactionId } = unwrapApiPayload<{ transactionId?: string }>(
@@ -1578,12 +1588,12 @@ const confirmApplyDiscount = async () => {
   paymentError.value = "";
 
   try {
-    const response = await api.post(
-      `/orders/${selectedOrder.value.id}/discount`,
-      {
+    const orderId = selectedOrder.value.id;
+    const response = await track(() =>
+      api.post(`/orders/${orderId}/discount`, {
         discountPercent: percent,
         reason: t("cashier.discountReason", { percent }),
-      },
+      }),
     );
     const updated = unwrapApiPayload<{
       discountAmount?: number;
@@ -1877,8 +1887,12 @@ const refundAction = useAsyncAction(async () => {
 });
 
 // The failure is shown inline in the dialog, so the action handles it itself.
+// Once a request is waiting for approval, sending it again would file a second
+// one; reopening the dialog clears the notice.
 const processRefund = () =>
-  canProcessRefund.value ? refundAction.run() : Promise.resolve(undefined);
+  canProcessRefund.value && refundNotice.value === null
+    ? refundAction.run()
+    : Promise.resolve(undefined);
 
 // 生命週期
 // Orders become payable when the kitchen and floor staff move them along, not

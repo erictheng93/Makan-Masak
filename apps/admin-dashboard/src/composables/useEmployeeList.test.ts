@@ -368,3 +368,35 @@ describe("useEmployeeList.fetchAll", () => {
     expect(getSchedules).toHaveBeenCalledOnce();
   });
 });
+
+describe("useEmployeeList.updateUser partial results", () => {
+  it("keeps the stored email when blanked, and keeps the saved name when the role fails", async () => {
+    apiGet.mockResolvedValue({
+      data: {
+        success: true,
+        data: [{ ...apiUser(CHEF, "chef"), email: "chef@example.test" }],
+      },
+    });
+    apiPut.mockReset().mockResolvedValue({});
+    apiPatch.mockReset().mockRejectedValue(new Error("offline"));
+    const list = useEmployeeList();
+    await list.fetchUsers();
+
+    await expect(
+      list.updateUser(list.users.value[0], {
+        username: "chef",
+        password: "",
+        fullName: "New Name",
+        email: "",
+        role: 4,
+        status: "active",
+      }),
+    ).rejects.toThrow("offline");
+
+    expect(list.users.value[0]).toMatchObject({
+      fullName: "New Name",
+      email: "chef@example.test",
+      role: 2,
+    });
+  });
+});

@@ -6,7 +6,6 @@ import {
   listFavoriteMarkets,
   listRecentMarkets,
   recordRecentMarket,
-  syncFavoriteMarketPreference,
   syncRecentMarketVisit,
   toggleFavoriteMarket,
 } from "@/utils/marketEngagement";
@@ -89,35 +88,6 @@ describe("marketEngagement", () => {
       "fengjia",
       "ximen",
     ]);
-  });
-
-  it("syncs favorite market changes to customer identity when authenticated", async () => {
-    setCustomerAccessToken("customer-token");
-    vi.mocked(customerIdentityApi.listFavorites).mockResolvedValueOnce([]);
-
-    await syncFavoriteMarketPreference(market(), true);
-
-    expect(customerIdentityApi.listFavorites).toHaveBeenCalledWith("market");
-    expect(customerIdentityApi.addFavorite).toHaveBeenCalledWith({
-      targetType: "market",
-      targetId: "market-1",
-    });
-  });
-
-  it("removes synced favorite market records when unfavorited", async () => {
-    setCustomerAccessToken("customer-token");
-    vi.mocked(customerIdentityApi.listFavorites).mockResolvedValueOnce([
-      {
-        id: 42,
-        targetType: "market",
-        targetId: "market-1",
-        createdAtMs: Date.now(),
-      },
-    ]);
-
-    await syncFavoriteMarketPreference(market(), false);
-
-    expect(customerIdentityApi.removeFavorite).toHaveBeenCalledWith(42);
   });
 
   it("hydrates server favorite ids into local market snapshots", async () => {

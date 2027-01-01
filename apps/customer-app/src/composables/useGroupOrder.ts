@@ -249,6 +249,20 @@ interface MemberSession {
   memberToken: string;
 }
 
+/** A value shown before the server has it. */
+interface PendingWrite<T = unknown> {
+  /** What the screen shows. */
+  value: T;
+  /** The last value the server is known to hold. */
+  confirmed: T;
+  running: Promise<void> | null;
+  /** Orders this save against reads: an older read must not undo it. */
+  savedAt: number;
+  /** The row is gone: nothing left to send or restore. */
+  dropped: boolean;
+  redisplay: (order: GroupOrder) => void;
+}
+
 const memberSessions = new Map<string, MemberSession>();
 
 interface CachedRealtimeToken {
@@ -464,6 +478,68 @@ export function useGroupOrder(options: {
   const autoSubmitOnExpiry = ref(false);
   let realtimeGroupOrderId: string | null = null;
   let realtimeUrl = "";
+  /** Keyed `${groupOrderId}:${field}`. */
+  const writes = new Map<string, PendingWrite>();
+  let writeClock = 0;
+
+  /**
+   * Shows `value` at once and saves it behind the screen. Writes for one field
+   * go out one at a time and the loop always sends the newest value next, so a
+   * quick double-tap can never leave the server on an older tap than the screen
+   * shows. A failure puts the screen back on the last value the server took.
+   */
+  function writeNewest<T>(
+    orderId: string,
+    field: string,
+    from: T,
+    value: T,
+    show: (order: GroupOrder, value: T) => void,
+    send: (value: T) => Promise<unknown>,
+  ): Promise<void> {
+    const key = `${orderId}:${field}`;
+    let write = writes.get(key) as PendingWrite<T> | undefined;
+    if (!write?.running) {
+      const fresh: PendingWrite<T> = {
+        value: from,
+        confirmed: from,
+        running: null,
+        savedAt: 0,
+        dropped: false,
+        redisplay: (order) => show(order, fresh.value),
+      };
+      write = fresh;
+      writes.set(key, fresh as PendingWrite);
+    }
+    const current = write;
+    // A reload may have replaced the order object, so look it up every time.
+    const redisplay = () => {
+      if (groupOrder.value?.id === orderId) {
+        current.redisplay(groupOrder.value);
+      }
+    };
+    current.value = value;
+    redisplay();
+    if (current.running) return current.running;
+    if (current.value === current.confirmed) return Promise.resolve();
+
+    current.running = (async () => {
+      try {
+        while (!current.dropped && current.value !== current.confirmed) {
+          const next = current.value;
+          await send(next);
+          current.confirmed = next;
+        }
+        current.savedAt = ++writeClock;
+      } catch (err) {
+        current.value = current.confirmed;
+        throw err;
+      } finally {
+        current.running = null;
+        redisplay();
+      }
+    })();
+    return current.running;
+  }
 
   function handleRealtimeMessage(message: GroupOrderRealtimeMessage): void {
     if (!groupOrder.value || typeof message.type !== "string") return;
@@ -842,6 +918,7 @@ export function useGroupOrder(options: {
     groupOrderId: string,
     createResponse?: CreateGroupOrderResponse,
   ): Promise<void> {
+    const readStartedAt = writeClock;
     const summary = await apiClient.get<GroupOrderSummary>(
       `/orders/group/${groupOrderId}`,
     );
@@ -850,6 +927,14 @@ export function useGroupOrder(options: {
         ...mapSummary(summary),
         shareCode: summary.groupOrder.shareCode ?? createResponse?.shareCode,
       };
+      for (const [key, write] of writes) {
+        if (
+          key.startsWith(`${groupOrderId}:`) &&
+          (write.running || write.savedAt > readStartedAt)
+        ) {
+          write.redisplay(groupOrder.value);
+        }
+      }
       autoSubmitOnExpiry.value = summary.groupOrder.autoSubmitOnExpiry === true;
       hydrateMemberSession(groupOrderId);
       hydrateHostCredentials(groupOrderId);
@@ -1040,6 +1125,15 @@ export function useGroupOrder(options: {
     );
     if (index !== -1) {
       const existingItem = groupOrder.value.cartItems[index];
+      const write = writes.get(
+        `${groupOrder.value.id}:item:${updatedItem.id}`,
+      ) as PendingWrite<number> | undefined;
+      // Mid-save, the server's number is what a failure falls back to; the
+      // stepper keeps showing the newest tap.
+      if (write?.running) {
+        write.confirmed = updatedItem.quantity;
+        updatedItem = { ...updatedItem, quantity: write.value };
+      }
       groupOrder.value.cartItems[index] = {
         ...existingItem,
         ...updatedItem,
@@ -1052,6 +1146,8 @@ export function useGroupOrder(options: {
 
   function handleCartItemRemoved(data: { itemId: string }): void {
     if (!groupOrder.value) return;
+    const write = writes.get(`${groupOrder.value.id}:item:${data.itemId}`);
+    if (write) write.dropped = true;
     groupOrder.value.cartItems = groupOrder.value.cartItems.filter(
       (i) => i.id !== data.itemId,
     );
@@ -1151,46 +1247,165 @@ export function useGroupOrder(options: {
     handleCartItemAdded(mapCartItem(cartItem, groupOrder.value.members));
   }
 
+  /** The quantity changes on screen at once; see `writeNewest`. */
   async function updateCartItem(
     itemId: string,
-    updates: Partial<GroupCartItem>,
+    updates: { quantity: number },
   ): Promise<void> {
-    if (!groupOrder.value) return;
+    const order = groupOrder.value;
+    if (!order) return;
 
-    const updatedItem = await apiClient.put<BackendGroupCartItem>(
-      `/orders/group/${groupOrder.value.id}/cart/${itemId}`,
-      {
-        memberId: currentMemberId.value || groupOrder.value.hostId,
-        memberToken: memberToken.value,
-        quantity: updates.quantity,
-        customizations: updates.options,
-        specialInstructions: updates.notes,
-      },
-    );
+    const send = async (quantity: number) => {
+      const updatedItem = await apiClient.put<BackendGroupCartItem>(
+        `/orders/group/${order.id}/cart/${itemId}`,
+        {
+          memberId: currentMemberId.value || order.hostId,
+          memberToken: memberToken.value,
+          quantity,
+        },
+      );
+      handleCartItemUpdated(
+        mapCartItem(updatedItem, groupOrder.value?.members ?? order.members),
+      );
+    };
 
-    handleCartItemUpdated(mapCartItem(updatedItem, groupOrder.value.members));
+    const item = order.cartItems.find((i) => i.id === itemId);
+    if (!item) return send(updates.quantity);
+
+    try {
+      await writeNewest(
+        order.id,
+        `item:${itemId}`,
+        item.quantity,
+        updates.quantity,
+        (current, quantity) => {
+          const row = current.cartItems.find((i) => i.id === itemId);
+          if (row) row.quantity = quantity;
+        },
+        send,
+      );
+    } catch (err) {
+      // Removed meanwhile, here or by someone else: nothing left to report.
+      if (groupOrder.value?.cartItems.some((i) => i.id === itemId)) throw err;
+    }
   }
 
+  /** The row disappears at once and comes back if the server refuses. */
   async function removeFromCart(itemId: string): Promise<void> {
-    if (!groupOrder.value) return;
+    const order = groupOrder.value;
+    if (!order) return;
 
-    await apiClient.delete(
-      `/orders/group/${groupOrder.value.id}/cart/${itemId}`,
-      {
-        memberId: currentMemberId.value || groupOrder.value.hostId,
+    const send = () =>
+      apiClient.delete(`/orders/group/${order.id}/cart/${itemId}`, {
+        memberId: currentMemberId.value || order.hostId,
         memberToken: memberToken.value,
+      });
+
+    const index = order.cartItems.findIndex((i) => i.id === itemId);
+    if (index === -1) {
+      await send();
+      handleCartItemRemoved({ itemId });
+      return;
+    }
+
+    const item = order.cartItems[index];
+    const followingIds = order.cartItems.slice(index + 1).map((i) => i.id);
+    const key = `${order.id}:item:${itemId}`;
+    const earlier = writes.get(key) as PendingWrite<number> | undefined;
+    const saving = earlier?.running ? earlier : undefined;
+    if (saving) saving.dropped = true;
+
+    const removal: PendingWrite<null> = {
+      value: null,
+      confirmed: null,
+      running: null,
+      savedAt: 0,
+      dropped: false,
+      redisplay: (current) => {
+        current.cartItems = current.cartItems.filter((i) => i.id !== itemId);
       },
-    );
-    handleCartItemRemoved({ itemId });
+    };
+    writes.set(key, removal);
+    removal.redisplay(order);
+
+    removal.running = (async () => {
+      try {
+        // A quantity write already on the wire has to land first.
+        await saving?.running?.catch(() => undefined);
+        await send();
+        removal.savedAt = ++writeClock;
+        handleCartItemRemoved({ itemId });
+      } catch (err) {
+        writes.delete(key);
+        // Someone else removed it while we were asking.
+        if (removal.dropped) return;
+        const current = groupOrder.value;
+        if (
+          current?.id === order.id &&
+          !current.cartItems.some((i) => i.id === itemId) &&
+          current.members.some((m) => m.id === item.addedBy)
+        ) {
+          const at = current.cartItems.findIndex((i) =>
+            followingIds.includes(i.id),
+          );
+          current.cartItems.splice(
+            at === -1 ? current.cartItems.length : at,
+            0,
+            saving ? { ...item, quantity: saving.confirmed } : item,
+          );
+        }
+        throw err;
+      } finally {
+        removal.running = null;
+      }
+    })();
+    return removal.running;
   }
 
   // Split bill operations
+  /**
+   * A host preference that flips on screen at once. Every figure it affects (my
+   * subtotal, service charge, tax) is computed locally, so there is nothing to
+   * wait for.
+   */
+  async function writePreference<T>(
+    field: "feeMode" | "splitType",
+    path: "fee-mode" | "split-type",
+    value: T,
+    read: (order: GroupOrder) => T,
+    apply: (order: GroupOrder, value: T) => void,
+  ): Promise<void> {
+    const order = groupOrder.value;
+    if (!order) {
+      throw groupOrderError("GROUP_NOT_LOADED");
+    }
+    hydrateHostCredentials(order.id);
+    const token = memberToken.value;
+    if (!token) {
+      throw groupOrderError("GROUP_HOST_CREDENTIAL_REQUIRED");
+    }
+    await writeNewest(order.id, field, read(order), value, apply, (next) =>
+      apiClient.put(`/orders/group/${order.id}/${path}`, {
+        [field]: next,
+        memberToken: token,
+      }),
+    );
+  }
+
   /**
    * Host only. Records who carries the service charge and tax — the food is
    * divided by `setSplitBillMode`, this is the fee on top of it.
    */
   async function setFeeMode(mode: GroupOrderFeeMode): Promise<void> {
-    await feeModeWriter.set(mode);
+    await writePreference(
+      "feeMode",
+      "fee-mode",
+      mode,
+      (order) => order.feeMode,
+      (order, value) => {
+        order.feeMode = value;
+      },
+    );
   }
 
   /**
@@ -1200,95 +1415,16 @@ export function useGroupOrder(options: {
   async function setSplitBillMode(
     mode: SplitBillConfig["mode"],
   ): Promise<void> {
-    await splitModeWriter.set(mode);
+    await writePreference(
+      "splitType",
+      "split-type",
+      mode,
+      (order) => order.splitBillConfig.mode,
+      (order, value) => {
+        order.splitBillConfig.mode = value;
+      },
+    );
   }
-
-  /**
-   * A host preference that flips on screen at once and is saved behind it.
-   *
-   * The old flow waited for the PUT and then a full summary refetch before the
-   * button even lit up — two to three seconds of nothing. Every figure the
-   * choice affects (my subtotal, service charge, tax) is computed locally, so
-   * there is nothing to wait for. Writes for one preference go out one at a
-   * time and the loop always sends the newest choice next, so a quick
-   * double-tap can never leave the server on an older click than the screen
-   * shows. A failure puts the screen back on the last value the server took.
-   */
-  function createPreferenceWriter<T>(
-    read: (order: GroupOrder) => T,
-    apply: (order: GroupOrder, value: T) => void,
-    send: (groupOrderId: string, value: T, token: string) => Promise<unknown>,
-  ) {
-    let running: Promise<void> | null = null;
-
-    async function set(value: T): Promise<void> {
-      const order = groupOrder.value;
-      if (!order) {
-        throw groupOrderError("GROUP_NOT_LOADED");
-      }
-      hydrateHostCredentials(order.id);
-      const token = memberToken.value;
-      if (!token) {
-        throw groupOrderError("GROUP_HOST_CREDENTIAL_REQUIRED");
-      }
-
-      if (running) {
-        // The loop already in flight picks this up when its request returns.
-        apply(order, value);
-        return running;
-      }
-
-      let confirmed = read(order);
-      apply(order, value);
-      running = (async () => {
-        try {
-          // Stop if a reload replaced the order: the server's copy wins then.
-          while (groupOrder.value === order && read(order) !== confirmed) {
-            const next = read(order);
-            await send(order.id, next, token);
-            confirmed = next;
-          }
-        } catch (err) {
-          if (groupOrder.value === order) apply(order, confirmed);
-          throw err;
-        } finally {
-          running = null;
-        }
-      })();
-      return running;
-    }
-
-    return {
-      set,
-      isSaving: () => running !== null,
-      /** Resolves once the server holds the on-screen value; rejects if not. */
-      settled: () => running ?? Promise.resolve(),
-    };
-  }
-
-  const feeModeWriter = createPreferenceWriter<GroupOrderFeeMode>(
-    (order) => order.feeMode,
-    (order, value) => {
-      order.feeMode = value;
-    },
-    (groupOrderId, feeMode, token) =>
-      apiClient.put(`/orders/group/${groupOrderId}/fee-mode`, {
-        feeMode,
-        memberToken: token,
-      }),
-  );
-
-  const splitModeWriter = createPreferenceWriter<SplitBillConfig["mode"]>(
-    (order) => order.splitBillConfig.mode,
-    (order, value) => {
-      order.splitBillConfig.mode = value;
-    },
-    (groupOrderId, splitType, token) =>
-      apiClient.put(`/orders/group/${groupOrderId}/split-type`, {
-        splitType,
-        memberToken: token,
-      }),
-  );
 
   /**
    * The host changed a preference. Ignored while this client has its own
@@ -1300,7 +1436,7 @@ export function useGroupOrder(options: {
     if (!order) return;
 
     if (
-      !splitModeWriter.isSaving() &&
+      !writes.get(`${order.id}:splitType`)?.running &&
       (payload.splitType === "equal" ||
         payload.splitType === "by_item" ||
         payload.splitType === "proportional")
@@ -1309,7 +1445,7 @@ export function useGroupOrder(options: {
     }
 
     if (
-      !feeModeWriter.isSaving() &&
+      !writes.get(`${order.id}:feeMode`)?.running &&
       (GROUP_ORDER_FEE_MODES as readonly unknown[]).includes(payload.feeMode)
     ) {
       order.feeMode = payload.feeMode as GroupOrderFeeMode;
@@ -1331,7 +1467,14 @@ export function useGroupOrder(options: {
         memberToken: memberToken.value,
       },
     );
-    await loadGroupOrder(groupOrderId);
+    const bill = groupOrder.value?.splitBills.find(
+      (b) => b.memberId === currentMemberId.value,
+    );
+    if (bill) bill.isSettled = true;
+    // Already settled on the server; a failed refresh must not say otherwise.
+    await loadGroupOrder(groupOrderId).catch((err) => {
+      console.warn("Failed to refresh after settling:", err);
+    });
   }
 
   const splitBills = computed(() => groupOrder.value?.splitBills ?? []);
@@ -1408,10 +1551,14 @@ export function useGroupOrder(options: {
       throw groupOrderError("GROUP_HOST_CREDENTIAL_REQUIRED");
     }
 
-    // Split and fee choices apply on screen before the server has them. Lock
-    // settles the bill from the server's copy, so a tap on 送出 right after a
-    // change must wait for that save — and must not submit if it failed.
-    await Promise.all([splitModeWriter.settled(), feeModeWriter.settled()]);
+    // Cart and split choices apply on screen before the server has them. Lock
+    // bills from the server's copy, so a tap on 送出 right after a change must
+    // wait for that save — and must not submit if it failed.
+    await Promise.all(
+      [...writes]
+        .filter(([key]) => key.startsWith(`${groupOrderId}:`))
+        .map(([, write]) => write.running),
+    );
 
     try {
       await apiClient.post<SubmitGroupOrderResponse>(

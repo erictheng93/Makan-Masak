@@ -326,7 +326,11 @@
       v-if="isGroupMode"
       v-show="!isInviteOnScreen"
       data-testid="group-cart-bar"
-      :label="t('group.viewSharedCart')"
+      :label="
+        isAddingGroupItem
+          ? tWithParams('group.addingItems', { count: pendingGroupAddCount })
+          : t('group.viewSharedCart')
+      "
       :count="activeCartItemCount"
       @open="router.push(groupCartRoute)"
     />
@@ -636,6 +640,7 @@ const getItemsByCategory = (categoryId: number) => {
 };
 
 async function createGroupOrderFromMenu(): Promise<void> {
+  if (isCreatingGroupOrder.value) return;
   const hostName = groupHostName.value.trim();
   if (!hostName) {
     groupOrderError.value = t("group.hostNameRequired");
@@ -811,8 +816,6 @@ async function addGroupCartItem(
       quantity: data.quantity,
     }),
   );
-
-  showItemModal.value = false;
 }
 
 function isCurrentGroupMode(groupOrderId: string): boolean {

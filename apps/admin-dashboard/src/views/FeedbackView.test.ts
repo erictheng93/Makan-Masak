@@ -10,6 +10,7 @@ const feedbackApi = vi.hoisted(() => ({
   fetchFeedback: vi.fn(),
   fetchFeedbackById: vi.fn(),
   fetchStats: vi.fn(),
+  updateStatus: vi.fn(),
 }));
 
 vi.mock("@/i18n", () => ({
@@ -210,5 +211,47 @@ describe("FeedbackView", () => {
     expect(feedbackApi.fetchFeedback).toHaveBeenCalledTimes(2);
     expect(wrapper.text()).toContain("Resolved ticket");
     expect(wrapper.text()).not.toContain("feedback.loadError");
+  });
+
+  it("shows a new status at once and restores it when the save fails", async () => {
+    let fail!: (error: Error) => void;
+    feedbackApi.updateStatus.mockReturnValueOnce(
+      new Promise((_resolve, reject) => (fail = reject)),
+    );
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.get("li button").trigger("click");
+    await flushPromises();
+    const detail = () => wrapper.findComponent({ name: "FeedbackDetail" });
+
+    detail().vm.$emit("statusChange", "closed");
+    await nextTick();
+    expect(detail().props("feedback")).toMatchObject({ status: "closed" });
+    expect(detail().props("statusBusy")).toBe(true);
+
+    fail(new Error("boom"));
+    await flushPromises();
+    expect(detail().props("feedback")).toMatchObject({ status: "resolved" });
+    expect(detail().props("statusBusy")).toBe(false);
+  });
+
+  it("does not reopen a closed ticket when its refetch returns", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.get("li button").trigger("click");
+    await flushPromises();
+    let answer!: (value: FeedbackItem) => void;
+    feedbackApi.fetchFeedbackById.mockReturnValueOnce(
+      new Promise((resolve) => (answer = resolve)),
+    );
+
+    wrapper.findComponent({ name: "FeedbackDetail" }).vm.$emit("replyAdded");
+    wrapper.findComponent({ name: "AppDialog" }).vm.$emit("close");
+    answer(feedback());
+    await flushPromises();
+
+    expect(wrapper.findComponent({ name: "FeedbackDetail" }).exists()).toBe(
+      false,
+    );
   });
 });

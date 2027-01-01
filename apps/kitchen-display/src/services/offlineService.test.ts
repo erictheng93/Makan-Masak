@@ -90,46 +90,7 @@ describe("offlineService kitchen action replay", () => {
     });
   });
 
-  it("applies queued item actions to cached orders locally", () => {
-    const cachedOrder: KitchenOrder = {
-      id: 1001,
-      orderNumber: "A001",
-      status: "confirmed",
-      deliveryInfo: { type: "dine_in" },
-      items: [
-        {
-          id: 501,
-          name: "Noodles",
-          quantity: 1,
-          status: "pending",
-          priority: "normal",
-        },
-      ],
-      createdAt: "2026-06-08T01:00:00.000Z",
-      totalItems: 1,
-      priority: "normal",
-      elapsedTime: 0,
-    };
-    offlineService.cacheOrders([cachedOrder]);
-
-    offlineService.applyActionLocally({
-      id: "action-1",
-      type: "start_cooking",
-      orderId: 1001,
-      itemId: 501,
-      payload: { restaurantId: "restaurant-1", status: "preparing" },
-      timestamp: Date.now(),
-      synced: false,
-      retryCount: 0,
-    });
-
-    expect(offlineService.getCachedOrders()[0]).toMatchObject({
-      status: "preparing",
-      items: [{ id: 501, status: "preparing" }],
-    });
-  });
-
-  it("applies cached batch operations and repairs derived order fields", () => {
+  it("repairs derived order fields", () => {
     offlineService.cacheOrders([
       {
         id: 1001,
@@ -159,23 +120,6 @@ describe("offlineService kitchen action replay", () => {
       },
     ]);
 
-    offlineService.applyActionLocally({
-      id: "action-2",
-      type: "batch_operation",
-      orderId: 1001,
-      payload: { operation: "start_all" },
-      timestamp: Date.now(),
-      synced: false,
-      retryCount: 0,
-    });
-
-    expect(offlineService.getCachedOrders()[0]).toMatchObject({
-      status: "preparing",
-      items: [
-        { id: 501, status: "preparing" },
-        { id: 502, status: "preparing" },
-      ],
-    });
     expect(offlineService.repairData()).toBe(true);
     expect(offlineService.getCachedOrders()[0].priority).toBe("normal");
   });

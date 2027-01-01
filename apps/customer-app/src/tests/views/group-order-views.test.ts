@@ -1062,6 +1062,22 @@ describe("GroupOrderView — submitting", () => {
     await flushPromises();
   });
 
+  it("clears an earlier cart error when the next action starts", async () => {
+    groupOrderMock.updateCartItem
+      .mockRejectedValueOnce(new Error("boom"))
+      .mockResolvedValueOnce(undefined);
+    const wrapper = await mountView();
+    const plus = wrapper.get('[aria-label="group.increaseItem Laksa"]');
+
+    await plus.trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("group.updateItemFailed");
+
+    await plus.trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).not.toContain("group.updateItemFailed");
+  });
+
   it("names the host when someone else tries to submit", async () => {
     groupOrderMock.submitOrder.mockRejectedValueOnce(
       Object.assign(new Error("Only the group host can lock this order"), {

@@ -42,6 +42,7 @@ const getSwapRequests = vi.fn();
 const getClockedInEmployees = vi.fn();
 const rejectSwapRequest = vi.fn();
 const resolveConflict = vi.fn();
+const deleteSchedule = vi.fn();
 
 vi.mock("@/services/schedulingService", () => ({
   schedulingService: {
@@ -53,7 +54,7 @@ vi.mock("@/services/schedulingService", () => ({
       getClockedInEmployees(...args),
     createSchedule: vi.fn(),
     updateSchedule: vi.fn(),
-    deleteSchedule: vi.fn(),
+    deleteSchedule: (...args: unknown[]) => deleteSchedule(...args),
     createShiftTemplate: vi.fn(),
     updateShiftTemplate: vi.fn(),
     deleteShiftTemplate: vi.fn(),
@@ -260,4 +261,41 @@ describe("SchedulingView actions", () => {
       expect(call).toHaveBeenCalledWith(...args);
     },
   );
+});
+
+it("hides a deleted shift before the server answers, and brings it back", async () => {
+  vi.spyOn(console, "error").mockImplementationOnce(() => {});
+  let fail!: (e: Error) => void;
+  deleteSchedule.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+  const wrapper = mount(SchedulingView);
+  await flushPromises();
+  const list = () =>
+    wrapper.findComponent({ name: "SchedulingList" }).props("schedules");
+  await wrapper
+    .findAll("nav button")
+    .find((button) => button.text().includes("scheduling.list"))!
+    .trigger("click");
+
+  wrapper
+    .findComponent({ name: "SchedulingList" })
+    .vm.$emit("delete", buildSchedule());
+  await flushPromises();
+  expect(list()).toHaveLength(0);
+
+  fail(new Error("offline"));
+  await flushPromises();
+  expect(list()).toHaveLength(1);
+});
+
+it("keeps the list on screen while refreshing", async () => {
+  const wrapper = mount(SchedulingView);
+  await flushPromises();
+  getClockedInEmployees.mockReturnValue(new Promise(() => {}));
+  getSchedules.mockReturnValue(new Promise(() => {}));
+  await wrapper
+    .findAll("button")
+    .find((button) => button.text() === "common.refresh")!
+    .trigger("click");
+
+  expect(wrapper.find(".ui-skeleton").exists()).toBe(false);
 });

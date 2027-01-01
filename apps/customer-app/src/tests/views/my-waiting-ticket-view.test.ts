@@ -19,7 +19,11 @@ vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
   useConfirmModal: () => ({ confirm }),
 }));
 vi.mock("@/services/waitingListApi", () => ({
-  waitingListApi: { getById: vi.fn(), cancel: vi.fn() },
+  waitingListApi: {
+    getById: vi.fn(),
+    cancel: vi.fn(),
+    confirmArrival: vi.fn(),
+  },
 }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/services/menuApi", () => ({
@@ -159,4 +163,31 @@ describe("what the ticket says", () => {
       wrapper.unmount();
     },
   );
+});
+
+describe("confirming arrival", () => {
+  it("does not report a failure once the server has confirmed", async () => {
+    vi.clearAllMocks();
+    vi.mocked(waitingListApi.getById)
+      .mockResolvedValueOnce(buildTicket({ status: WaitingStatus.CALLED }))
+      .mockRejectedValue(new Error("offline"));
+    vi.mocked(waitingListApi.confirmArrival).mockResolvedValue(
+      buildTicket({ status: WaitingStatus.CONFIRMED }),
+    );
+    const wrapper = mount(MyWaitingTicketView, {
+      props: { restaurantId: "rest-1", ticketId: "ticket-1" },
+      global: { stubs: { RouterLink: true } },
+    });
+    await flushPromises();
+
+    await wrapper
+      .get('[data-testid="confirm-arrival-button"]')
+      .trigger("click");
+    await flushPromises();
+
+    expect(waitingListApi.confirmArrival).toHaveBeenCalledOnce();
+    expect(wrapper.text()).toContain("waitingList.ticket.confirmedHint");
+    expect(wrapper.text()).not.toContain("waitingList.errors.confirmFailed");
+    wrapper.unmount();
+  });
 });

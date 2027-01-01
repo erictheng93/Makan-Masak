@@ -6,8 +6,8 @@ import ShopManagementPanel from "./ShopManagementPanel.vue";
 import { api } from "@/services/api";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 
-const toastSuccess = vi.fn();
-const toastError = vi.fn();
+const toastSuccess = vi.hoisted(() => vi.fn());
+const toastError = vi.hoisted(() => vi.fn());
 
 vi.mock("@/i18n", () => ({
   useI18n: () => ({
@@ -242,5 +242,30 @@ describe("ShopManagementPanel", () => {
     );
     expect(wrapper.find('[data-testid="shop-row-shop-1"]').exists()).toBe(true);
     expect(toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it("locks the deactivate button until the server answers", async () => {
+    let finish!: () => void;
+    vi.mocked(api.delete).mockReturnValue(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }) as never,
+    );
+    vi.mocked(api.delete).mockClear();
+    const wrapper = await mountPanel([buildShop({ isActive: true })]);
+    const button = () => wrapper.get('[data-testid="shop-deactivate-shop-1"]');
+
+    await button().trigger("click");
+    useConfirmModal().close(true);
+    await flushPromises();
+    expect(button().attributes("disabled")).toBeDefined();
+    await button().trigger("click");
+    expect(api.delete).toHaveBeenCalledOnce();
+
+    finish();
+    await flushPromises();
+    expect(wrapper.find('[data-testid="shop-delete-shop-1"]').exists()).toBe(
+      true,
+    );
   });
 });

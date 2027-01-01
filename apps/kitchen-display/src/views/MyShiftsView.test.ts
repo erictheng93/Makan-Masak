@@ -244,6 +244,26 @@ describe("MyShiftsView (kitchen display)", () => {
   });
 });
 
+it("sends one cancel for a double tap and keeps the list on screen while reloading", async () => {
+  getMySwapRequests.mockResolvedValue([buildRequest()]);
+  const wrapper = mount(MyShiftsView);
+  await flushPromises();
+  let finish!: () => void;
+  cancelSwapRequest.mockReturnValue(
+    new Promise<void>((resolve) => (finish = resolve)),
+  );
+  const button = wrapper.get('[data-testid="cancel-request-button"]');
+  await button.trigger("click");
+  await button.trigger("click");
+  expect(cancelSwapRequest).toHaveBeenCalledOnce();
+  expect(button.attributes("disabled")).toBeDefined();
+
+  getMyShifts.mockReturnValue(new Promise(() => {}));
+  finish();
+  await flushPromises();
+  expect(wrapper.findAll('[data-testid="my-shift-row"]')).toHaveLength(1);
+});
+
 describe("KitchenHeader entry point", () => {
   it("carries the button that reaches the swap page", async () => {
     const wrapper = mount(KitchenHeader, {

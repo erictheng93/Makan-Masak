@@ -130,10 +130,11 @@
                 role="switch"
                 class="ui-switch mx-1 shrink-0"
                 :checked="choice.isAvailable"
+                :disabled="isChoicePending(choice.id)"
                 :title="t('menu.available')"
                 :aria-label="`${choice.name} ${t('menu.available')}`"
                 :data-testid="`toggle-choice-${choice.id}`"
-                @change="toggleChoice($event, choice)"
+                @change="setChoiceAvailability(choice.id, !choice.isAvailable)"
               />
               <button
                 type="button"
@@ -411,6 +412,7 @@ const {
   updateChoice,
   deleteChoice,
   setChoiceAvailability,
+  isChoicePending,
 } = useOptionGroups();
 const { confirm: confirmModal } = useConfirmModal();
 
@@ -449,15 +451,6 @@ const closeEditor = async (kind: "group" | "choice") => {
   if (!(await mayDiscard(JSON.stringify(form) !== initialForms[kind]))) return;
   if (!isSaving.value)
     (kind === "group" ? showGroupModal : showChoiceModal).value = false;
-};
-
-const toggleChoice = (
-  event: Event,
-  choice: OptionGroupData["choices"][number],
-) => {
-  // The loaded group, not the DOM, says where the switch stands.
-  (event.target as HTMLInputElement).checked = choice.isAvailable;
-  void setChoiceAvailability(choice.id, !choice.isAvailable);
 };
 
 /** Blank is "no cap" and must reach the API as null, not as 0 or omitted. */

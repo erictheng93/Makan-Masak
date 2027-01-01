@@ -243,6 +243,7 @@
 import { toLocalDateStr } from "@/utils/dateUtils";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import SettingSwitch from "@/components/settings/SettingSwitch.vue";
+import { useRowWrites } from "@/composables/useRowWrites";
 import { useI18n } from "@/i18n";
 import type { RestaurantServiceItem } from "@makanmasak/shared-types";
 import { restaurantServiceItemsService } from "@/services/restaurantServiceItemsService";
@@ -260,6 +261,7 @@ const services = ref<RestaurantServiceItem[]>([]);
 const slots = ref<ServiceBookingSlot[]>([]);
 const isLoading = ref(false);
 const isSaving = ref(false);
+const rows = useRowWrites<string>();
 const errorMessage = ref("");
 const successMessage = ref("");
 
@@ -344,10 +346,13 @@ async function loadData() {
 
 async function loadSlots() {
   if (!props.restaurantId) return;
-  slots.value = await serviceBookingsService.listSlots({
-    restaurantId: props.restaurantId,
-    date: filters.date || undefined,
-  });
+  const restaurantId = props.restaurantId;
+  slots.value = await rows.read(() =>
+    serviceBookingsService.listSlots({
+      restaurantId,
+      date: filters.date || undefined,
+    }),
+  );
 }
 
 async function createSlot() {
@@ -388,17 +393,37 @@ async function batchCreateSlots() {
 }
 
 async function blockSlot(slot: ServiceBookingSlot) {
-  if (!props.restaurantId) return;
-  await runSaving(async () => {
-    await serviceBookingsService.blockSlot({
-      restaurantId: props.restaurantId as string,
-      serviceItemId: slot.serviceItemId,
-      date: slot.date,
-      timeSlot: slot.timeSlot,
-      blockReason: "Admin blocked",
-    });
+  const restaurantId = props.restaurantId;
+  if (!restaurantId) return;
+  await rows.run(slot.id, async () => {
+    const find = () => slots.value.find((row) => row.id === slot.id);
+    const previous = slot.isAvailable;
+    const row = find();
+    if (row) row.isAvailable = 0;
+    errorMessage.value = "";
+    successMessage.value = "";
+    try {
+      await rows.track(() =>
+        serviceBookingsService.blockSlot({
+          restaurantId,
+          serviceItemId: slot.serviceItemId,
+          date: slot.date,
+          timeSlot: slot.timeSlot,
+          blockReason: "Admin blocked",
+        }),
+      );
+    } catch (error) {
+      console.error("Block service booking slot failed:", error);
+      const current = find();
+      if (current?.isAvailable === 0) current.isAvailable = previous;
+      errorMessage.value = t("settings.bookingSlots.saveFailed");
+      return;
+    }
     successMessage.value = t("settings.bookingSlots.blockedDone");
-    await loadSlots();
+    // The block is saved; a failed refresh must not say otherwise.
+    void loadSlots().catch((error) =>
+      console.error("Refresh service booking slots failed:", error),
+    );
   });
 }
 

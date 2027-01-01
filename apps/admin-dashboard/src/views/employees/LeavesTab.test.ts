@@ -105,6 +105,37 @@ describe("LeavesTab", () => {
     expect(approve.attributes("disabled")).toBeDefined();
   });
 
+  it("refreshes balances behind the queue after a decision", async () => {
+    vi.mocked(leavesService.approveRequest).mockResolvedValue(undefined);
+    const wrapper = await mountTab();
+
+    await wrapper.get('[data-testid="leave-approve"]').trigger("click");
+    await flushPromises();
+
+    expect(leavesService.getRestaurantBalances).toHaveBeenCalledTimes(2);
+    expect(leavesService.getLeaveTypes).toHaveBeenCalledOnce();
+  });
+
+  it("hides a deleted leave type at once and brings it back on failure", async () => {
+    confirm.mockResolvedValueOnce(true);
+    let fail!: (e: Error) => void;
+    vi.mocked(leavesService.deleteLeaveType).mockReturnValue(
+      new Promise((_, reject) => (fail = reject)),
+    );
+    const wrapper = await mountTab();
+    await wrapper.get('[data-testid="leaves-tab-types"]').trigger("click");
+    const row = () => wrapper.find('[data-testid="leave-type-delete-1"]');
+
+    await row().trigger("click");
+    await flushPromises();
+    expect(row().exists()).toBe(false);
+
+    fail(new Error("offline"));
+    await flushPromises();
+    expect(row().exists()).toBe(true);
+    expect(toast.error).toHaveBeenCalledOnce();
+  });
+
   it("asks before deleting a leave type", async () => {
     confirm.mockResolvedValueOnce(false);
     const wrapper = await mountTab();

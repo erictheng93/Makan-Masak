@@ -368,6 +368,7 @@ import {
 import { planService, type PlanImpact } from "@/services/planService";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { extractApiErrorCode, markErrorHandled } from "@/utils/errorHandler";
+import { useRowWrites } from "@/composables/useRowWrites";
 import UsageTab from "@/components/billing/UsageTab.vue";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 
@@ -387,6 +388,8 @@ const activeTab = ref<"subscriptions" | "usage">("subscriptions");
 const updatingModules = reactive<Record<string, string | false>>({});
 const updatingStatus = reactive<Record<string, boolean>>({});
 const updatingPlan = reactive<Record<string, boolean>>({});
+
+const writes = useRowWrites<string>();
 
 // Create modal
 const showCreateModal = ref(false);
@@ -510,7 +513,7 @@ async function loadSubscriptions() {
   isLoading.value = true;
   errorMessage.value = null;
   try {
-    subscriptions.value = await subscriptionService.getAll();
+    subscriptions.value = await writes.read(() => subscriptionService.getAll());
     // Mutation responses omit the joined name. Keep it across row replacements.
     restaurantNames.value = Object.fromEntries(
       subscriptions.value.map((sub) => [
@@ -552,40 +555,55 @@ async function onToggleModule(
   });
   if (!confirmed) return;
 
-  // Optimistic update
-  const currentValue = sub.effectiveModules[moduleKey] ?? false;
+  // The row may have been replaced while the dialog was open or the request
+  // was out, so it is looked up by id every time.
+  const { restaurantId } = sub;
+  const row = () =>
+    subscriptions.value.find((s) => s.restaurantId === restaurantId);
+  const before = row();
+  if (!before || updatingModules[restaurantId]) return;
+
+  const previous = before.moduleOverrides[moduleKey];
+  const currentValue = before.effectiveModules[moduleKey] ?? false;
   const newOverrides = {
-    ...sub.moduleOverrides,
+    ...before.moduleOverrides,
+    [moduleKey]: !currentValue,
+  };
+  before.moduleOverrides = newOverrides;
+  before.effectiveModules = {
+    ...before.effectiveModules,
     [moduleKey]: !currentValue,
   };
 
-  const idx = subscriptions.value.findIndex(
-    (s) => s.restaurantId === sub.restaurantId,
-  );
-  if (idx === -1) return;
-
-  // Optimistically mutate effective modules
-  subscriptions.value[idx] = {
-    ...subscriptions.value[idx],
-    moduleOverrides: newOverrides,
-    effectiveModules: {
-      ...subscriptions.value[idx].effectiveModules,
-      [moduleKey]: !currentValue,
-    },
-  };
-
-  updatingModules[sub.restaurantId] = moduleKey;
+  updatingModules[restaurantId] = moduleKey;
   try {
-    const updated = await subscriptionService.updateModules(
-      sub.restaurantId,
-      newOverrides,
+    const updated = await writes.track(() =>
+      subscriptionService.updateModules(restaurantId, newOverrides),
     );
-    subscriptions.value[idx] = updated;
-  } catch {
-    // Rollback optimistic update
-    subscriptions.value[idx] = sub;
+    const target = row();
+    if (target) {
+      target.moduleOverrides = updated.moduleOverrides;
+      target.effectiveModules = updated.effectiveModules;
+    }
+  } catch (err: unknown) {
+    const target = row();
+    if (target && target.moduleOverrides[moduleKey] === !currentValue) {
+      const overrides = { ...target.moduleOverrides };
+      if (previous === undefined) delete overrides[moduleKey];
+      else overrides[moduleKey] = previous;
+      target.moduleOverrides = overrides;
+      target.effectiveModules = {
+        ...target.effectiveModules,
+        [moduleKey]: currentValue,
+      };
+    }
+    markErrorHandled(err);
+    toast.error(
+      resolveUserFacingError(err, t, { fallbackKey: "errors.saveFailed" })
+        .message,
+    );
   } finally {
-    updatingModules[sub.restaurantId] = false;
+    updatingModules[restaurantId] = false;
   }
 }
 

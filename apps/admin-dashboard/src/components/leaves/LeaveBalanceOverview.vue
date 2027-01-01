@@ -4,8 +4,13 @@
       <BarChart3 aria-hidden="true" />
       <h2>{{ t("leaves.balance.empty") }}</h2>
       <p>{{ t("leaves.balance.emptyHint") }}</p>
-      <button type="button" class="btn-primary mt-2" @click="$emit('accrue')">
-        {{ t("leaves.balance.init") }}
+      <button
+        type="button"
+        class="btn-primary mt-2"
+        :disabled="busy"
+        @click="$emit('accrue')"
+      >
+        {{ busy ? t("common.processing") : t("leaves.balance.init") }}
       </button>
     </div>
 
@@ -76,6 +81,7 @@ import type { UserId } from "@/types/api-user";
 interface Props {
   balances: LeaveBalance[];
   employees: Array<{ id: UserId; name: string }>;
+  busy?: boolean;
 }
 
 const props = defineProps<Props>();

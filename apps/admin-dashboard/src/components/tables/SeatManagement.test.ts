@@ -261,4 +261,49 @@ describe("SeatManagement QR output", () => {
       "Seat count must be positive and cannot exceed table capacity",
     );
   });
+
+  it("shows the new code in the open dialog after regenerating", async () => {
+    apiMocks.post.mockResolvedValue({
+      data: { success: true, data: { qrCode: "fresh-code" } },
+    });
+    const wrapper = mountSeatManagement();
+    const vm = wrapper.vm as unknown as {
+      handleSeatClick: (seat: ReturnType<typeof buildSeat>) => void;
+      regenerateSeatQR: () => Promise<void>;
+    };
+    vm.handleSeatClick(buildSeat(1, "01"));
+    await nextTick();
+
+    await vm.regenerateSeatQR();
+    await nextTick();
+
+    expect(wrapper.findComponent(QRCodeRendererStub).props("content")).toBe(
+      "fresh-code",
+    );
+  });
+
+  it("releases a seat before the server answers, and undoes it on failure", async () => {
+    let reject!: (error: Error) => void;
+    apiMocks.post.mockReturnValue(
+      new Promise((_resolve, fail) => (reject = fail)),
+    );
+    const occupied = buildSeat(1, "01", { isOccupied: true });
+    const wrapper = mountSeatManagement([occupied]);
+    const vm = wrapper.vm as unknown as {
+      handleSeatClick: (seat: ReturnType<typeof buildSeat>) => void;
+      releaseSeat: () => Promise<void>;
+    };
+    vm.handleSeatClick(occupied);
+    const releasing = vm.releaseSeat();
+    await flushPromises();
+
+    const updates = () => wrapper.emitted("seatUpdated") as [object][];
+    expect(updates()[0][0]).toMatchObject({ id: 1, isOccupied: false });
+    await wrapper.setProps({ seats: [{ ...occupied, isOccupied: false }] });
+
+    reject(new Error("refused"));
+    await releasing;
+    expect(updates()[1][0]).toMatchObject({ id: 1, isOccupied: true });
+    expect(toastError).toHaveBeenCalledOnce();
+  });
 });

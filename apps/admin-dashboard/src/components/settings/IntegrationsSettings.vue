@@ -98,12 +98,14 @@
             :label="t('integrations.autoAccept')"
             :hint="t('integrations.autoAcceptDesc')"
             data-testid="uber-auto-accept"
+            :disabled="switches.isPending('autoAcceptOrders')"
             @update:model-value="(on) => setOption('autoAcceptOrders', on)"
           />
           <SettingSwitch
             :model-value="Boolean(uberEats.config?.menuSyncEnabled)"
             :label="t('integrations.menuSync')"
             :hint="t('integrations.menuSyncDesc')"
+            :disabled="switches.isPending('menuSyncEnabled')"
             @update:model-value="(on) => setOption('menuSyncEnabled', on)"
           />
           <div class="flex items-center justify-between gap-4 py-3">
@@ -225,6 +227,7 @@
 </template>
 
 <script setup lang="ts">
+import { useRowWrites } from "@/composables/useRowWrites";
 import { computed, ref, reactive, onMounted } from "vue";
 import { useToast } from "vue-toastification";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
@@ -287,6 +290,8 @@ const uberEats = reactive({
   lastMenuSyncAt: null as string | null,
   menuSyncStatus: null as string | null,
 });
+
+const switches = useRowWrites<"autoAcceptOrders" | "menuSyncEnabled">();
 
 const webhookLogs = ref<
   Array<{
@@ -371,18 +376,21 @@ async function setOption(
   option: "autoAcceptOrders" | "menuSyncEnabled",
   value: boolean,
 ) {
-  const config = uberEats.config ?? (uberEats.config = {});
-  const previous = config[option];
-  config[option] = value;
-  try {
-    await apiClient.put(`/integrations/${authStore.restaurantId}/uber_eats`, {
-      [option]: value,
-    });
-    toast.success(t("settings.savedSuccess"));
-  } catch {
-    config[option] = previous;
-    toast.error(t("integrations.alerts.updateFailed"));
-  }
+  await switches.run(option, async () => {
+    const config = uberEats.config ?? (uberEats.config = {});
+    const previous = config[option];
+    config[option] = value;
+    try {
+      await apiClient.put(`/integrations/${authStore.restaurantId}/uber_eats`, {
+        [option]: value,
+      });
+      toast.success(t("settings.savedSuccess"));
+    } catch {
+      if (uberEats.config?.[option] === value)
+        uberEats.config[option] = previous;
+      toast.error(t("integrations.alerts.updateFailed"));
+    }
+  });
 }
 
 async function syncMenu() {

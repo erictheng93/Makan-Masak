@@ -36,6 +36,7 @@
             <button
               type="button"
               class="btn-primary btn-sm"
+              :disabled="alertWrites.isPending(alert.id)"
               @click="handleEmergencyAlert(alert.id, 'resolve')"
             >
               {{ t("owner.resolve") }}
@@ -44,9 +45,14 @@
               type="button"
               class="btn-secondary btn-sm text-ios-red"
               :data-testid="`escalate-${alert.id}`"
+              :disabled="alertWrites.isPending(alert.id)"
               @click="handleEmergencyAlert(alert.id, 'escalate')"
             >
-              {{ t("owner.escalate") }}
+              {{
+                alertWrites.isPending(alert.id)
+                  ? t("common.processing")
+                  : t("owner.escalate")
+              }}
             </button>
           </div>
         </li>
@@ -295,6 +301,8 @@ import {
   UserPlusIcon,
 } from "@heroicons/vue/24/outline";
 import { orderStatusBadge } from "@makanmasak/shared/utils/order-status";
+import { useRowWrites } from "@/composables/useRowWrites";
+import { markErrorHandled } from "@/utils/errorHandler";
 
 const { t } = useI18n();
 const toast = useToast();
@@ -557,6 +565,7 @@ const systemHealth = computed(() => {
 // --- Emergency alerts (#285): open operational alerts, refreshed by the
 // same 30s poll as the rest of the dashboard. ---
 const emergencyAlerts = ref<EmergencyAlert[]>([]);
+const alertWrites = useRowWrites<string>();
 
 const formatAlertTime = (createdAtMs: number) =>
   new Date(createdAtMs).toLocaleString();
@@ -614,6 +623,9 @@ async function fetchHealth() {
   }
 }
 
+const currentRestaurantId = () =>
+  authStore.restaurantId ? String(authStore.restaurantId) : null;
+
 // --- Fetch all data with graceful degradation ---
 async function fetchAllData() {
   if (isLoading.value) return;
@@ -626,31 +638,32 @@ async function fetchAllData() {
       ? String(authStore.restaurantId)
       : null;
 
-    const [
-      dashboardRes,
-      activeOrdersRes,
-      userStatsRes,
-      usersRes,
-      onShiftRes,
-      alertsRes,
-    ] = await Promise.allSettled([
-      api.get(buildScopedUrl("/analytics/dashboard", { period: "today" })),
-      api.get(buildScopedUrl("/orders/active")),
-      api.get(buildScopedUrl("/users/stats")),
-      api.get(buildScopedUrl("/users", { limit: 10 })),
-      restaurantId
-        ? schedulingService.getClockedInEmployees(restaurantId)
-        : Promise.resolve([]),
-      restaurantId
-        ? ownerService.listEmergencyAlerts(restaurantId)
-        : Promise.resolve([]),
-    ]);
+    const [dashboardRes, activeOrdersRes, userStatsRes, usersRes, onShiftRes] =
+      await Promise.allSettled([
+        api.get(buildScopedUrl("/analytics/dashboard", { period: "today" })),
+        api.get(buildScopedUrl("/orders/active")),
+        api.get(buildScopedUrl("/users/stats")),
+        api.get(buildScopedUrl("/users", { limit: 10 })),
+        restaurantId
+          ? schedulingService.getClockedInEmployees(restaurantId)
+          : Promise.resolve([]),
+        // Emergency alerts (#285). Applied as soon as they land, so a resolve
+        // made while slower requests are out is not undone; a failure leaves the
+        // panel as it was rather than claiming nothing is wrong.
+        alertWrites
+          .read(() =>
+            restaurantId
+              ? ownerService.listEmergencyAlerts(restaurantId)
+              : Promise.resolve([]),
+          )
+          .then((alerts) => {
+            if (restaurantId === currentRestaurantId()) {
+              emergencyAlerts.value = alerts;
+            }
+          }),
+      ]);
 
-    if (
-      restaurantId !==
-      (authStore.restaurantId ? String(authStore.restaurantId) : null)
-    )
-      return;
+    if (restaurantId !== currentRestaurantId()) return;
 
     // Dashboard summary + top items + table status
     if (
@@ -719,12 +732,6 @@ async function fetchAllData() {
       known.onShift = true;
     }
 
-    // Emergency alerts (#285). Left untouched on failure so a transient error
-    // blanks the panel rather than silently claiming there is nothing wrong.
-    if (alertsRes.status === "fulfilled") {
-      emergencyAlerts.value = alertsRes.value;
-    }
-
     const requestFailed = hasRequestFailure([
       dashboardRes,
       activeOrdersRes,
@@ -755,21 +762,39 @@ const handleQuickAction = (action: string) => {
 const handleEmergencyAlert = async (alertId: string, action: string) => {
   const restaurantId = authStore.restaurantId;
   if (!restaurantId) return;
-  try {
-    if (action === "resolve") {
-      await ownerService.resolveEmergencyAlert(alertId, String(restaurantId));
-      if (restaurantId !== authStore.restaurantId) return;
-      emergencyAlerts.value = emergencyAlerts.value.filter(
-        (alert) => alert.id !== alertId,
-      );
-    } else if (action === "escalate") {
-      await ownerService.escalateEmergencyAlert(alertId, String(restaurantId));
-      toast.success(t("owner.escalated"));
+  await alertWrites.run(alertId, async () => {
+    // Resolving drops the alert at once; escalating changes nothing on screen.
+    const index =
+      action === "resolve"
+        ? emergencyAlerts.value.findIndex((alert) => alert.id === alertId)
+        : -1;
+    const [removed] =
+      index === -1 ? [] : emergencyAlerts.value.splice(index, 1);
+    try {
+      if (action === "resolve") {
+        await alertWrites.track(() =>
+          ownerService.resolveEmergencyAlert(alertId, String(restaurantId)),
+        );
+      } else if (action === "escalate") {
+        await ownerService.escalateEmergencyAlert(
+          alertId,
+          String(restaurantId),
+        );
+        toast.success(t("owner.escalated"));
+      }
+    } catch (err) {
+      if (
+        removed &&
+        restaurantId === authStore.restaurantId &&
+        !emergencyAlerts.value.some((alert) => alert.id === alertId)
+      ) {
+        emergencyAlerts.value.splice(index, 0, removed);
+      }
+      markErrorHandled(err);
+      console.error("Error handling emergency alert:", err);
+      toast.error(t("owner.operationFailed"));
     }
-  } catch (err) {
-    console.error("Error handling emergency alert:", err);
-    toast.error(t("owner.operationFailed"));
-  }
+  });
 };
 
 // --- Lifecycle: fetch data + polling ---

@@ -42,7 +42,7 @@
           v-if="!membership.isOpenToday"
           :data-testid="`market-open-button-${membership.marketId}`"
           type="button"
-          :disabled="pendingMarketId === membership.marketId"
+          :disabled="writes.isPending(membership.marketId)"
           class="btn-primary shrink-0"
           @click="setOpen(membership, true)"
         >
@@ -52,7 +52,7 @@
           v-else
           :data-testid="`market-close-button-${membership.marketId}`"
           type="button"
-          :disabled="pendingMarketId === membership.marketId"
+          :disabled="writes.isPending(membership.marketId)"
           class="btn-secondary shrink-0 text-ios-red"
           @click="closeEarly(membership)"
         >
@@ -72,6 +72,8 @@ import { RouterLink } from "vue-router";
 import { useI18n } from "@/i18n";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useAuthStore } from "@/stores/auth";
+import { useRowWrites } from "@/composables/useRowWrites";
+import { markErrorHandled } from "@/utils/errorHandler";
 import {
   marketsService,
   type RestaurantMarketMembership,
@@ -81,7 +83,7 @@ const { t } = useI18n();
 const { confirm } = useConfirmModal();
 const authStore = useAuthStore();
 const memberships = ref<RestaurantMarketMembership[]>([]);
-const pendingMarketId = ref<string | null>(null);
+const writes = useRowWrites<string>();
 const hasError = ref(false);
 let rolloverTimer: ReturnType<typeof setTimeout> | undefined;
 let active = true;
@@ -112,7 +114,9 @@ async function loadMemberships() {
   const restaurantId = authStore.restaurantId;
   if (!restaurantId) return;
   try {
-    const latest = await marketsService.listRestaurantMemberships(restaurantId);
+    const latest = await writes.read(() =>
+      marketsService.listRestaurantMemberships(restaurantId),
+    );
     if (!active) return;
     memberships.value = latest;
     scheduleRollover();
@@ -126,20 +130,30 @@ async function loadMemberships() {
 async function setOpen(membership: RestaurantMarketMembership, open: boolean) {
   const restaurantId = authStore.restaurantId;
   if (!restaurantId) return;
-  pendingMarketId.value = membership.marketId;
-  hasError.value = false;
-  try {
-    const state = await marketsService.setMarketOpenToday(
-      restaurantId,
-      membership.marketId,
-      open,
-    );
-    Object.assign(membership, state);
-  } catch {
-    hasError.value = true;
-  } finally {
-    pendingMarketId.value = null;
-  }
+  const { marketId } = membership;
+  const row = () => memberships.value.find((m) => m.marketId === marketId);
+  await writes.run(marketId, async () => {
+    const previous = {
+      isOpenToday: membership.isOpenToday,
+      openedAt: membership.openedAt,
+    };
+    hasError.value = false;
+    Object.assign(membership, {
+      isOpenToday: open,
+      openedAt: open ? Date.now() : null,
+    });
+    try {
+      const state = await writes.track(() =>
+        marketsService.setMarketOpenToday(restaurantId, marketId, open),
+      );
+      Object.assign(row() ?? {}, state);
+    } catch (error) {
+      const current = row();
+      if (current?.isOpenToday === open) Object.assign(current, previous);
+      markErrorHandled(error);
+      hasError.value = true;
+    }
+  });
 }
 
 async function closeEarly(membership: RestaurantMarketMembership) {

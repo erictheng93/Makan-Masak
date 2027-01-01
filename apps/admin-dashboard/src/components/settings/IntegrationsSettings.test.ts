@@ -147,4 +147,19 @@ describe("IntegrationsSettings without the platform_integration module", () => {
     expect(toast.error).toHaveBeenCalledOnce();
     expect(autoAccept().element.checked).toBe(false);
   });
+
+  it("ignores a second flip until the first has been saved", async () => {
+    access.effectiveModules = { platform_integration: true };
+    apiGet.mockResolvedValue(connected(true));
+    apiPut.mockReturnValue(new Promise(() => {}));
+    const wrapper = await mountIt();
+    const autoAccept = wrapper.get<HTMLInputElement>(
+      '[data-testid="uber-auto-accept"]',
+    );
+
+    await autoAccept.setValue(false);
+
+    expect(autoAccept.element.disabled).toBe(true);
+    expect(apiPut).toHaveBeenCalledOnce();
+  });
 });
