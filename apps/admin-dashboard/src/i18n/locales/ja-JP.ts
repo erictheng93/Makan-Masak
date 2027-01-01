@@ -367,6 +367,9 @@ const jaJP: Messages = {
     errors: {
       fetchFailed: "Failed to load menu",
       saveFailed: "Operation failed",
+      priceExceedsOriginal: "販売価格は元の価格より高く設定できません",
+      validationFailed: "入力内容に誤りがあります。確認して再試行してください",
+      invalidFieldValue: "無効な値です",
       deleteFailed: "Delete failed",
       reorderFailed: "Reorder failed",
       toggleFailed: "Status update failed",
@@ -1076,6 +1079,13 @@ const jaJP: Messages = {
     customerPhone: "電話番号",
     customerPhoneRequired: "電話番号 *",
     customerEmail: "メールアドレス",
+    table: "テーブル",
+    errors: {
+      slotNotFound: "この時間帯の予約枠が設定されていません",
+      slotUnavailable: "この時間帯は満席または受付停止中です",
+      noAvailableTable: "この時間帯に利用可能なテーブルがありません",
+      timeInPast: "過去の日時は予約できません",
+    },
     datetime: "予約時刻",
     selectDatetime: "予約時刻を選択",
     partySize: "人数",
@@ -3269,6 +3279,8 @@ const jaJP: Messages = {
       updateSuccess: "テーブルを更新しました",
       saveFailed:
         "テーブルの保存に失敗しました。しばらくしてからお試しください",
+      numberTaken: "このテーブル番号はすでに使用されています",
+      numberRequired: "有効なテーブル番号を入力してください",
       loadFailed: "テーブル一覧を読み込めませんでした",
       statusChangeFailed: "テーブルの状態変更に失敗しました",
       saving: "保存中...",

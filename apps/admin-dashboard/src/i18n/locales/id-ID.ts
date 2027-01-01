@@ -371,6 +371,11 @@ const idID: Messages = {
     errors: {
       fetchFailed: "Failed to load menu",
       saveFailed: "Operation failed",
+      priceExceedsOriginal:
+        "Harga jual tidak boleh lebih tinggi dari harga asli",
+      validationFailed:
+        "Beberapa kolom tidak valid. Periksa kembali dan coba lagi.",
+      invalidFieldValue: "Nilai tidak valid",
       deleteFailed: "Delete failed",
       reorderFailed: "Reorder failed",
       toggleFailed: "Status update failed",
@@ -644,6 +649,8 @@ const idID: Messages = {
       createSuccess: "Meja berhasil dibuat",
       updateSuccess: "Meja berhasil diperbarui",
       saveFailed: "Gagal menyimpan meja, silakan coba lagi",
+      numberTaken: "Nomor meja sudah digunakan",
+      numberRequired: "Masukkan nomor meja yang valid",
       loadFailed: "Tidak dapat memuat daftar meja",
       statusChangeFailed: "Gagal mengubah status meja",
       saving: "Menyimpan...",
@@ -1186,6 +1193,13 @@ const idID: Messages = {
     customerPhone: "Nomor Telepon",
     customerPhoneRequired: "Nomor Telepon *",
     customerEmail: "Email",
+    table: "Meja",
+    errors: {
+      slotNotFound: "Slot reservasi belum diatur untuk waktu ini",
+      slotUnavailable: "Slot waktu ini tidak tersedia atau sudah penuh",
+      noAvailableTable: "Tidak ada meja yang tersedia untuk waktu ini",
+      timeInPast: "Tidak dapat memesan waktu yang sudah lewat",
+    },
     datetime: "Waktu Reservasi",
     reservationDate: "Tanggal Reservasi *",
     reservationTime: "Waktu Reservasi *",

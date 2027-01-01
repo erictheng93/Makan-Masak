@@ -367,6 +367,10 @@ const viVN: Messages = {
     errors: {
       fetchFailed: "Failed to load menu",
       saveFailed: "Operation failed",
+      priceExceedsOriginal: "Giá bán không được cao hơn giá gốc",
+      validationFailed:
+        "Một số trường không hợp lệ. Vui lòng kiểm tra và thử lại.",
+      invalidFieldValue: "Giá trị không hợp lệ",
       deleteFailed: "Delete failed",
       reorderFailed: "Reorder failed",
       toggleFailed: "Status update failed",
@@ -1073,6 +1077,13 @@ const viVN: Messages = {
     customerPhone: "Số điện thoại",
     customerPhoneRequired: "Số điện thoại *",
     customerEmail: "Email",
+    table: "Bàn",
+    errors: {
+      slotNotFound: "Chưa cấu hình khung giờ đặt bàn cho thời điểm này",
+      slotUnavailable: "Khung giờ này đã đầy hoặc tạm ngừng nhận đặt bàn",
+      noAvailableTable: "Không có bàn phù hợp cho khung giờ này",
+      timeInPast: "Không thể đặt bàn cho thời gian trong quá khứ",
+    },
     datetime: "Thời gian đặt",
     reservationDate: "Ngày đặt *",
     reservationTime: "Giờ đặt *",
@@ -3259,6 +3270,8 @@ const viVN: Messages = {
       createSuccess: "Đã tạo bàn thành công",
       updateSuccess: "Đã cập nhật bàn thành công",
       saveFailed: "Lưu bàn thất bại, vui lòng thử lại",
+      numberTaken: "Số bàn đã tồn tại",
+      numberRequired: "Vui lòng nhập số bàn hợp lệ",
       loadFailed: "Không thể tải danh sách bàn",
       statusChangeFailed: "Thay đổi trạng thái bàn thất bại",
       saving: "Đang lưu...",
