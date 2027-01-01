@@ -153,7 +153,8 @@
         <div v-if="todaySchedule.actualHours" class="flex justify-between py-2">
           <dt class="text-ios-secondary">{{ t("clockInOut.actualHours") }}</dt>
           <dd class="tabular-nums">
-            {{ todaySchedule.actualHours }} {{ t("clockInOut.hoursUnit") }}
+            {{ todaySchedule.actualHours.toFixed(1) }}
+            {{ t("clockInOut.hoursUnit") }}
           </dd>
         </div>
       </dl>
@@ -175,7 +176,8 @@
             {{ formatClockTime(record.clockOutTime) }}
           </span>
           <span
-            >{{ record.actualHours || 0 }} {{ t("clockInOut.hoursUnit") }}</span
+            >{{ (record.actualHours || 0).toFixed(1) }}
+            {{ t("clockInOut.hoursUnit") }}</span
           >
         </li>
       </ul>

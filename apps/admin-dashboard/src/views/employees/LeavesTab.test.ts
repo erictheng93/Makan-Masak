@@ -154,3 +154,29 @@ describe("LeavesTab", () => {
     expect(leavesService.deleteLeaveType).toHaveBeenCalledWith(1);
   });
 });
+
+describe("LeavesTab leave types", () => {
+  it("leads a shop without types to the type form and lists the new one at once", async () => {
+    vi.mocked(leavesService.getLeaveTypes).mockResolvedValueOnce([]);
+    const wrapper = await mountTab();
+    await wrapper.get('[data-testid="leaves-go-create-type"]').trigger("click");
+
+    // The re-read never answers: the row must come from the reply.
+    vi.mocked(leavesService.getLeaveTypes).mockReturnValue(
+      new Promise(() => {}),
+    );
+    vi.mocked(leavesService.createLeaveType).mockResolvedValue({
+      id: 9,
+      code: "SICK",
+      name: "Sick",
+      accrualType: "yearly",
+    } as never);
+    await wrapper.get('[data-testid="leave-type-code"]').setValue("sick");
+    await wrapper.get('[data-testid="leave-type-name"]').setValue("Sick");
+    await wrapper.get('[data-testid="leave-type-save"]').trigger("submit");
+    await flushPromises();
+
+    expect(wrapper.findAll('[data-testid="leave-type-row"]')).toHaveLength(1);
+    expect(toast.success).toHaveBeenCalledWith("leaves.manage.typeCreated");
+  });
+});

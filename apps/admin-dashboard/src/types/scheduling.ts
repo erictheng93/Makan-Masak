@@ -189,6 +189,7 @@ export interface SwapRequest {
   requesterScheduleId: number;
   targetEmployeeId: UserId | null;
   targetEmployeeName?: string;
+  acceptedByName?: string;
   targetEmployeeRole?: string; // Added for UI
   targetScheduleId: number | null;
   requestType: "swap" | "cover" | "drop";

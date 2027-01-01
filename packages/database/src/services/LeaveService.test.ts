@@ -91,6 +91,37 @@ describe("LeaveService balance concurrency", () => {
     expect(balance.usedDays).toBe(0);
   });
 
+  it("neither lists nor accepts a deleted leave type, but history names it", async () => {
+    const service = new LeaveService(testDb.bindings.DB, {
+      JWT_SECRET: "test",
+    });
+    const { employeeId, leaveTypeId } = await seedLeaveFixtures(testDb, {
+      pendingDays: 0,
+      usedDays: 0,
+    });
+    const request = {
+      restaurantId,
+      employeeId,
+      leaveTypeId,
+      startDate: "2026-06-10",
+      endDate: "2026-06-10",
+      startPeriod: "full" as const,
+      endPeriod: "full" as const,
+      totalDays: 1,
+      reason: "vacation",
+    };
+    await service.createLeaveRequest(request);
+    await service.deleteLeaveType(leaveTypeId, restaurantId);
+
+    expect(await service.getLeaveTypes(restaurantId)).toEqual([]);
+    await expect(service.createLeaveRequest(request)).rejects.toMatchObject({
+      code: "LEAVE_TYPE_INACTIVE",
+      status: 400,
+    });
+    const { items } = await service.getLeaveRequests({ restaurantId });
+    expect(items[0].leaveType?.name).toEqual(expect.any(String));
+  });
+
   it("applies concurrent manual leave balance adjustments cumulatively", async () => {
     const service = new LeaveService(testDb.bindings.DB, {
       JWT_SECRET: "test",

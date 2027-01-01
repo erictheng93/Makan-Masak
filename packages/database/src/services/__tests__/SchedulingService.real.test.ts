@@ -247,6 +247,56 @@ describe("SchedulingService.approveSwapRequest", () => {
     return rows.results[0];
   }
 
+  async function insertOpenCover() {
+    await insertEmployee2();
+    await insertSchedule(60, employeeId, "2026-07-10", "09:00", "13:00");
+    await insertSwapRequest({
+      id: 160,
+      requestType: "cover",
+      requesterScheduleId: 60,
+    });
+    return new SchedulingService(testDb.bindings.DB, { JWT_SECRET: "test" });
+  }
+
+  it("open request: assigns the replacement the manager picks", async () => {
+    const service = await insertOpenCover();
+
+    await expect(
+      service.approveSwapRequest(160, ownerId),
+    ).rejects.toMatchObject({ code: "SWAP_TARGET_REQUIRED", status: 400 });
+    await expect(
+      service.approveSwapRequest(160, ownerId, undefined, employeeId),
+    ).rejects.toMatchObject({ code: "SWAP_TARGET_INVALID" });
+
+    await service.approveSwapRequest(160, ownerId, "sched-rest", employee2Id);
+    expect((await scheduleRow(60)).employee_id).toBe(employee2Id);
+
+    const { items } = await service.getSwapRequests({
+      restaurantId: "sched-rest",
+    });
+    expect(items[0]).toMatchObject({
+      requesterName: expect.any(String),
+      originalShiftDate: "2026-07-10",
+      originalStartTime: "09:00",
+      originalEndTime: "13:00",
+      targetEmployeeId: employee2Id,
+    });
+  });
+
+  it("open request: refuses a replacement who is already working then", async () => {
+    const service = await insertOpenCover();
+    await insertSchedule(61, employee2Id, "2026-07-10", "12:00", "16:00");
+
+    await expect(
+      service.approveSwapRequest(160, ownerId, "sched-rest", employee2Id),
+    ).rejects.toMatchObject({
+      code: "SCHEDULE_CONFLICT",
+      status: 409,
+      details: { reasons: ["overlapping_shifts"] },
+    });
+    expect((await scheduleRow(60)).employee_id).toBe(employeeId);
+  });
+
   it("swap: exchanges the assigned employee between both schedule rows", async () => {
     await insertEmployee2();
     await insertSchedule(30, employeeId, "2026-07-01", "09:00", "13:00");
@@ -692,6 +742,81 @@ describe("SchedulingService.createSchedule", () => {
       )
       .all<{ conflict_type: string; severity: string }>();
     expect(conflicts.results).toEqual([]);
+  });
+});
+
+describe("SchedulingService deleted templates and cancelled shifts", () => {
+  const svc = () =>
+    new SchedulingService(testDb.bindings.DB, { JWT_SECRET: "test" });
+
+  async function shift(id: number, date: string, status: string) {
+    await testDb.db
+      .prepare(
+        `INSERT INTO employee_schedules
+           (id, restaurant_id, employee_id, work_date, start_time, end_time,
+            break_duration_minutes, scheduled_hours, status, created_by,
+            created_at_ms, updated_at_ms)
+         VALUES (?, 'sched-rest', '${employeeId}', ?, '09:00', '13:00', 0, 4, ?,
+           '${ownerId}', 1735689600000, 1735689600000)`,
+      )
+      .bind(id, date, status)
+      .run();
+  }
+
+  it("leaves cancelled shifts out of the totals but still counts them", async () => {
+    await shift(80, "2026-06-15", "scheduled");
+    await shift(81, "2026-06-16", "cancelled");
+
+    await expect(
+      svc().getWeeklySummary("sched-rest", "2026-06-15"),
+    ).resolves.toMatchObject({
+      totalSchedules: 1,
+      totalHours: 4,
+      cancelledSchedules: 1,
+    });
+    await expect(
+      svc().getDailyStats("sched-rest", "2026-06-16"),
+    ).resolves.toMatchObject({
+      totalSchedules: 0,
+      totalEmployees: 0,
+      totalHours: 0,
+      statusBreakdown: expect.objectContaining({ cancelled: 1 }),
+    });
+  });
+
+  it("refuses a move onto another shift, not an edit that stays put", async () => {
+    await shift(82, "2026-06-15", "scheduled");
+    await shift(83, "2026-06-18", "scheduled");
+
+    await expect(
+      svc().updateSchedule(83, { workDate: "2026-06-15" }, "sched-rest"),
+    ).rejects.toMatchObject({
+      code: "SCHEDULE_CONFLICT",
+      details: { reasons: ["overlapping_shifts"] },
+    });
+    await expect(
+      svc().updateSchedule(
+        82,
+        { workDate: "2026-06-15", notes: "same slot" },
+        "sched-rest",
+      ),
+    ).resolves.toMatchObject({ notes: "same slot" });
+  });
+
+  it("does not list a deleted template", async () => {
+    await testDb.db
+      .prepare(
+        `INSERT INTO shift_templates
+           (id, restaurant_id, name, start_time, end_time, duration_minutes,
+            break_duration_minutes, created_by, created_at_ms, updated_at_ms)
+         VALUES (900, 'sched-rest', 'Gone', '09:00', '13:00', 240, 0,
+           '${ownerId}', 1735689600000, 1735689600000)`,
+      )
+      .run();
+    await svc().deleteShiftTemplate(900, "sched-rest");
+
+    const templates = await svc().getShiftTemplates("sched-rest");
+    expect(templates.map((t) => t.id)).not.toContain(900);
   });
 });
 

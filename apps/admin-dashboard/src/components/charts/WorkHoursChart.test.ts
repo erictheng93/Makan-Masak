@@ -35,3 +35,21 @@ it("shows a real zero when nobody worked", async () => {
   await flushPromises();
   expect(wrapper.findAll("dd")[2].text()).toBe("0");
 });
+
+it("adds up the report records per employee, cancelled ones left out", async () => {
+  vi.mocked(schedulingService.getAttendanceReport).mockResolvedValueOnce({
+    data: {
+      records: [
+        { employeeId: "a", employeeName: "Amy", scheduledHours: 8 },
+        { employeeId: "a", employeeName: "Amy", scheduledHours: 4 },
+        { employeeId: "b", scheduledHours: 8, status: "cancelled" },
+      ],
+    },
+  } as never);
+  const wrapper = mount(WorkHoursChart, { props: { autoFetch: true } });
+  await flushPromises();
+
+  const figures = wrapper.findAll("dd").map((dd) => dd.text());
+  expect(figures[0]).toContain("12");
+  expect(figures[2]).toBe("1");
+});

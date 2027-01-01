@@ -254,7 +254,12 @@ export const createSwapRequestSchema = z.lazy(() =>
   }),
 );
 
-export const approveSwapRequestSchema = z.lazy(() => z.object({}));
+export const approveSwapRequestSchema = z.lazy(() =>
+  z.object({
+    // Only used when the request names nobody and nobody has accepted it.
+    targetEmployeeId: idString.optional(),
+  }),
+);
 
 export const rejectSwapRequestSchema = z.lazy(() =>
   z.object({

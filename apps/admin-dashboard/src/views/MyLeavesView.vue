@@ -8,7 +8,7 @@
       <button
         type="button"
         data-testid="my-leaves-apply"
-        :disabled="loading || leaveTypes.length === 0"
+        :disabled="leaveTypes.length === 0"
         :aria-describedby="noTypes ? 'my-leaves-apply-reason' : undefined"
         class="btn-primary"
         @click="showRequestDialog = true"
@@ -18,6 +18,14 @@
       <p>{{ t("myLeaves.subtitle") }}</p>
       <p v-if="noTypes" id="my-leaves-apply-reason">
         {{ t("myLeaves.noTypes") }}
+        <RouterLink
+          v-if="canManageTypes"
+          data-testid="my-leaves-create-type"
+          class="ui-link inline-flex min-h-11 items-center"
+          :to="{ path: '/dashboard/employees/leaves', query: { tab: 'types' } }"
+        >
+          {{ t("leaves.manage.createType") }}
+        </RouterLink>
       </p>
     </header>
 
@@ -238,6 +246,7 @@ import { CalendarIcon } from "@heroicons/vue/24/outline";
 import { leaveStatusBadge } from "@/components/leaves/leaveStatus";
 import { useI18n } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
+import { UserRole } from "@/types";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import { leavesService } from "@/services/leavesService";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
@@ -276,6 +285,9 @@ const noTypes = computed(
 );
 const restaurantId = computed(() => authStore.restaurantId || "");
 const employeeId = computed(() => authStore.user?.id ?? "");
+const canManageTypes = computed(
+  () => authStore.isAdminRole || authStore.userRole === UserRole.OWNER,
+);
 
 /** Local YYYY-MM-DD — startDate is a calendar date, so UTC would shift it. */
 function today(): string {
@@ -296,7 +308,10 @@ function canCancel(request: LeaveRequest): boolean {
   return request.status === "approved" && request.startDate > today();
 }
 
+let latestLoad = 0;
+
 async function loadAll() {
+  const load = ++latestLoad;
   if (!restaurantId.value || !employeeId.value) {
     loading.value = false;
     loadError.value = t("myShifts.noRestaurant");
@@ -325,17 +340,19 @@ async function loadAll() {
       }),
     ]);
 
+    if (load !== latestLoad) return;
     leaveTypes.value = types;
     myRequests.value = [...requests].sort((a, b) =>
       b.createdAt.localeCompare(a.createdAt),
     );
     balances.value = ownBalances;
   } catch (err) {
+    if (load !== latestLoad) return;
     loadError.value = resolveUserFacingError(err, t, {
       fallbackKey: "leaves.messages.loadFailed",
     }).message;
   } finally {
-    loading.value = false;
+    if (load === latestLoad) loading.value = false;
   }
 }
 
@@ -349,7 +366,7 @@ async function submitRequest(formData: LeaveRequestFormData) {
 
   filing.value = true;
   try {
-    await leavesService.createRequest(restaurantId.value, {
+    const created = await leavesService.createRequest(restaurantId.value, {
       leaveTypeId,
       startDate: formData.startDate,
       endDate: formData.endDate,
@@ -365,7 +382,13 @@ async function submitRequest(formData: LeaveRequestFormData) {
     });
     showRequestDialog.value = false;
     toast.success(t("leaves.messages.submitSuccess"));
-    await loadAll();
+    // Show the reply at once; the reload brings the balances up to date.
+    const leaveType = leaveTypes.value.find((type) => type.id === leaveTypeId);
+    myRequests.value = [
+      { ...created, leaveType } as LeaveRequest,
+      ...myRequests.value,
+    ];
+    void loadAll();
   } catch (err) {
     toast.error(
       resolveUserFacingError(err, t, {
@@ -400,7 +423,12 @@ async function submitCancel() {
     await leavesService.cancelRequest(requestId, reason);
     closeCancel();
     toast.success(t("leaves.messages.cancelSuccess"));
-    await loadAll();
+    myRequests.value = myRequests.value.map((r) =>
+      r.id === requestId
+        ? { ...r, status: "cancelled", cancellationReason: reason }
+        : r,
+    );
+    void loadAll();
   } catch (err) {
     cancelError.value = resolveUserFacingError(err, t, {
       fallbackKey: "leaves.messages.cancelFailed",
