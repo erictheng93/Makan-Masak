@@ -279,6 +279,7 @@ const jaJP: Messages = {
       itemName: "メニュー名",
       price: "価格",
       category: "カテゴリ",
+      saveNext: "保存して次の料理を追加",
       selectCategory: "カテゴリを選択",
       image: "Item image",
       imageUrl: "画像URL",

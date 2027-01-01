@@ -281,6 +281,7 @@ const idID: Messages = {
       itemName: "Nama Menu",
       price: "Harga",
       category: "Kategori",
+      saveNext: "Simpan dan tambah menu berikutnya",
       selectCategory: "Pilih Kategori",
       image: "Item image",
       imageUrl: "URL Gambar",

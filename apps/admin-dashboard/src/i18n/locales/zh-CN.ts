@@ -273,6 +273,7 @@ const zhCN: Messages = {
       itemName: "菜品名称",
       price: "价格",
       category: "分类",
+      saveNext: "保存并新增下一道",
       selectCategory: "选择分类",
       image: "菜品图片",
       imageUrl: "图片网址",

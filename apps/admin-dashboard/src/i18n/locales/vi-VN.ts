@@ -280,6 +280,7 @@ const viVN: Messages = {
       itemName: "Tên món",
       price: "Giá",
       category: "Danh mục",
+      saveNext: "Lưu và thêm món tiếp theo",
       selectCategory: "Chọn danh mục",
       image: "Item image",
       imageUrl: "URL hình ảnh",

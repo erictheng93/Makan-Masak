@@ -273,6 +273,41 @@ describe("MenuView", () => {
     }
   });
 
+  it("only resets a saved dish for the next entry, keeping its category", async () => {
+    const wrapper = mountMenuView();
+    await wrapper.get('[data-testid="admin-menu-add-item"]').trigger("click");
+    await wrapper.get('[data-testid="menu-item-name-input"]').setValue("Curry");
+    await wrapper.get('[data-testid="menu-item-category-select"]').setValue(2);
+    await wrapper.get('[data-testid="menu-item-price-input"]').setValue(88);
+    const next = wrapper.get<HTMLButtonElement>(
+      '[data-testid="menu-item-save-next"]',
+    );
+    const saveNext = async () => {
+      wrapper.get("form").element.dispatchEvent(
+        new SubmitEvent("submit", {
+          submitter: next.element,
+          cancelable: true,
+        }),
+      );
+      await flushPromises();
+    };
+    saveMenuItem.mockResolvedValueOnce("failed");
+    await saveNext();
+    expect(wrapper.vm.menuItemForm).toMatchObject({
+      name: "Curry",
+      price: 88,
+      categoryId: 2,
+    });
+    await saveNext();
+    expect(saveMenuItem).toHaveBeenCalledTimes(2);
+    expect(wrapper.vm.menuItemForm).toMatchObject({
+      name: "",
+      price: 0,
+      categoryId: 2,
+    });
+    expect(wrapper.find('[data-testid="item-modal"]').exists()).toBe(true);
+  });
+
   describe("closing the dish form", () => {
     const confirmation = useConfirmModal();
     const open = (wrapper: ReturnType<typeof mountMenuView>) =>

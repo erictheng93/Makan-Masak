@@ -276,6 +276,7 @@ const zhTWCore = {
       itemName: "菜品名稱",
       price: "價格",
       category: "分類",
+      saveNext: "儲存並新增下一道",
       selectCategory: "選擇分類",
       image: "菜品圖片",
       imageUrl: "圖片網址",

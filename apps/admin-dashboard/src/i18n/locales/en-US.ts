@@ -282,6 +282,7 @@ const enUS: Messages = {
       inventoryCount: "Inventory count (blank means unlimited)",
       minInventoryAlert: "Low inventory alert",
       category: "Category",
+      saveNext: "Save and add another",
       selectCategory: "Select Category",
       image: "Item image",
       imageUrl: "Image URL",

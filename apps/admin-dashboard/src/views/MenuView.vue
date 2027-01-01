@@ -32,7 +32,7 @@
           type="button"
           data-testid="admin-menu-add-item"
           class="btn-primary"
-          @click="openAddItemModal"
+          @click="openAddItemModal()"
         >
           <PlusIcon class="h-4 w-4" aria-hidden="true" />
           {{ t("menu.addItem") }}
@@ -428,7 +428,7 @@
               type="button"
               data-testid="admin-menu-add-item-empty"
               class="btn-secondary"
-              @click="openAddItemModal"
+              @click="openAddItemModal()"
             >
               <PlusIcon class="h-4 w-4" aria-hidden="true" />
               {{ t("menu.addItem") }}
@@ -583,6 +583,7 @@
               </label>
               <input
                 id="menuview-field-1"
+                ref="itemNameInput"
                 v-model="menuItemForm.name"
                 data-testid="menu-item-name-input"
                 type="text"
@@ -1315,6 +1316,16 @@
                 : t("menu.form.add")
           }}
         </button>
+        <button
+          v-if="!editingMenuItem"
+          type="submit"
+          value="next"
+          data-testid="menu-item-save-next"
+          :disabled="isSavingMenuItem || imageUploadState === 'uploading'"
+          class="btn-secondary"
+        >
+          {{ t("menu.form.saveNext") }}
+        </button>
       </template>
     </AppDialog>
   </div>
@@ -1929,7 +1940,10 @@ const switchToSharedOptionGroups = () => {
   usesSharedOptionGroups.value = true;
 };
 
-const openAddItemModal = () => {
+const itemNameInput = ref<HTMLInputElement>();
+const openAddItemModal = (
+  categoryId: number | string = selectedCategoryId.value ?? "",
+) => {
   itemGroupsRequest++;
   editingMenuItem.value = null;
   menuItemConflict.value = null;
@@ -1961,7 +1975,7 @@ const openAddItemModal = () => {
     sizes: [],
     addOns: [],
     customizations: [],
-    categoryId: selectedCategoryId.value ?? "",
+    categoryId,
     catalogType: "menu_item",
     imageUrl: "",
     imageId: "",
@@ -2328,17 +2342,20 @@ const buildStructuredOptions = (): Record<string, unknown> | null => {
 const isSavingMenuItem = ref(false);
 
 // Guards the whole submit (item write + option-group links) against a second tap.
-const handleSaveMenuItem = async () => {
+const handleSaveMenuItem = async (event: Event) => {
   if (isSavingMenuItem.value) return;
   isSavingMenuItem.value = true;
   try {
-    await submitMenuItem();
+    const button = (event as SubmitEvent).submitter;
+    await submitMenuItem(
+      button instanceof HTMLButtonElement && button.value === "next",
+    );
   } finally {
     isSavingMenuItem.value = false;
   }
 };
 
-const submitMenuItem = async () => {
+const submitMenuItem = async (addNext: boolean) => {
   optionsError.value = "";
   // buildStructuredOptions() drops rows it cannot turn into valid options, so
   // a half-filled row would vanish on save while the modal reported success —
@@ -2447,7 +2464,13 @@ const submitMenuItem = async () => {
   if (isMarketProductGapContext.value) {
     hasCompletedMarketProductGap.value = true;
   }
-  closeMenuItemModal();
+  if (addNext && !editingItem) {
+    openAddItemModal(menuItemForm.value.categoryId);
+    await nextTick();
+    itemNameInput.value?.focus();
+  } else {
+    closeMenuItemModal();
+  }
 };
 
 function deletePreviousImageIfChanged(
